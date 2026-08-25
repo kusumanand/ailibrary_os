@@ -1,0 +1,305 @@
+-- AI Powered Multi-Tenant Library Operating System
+-- Migration Phase 2: RBAC + Permission System + Subscription Plans + Feature Flags
+
+-- 1. Create permissions table
+CREATE TABLE IF NOT EXISTS permissions (
+    id VARCHAR(100) PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    domain VARCHAR(50) NOT NULL,
+    description TEXT
+);
+
+-- 2. Create role_permissions table
+CREATE TABLE IF NOT EXISTS role_permissions (
+    role VARCHAR(50) NOT NULL,
+    permission_id VARCHAR(100) NOT NULL REFERENCES permissions(id) ON DELETE CASCADE,
+    PRIMARY KEY (role, permission_id)
+);
+
+-- 3. Create plan_feature_flags table
+CREATE TABLE IF NOT EXISTS plan_feature_flags (
+    plan VARCHAR(20) NOT NULL CHECK (plan IN ('basic', 'standard', 'premium')),
+    feature_flag VARCHAR(100) NOT NULL,
+    is_enabled BOOLEAN DEFAULT TRUE,
+    PRIMARY KEY (plan, feature_flag)
+);
+
+-- Seed Permissions
+INSERT INTO permissions (id, name, domain, description) VALUES
+-- Books
+('BOOK_VIEW', 'View Books Catalog', 'Books', 'View books catalog and physical inventory'),
+('BOOK_SEARCH', 'Search Books', 'Books', 'Search books catalog'),
+('BOOK_CREATE', 'Create Book Catalog Entry', 'Books', 'Add new books to catalog'),
+('BOOK_UPDATE', 'Update Book Details', 'Books', 'Modify book metadata and copies'),
+('BOOK_DELETE', 'Delete Book', 'Books', 'Delete books from catalog'),
+('BOOK_BULK_IMPORT', 'Bulk Import Books', 'Books', 'Import books in bulk via CSV/XLS'),
+('BOOK_BARCODE_SCAN', 'Barcode Scanning', 'Books', 'Scan barcode tags for physical operations'),
+('BOOK_RFID_SCAN', 'RFID Scanning', 'Books', 'Scan RFID tags for physical operations'),
+
+-- Members
+('MEMBER_VIEW', 'View Members', 'Members', 'View member profiles and lists'),
+('MEMBER_CREATE', 'Register Member', 'Members', 'Register new library members'),
+('MEMBER_UPDATE', 'Update Member', 'Members', 'Update member profile details'),
+('MEMBER_DELETE', 'Delete Member', 'Members', 'Delete or deactivate member accounts'),
+('MEMBERSHIP_MANAGE', 'Manage Membership Plans', 'Members', 'Configure membership tiers and pricing'),
+('MEMBER_WALLET_MANAGE', 'Manage Member Wallets', 'Members', 'Deposit/deduct funds from member wallet'),
+('MY_PROFILE', 'View/Edit Own Profile', 'Members', 'Member self-service profile'),
+('MY_BORROWED_BOOKS', 'View Own Borrowed Books', 'Members', 'Member self-service active loans'),
+('MY_BORROWING_HISTORY', 'View Own Loan History', 'Members', 'Member self-service loan history'),
+('MY_WALLET', 'View Own Wallet', 'Members', 'Member self-service wallet balance and transactions'),
+('MY_DIGITAL_ID', 'View Own Digital ID', 'Members', 'Member self-service QR digital ID card'),
+
+-- Circulation
+('CIRCULATION_VIEW', 'View Circulation Records', 'Circulation', 'View active loans and history'),
+('BOOK_ISSUE', 'Issue Book', 'Circulation', 'Issue book copies to members'),
+('BOOK_RETURN', 'Return Book', 'Circulation', 'Process returned books and calculate fines'),
+('BOOK_RENEW', 'Renew Book Loan', 'Circulation', 'Extend due date of active loans'),
+('RESERVATION_MANAGE', 'Manage Reservations', 'Circulation', 'Manage holds and book reservation queues'),
+('RESERVATION_VIEW', 'View Holds Queue', 'Circulation', 'View holds queue'),
+('BOOK_RESERVE', 'Reserve Book', 'Circulation', 'Member self-service book reservation'),
+
+-- Fines
+('FINE_VIEW', 'View Fines Log', 'Fines', 'View accrued and collected fines'),
+('FINE_CONFIGURE', 'Configure Fine Rules', 'Fines', 'Set overdue fine rates and grace periods'),
+('FINE_COLLECT', 'Collect Fine Payment', 'Fines', 'Collect fine payments from members'),
+('FINE_PARTIAL_PAYMENT', 'Process Partial Fine Payment', 'Fines', 'Accept partial fine payments'),
+('MY_FINE_VIEW', 'View Own Fines', 'Fines', 'Member view of accrued fines'),
+('MY_FINE_PAYMENT', 'Pay Own Fines', 'Fines', 'Member fine payment via wallet or gateway'),
+
+-- Staff
+('STAFF_VIEW', 'View Staff List', 'Staff', 'View tenant staff accounts'),
+('STAFF_CREATE', 'Create Staff Account', 'Staff', 'Add new librarians and assistants'),
+('STAFF_UPDATE', 'Update Staff Account', 'Staff', 'Modify staff user information'),
+('STAFF_DELETE', 'Delete Staff Account', 'Staff', 'Remove staff access'),
+('STAFF_PERMISSION_MANAGE', 'Manage Staff Permissions', 'Staff', 'Assign custom roles and permissions to staff'),
+
+-- Reports & Analytics
+('REPORT_VIEW', 'View System Reports', 'Reports', 'View basic and operational reports'),
+('REPORT_EXPORT', 'Export Reports', 'Reports', 'Export reports to CSV/PDF'),
+('CUSTOM_REPORT_CREATE', 'Custom Report Builder', 'Reports', 'Build custom data queries and reports'),
+
+-- Branches
+('BRANCH_VIEW', 'View Branches', 'Branches', 'View library branch locations'),
+('BRANCH_CREATE', 'Add Branch', 'Branches', 'Create new branch location'),
+('BRANCH_UPDATE', 'Update Branch', 'Branches', 'Modify branch location info'),
+('BRANCH_DELETE', 'Delete Branch', 'Branches', 'Deactivate or delete branch location'),
+
+-- ERP & Procurement
+('VENDOR_VIEW', 'View ERP Vendors', 'ERP', 'View vendor directory'),
+('VENDOR_MANAGE', 'Manage ERP Vendors', 'ERP', 'Create and edit vendor details'),
+('PURCHASE_ORDER_MANAGE', 'Manage Purchase Orders', 'ERP', 'Create and approve purchase orders'),
+('BUDGET_MANAGE', 'Manage Department Budgets', 'ERP', 'Allocate and monitor procurement budgets'),
+
+-- Digital Library
+('DIGITAL_LIBRARY_VIEW', 'View Digital E-Books', 'Digital Library', 'Access digital e-book reader'),
+('EBOOK_MANAGE', 'Manage E-Book Assets', 'Digital Library', 'Upload and catalog digital books'),
+('DRM_MANAGE', 'DRM Access Control', 'Digital Library', 'Configure DRM and copy protection rules'),
+
+-- AI Engine
+('AI_INSIGHTS_VIEW', 'View AI Dashboard', 'AI', 'View automated library analytics'),
+('AI_RECOMMENDATIONS', 'AI Book Recommendations', 'AI', 'Get personalized reading recommendations'),
+('AI_DEMAND_FORECAST', 'AI Demand Forecasting', 'AI', 'Forecast book circulation demand'),
+('AI_DEAD_STOCK', 'AI Dead Stock Detection', 'AI', 'Detect stagnant inventory'),
+('READING_ANALYTICS', 'Reading Behavior Analytics', 'AI', 'Analyze reader engagement trends'),
+
+-- Administration
+('SUBSCRIPTION_VIEW', 'View Tenant Subscription', 'Administration', 'View plan details and usage metrics'),
+('SUBSCRIPTION_MANAGE', 'Manage Tenant Subscription', 'Administration', 'Upgrade or switch subscription tier'),
+('TENANT_SETTINGS_VIEW', 'View Tenant Settings', 'Administration', 'View organizational settings'),
+('TENANT_SETTINGS_MANAGE', 'Manage Tenant Settings', 'Administration', 'Configure tenant branding and policies'),
+('AUDIT_LOG_VIEW', 'View Security Audit Logs', 'Administration', 'Inspect user access and audit trails'),
+('SYSTEM_SETTINGS', 'Manage System Settings', 'Administration', 'Global platform configurations'),
+
+-- Platform Super Admin
+('TENANT_MANAGEMENT', 'Platform Tenant Management', 'Super Admin', 'Create, suspend, and delete tenants'),
+('SUBSCRIPTION_MANAGEMENT', 'Platform Subscription Admin', 'Super Admin', 'Manage global subscription tiers'),
+('PLAN_MANAGEMENT', 'Platform Plan Configurator', 'Super Admin', 'Configure plan limits and features'),
+('FEATURE_FLAG_MANAGEMENT', 'Platform Feature Flags', 'Super Admin', 'Toggle global feature flags'),
+('PLATFORM_ANALYTICS', 'Platform Cross-Tenant Analytics', 'Super Admin', 'View aggregate platform usage'),
+('PLATFORM_AUDIT_LOGS', 'Platform Audit Logs', 'Super Admin', 'Inspect cross-tenant audit logs'),
+('SYSTEM_MONITORING', 'Platform System Health', 'Super Admin', 'Monitor system infrastructure'),
+
+-- Guest Public Permissions
+('PUBLIC_BOOK_SEARCH', 'Public Book Search', 'Public', 'Guest book search'),
+('PUBLIC_BOOK_VIEW', 'Public Book View', 'Public', 'Guest catalog view'),
+('PUBLIC_CATEGORY_VIEW', 'Public Category View', 'Public', 'Guest category browsing'),
+('PUBLIC_LIBRARY_INFO', 'Public Library Info', 'Public', 'Guest library hours and branch details')
+ON CONFLICT (id) DO NOTHING;
+
+-- Seed Role Permissions
+-- 1. SUPER_ADMIN
+INSERT INTO role_permissions (role, permission_id) VALUES
+('super_admin', 'TENANT_MANAGEMENT'),
+('super_admin', 'SUBSCRIPTION_MANAGEMENT'),
+('super_admin', 'PLAN_MANAGEMENT'),
+('super_admin', 'FEATURE_FLAG_MANAGEMENT'),
+('super_admin', 'PLATFORM_ANALYTICS'),
+('super_admin', 'PLATFORM_AUDIT_LOGS'),
+('super_admin', 'SYSTEM_MONITORING'),
+('super_admin', 'SYSTEM_SETTINGS'),
+('super_admin', 'AUDIT_LOG_VIEW'),
+('super_admin', 'SUBSCRIPTION_VIEW'),
+('super_admin', 'SUBSCRIPTION_MANAGE')
+ON CONFLICT (role, permission_id) DO NOTHING;
+
+-- 2. TENANT_ADMIN
+INSERT INTO role_permissions (role, permission_id) VALUES
+('tenant_admin', 'BOOK_VIEW'), ('tenant_admin', 'BOOK_SEARCH'), ('tenant_admin', 'BOOK_CREATE'), ('tenant_admin', 'BOOK_UPDATE'), ('tenant_admin', 'BOOK_DELETE'), ('tenant_admin', 'BOOK_BULK_IMPORT'), ('tenant_admin', 'BOOK_BARCODE_SCAN'), ('tenant_admin', 'BOOK_RFID_SCAN'),
+('tenant_admin', 'MEMBER_VIEW'), ('tenant_admin', 'MEMBER_CREATE'), ('tenant_admin', 'MEMBER_UPDATE'), ('tenant_admin', 'MEMBER_DELETE'), ('tenant_admin', 'MEMBERSHIP_MANAGE'), ('tenant_admin', 'MEMBER_WALLET_MANAGE'),
+('tenant_admin', 'CIRCULATION_VIEW'), ('tenant_admin', 'BOOK_ISSUE'), ('tenant_admin', 'BOOK_RETURN'), ('tenant_admin', 'BOOK_RENEW'), ('tenant_admin', 'RESERVATION_MANAGE'), ('tenant_admin', 'RESERVATION_VIEW'),
+('tenant_admin', 'FINE_VIEW'), ('tenant_admin', 'FINE_CONFIGURE'), ('tenant_admin', 'FINE_COLLECT'), ('tenant_admin', 'FINE_PARTIAL_PAYMENT'),
+('tenant_admin', 'STAFF_VIEW'), ('tenant_admin', 'STAFF_CREATE'), ('tenant_admin', 'STAFF_UPDATE'), ('tenant_admin', 'STAFF_DELETE'), ('tenant_admin', 'STAFF_PERMISSION_MANAGE'),
+('tenant_admin', 'REPORT_VIEW'), ('tenant_admin', 'REPORT_EXPORT'), ('tenant_admin', 'CUSTOM_REPORT_CREATE'),
+('tenant_admin', 'BRANCH_VIEW'), ('tenant_admin', 'BRANCH_CREATE'), ('tenant_admin', 'BRANCH_UPDATE'), ('tenant_admin', 'BRANCH_DELETE'),
+('tenant_admin', 'VENDOR_VIEW'), ('tenant_admin', 'VENDOR_MANAGE'), ('tenant_admin', 'PURCHASE_ORDER_MANAGE'), ('tenant_admin', 'BUDGET_MANAGE'),
+('tenant_admin', 'DIGITAL_LIBRARY_VIEW'), ('tenant_admin', 'EBOOK_MANAGE'), ('tenant_admin', 'DRM_MANAGE'),
+('tenant_admin', 'AI_INSIGHTS_VIEW'), ('tenant_admin', 'AI_RECOMMENDATIONS'), ('tenant_admin', 'AI_DEMAND_FORECAST'), ('tenant_admin', 'AI_DEAD_STOCK'), ('tenant_admin', 'READING_ANALYTICS'),
+('tenant_admin', 'SUBSCRIPTION_VIEW'), ('tenant_admin', 'SUBSCRIPTION_MANAGE'), ('tenant_admin', 'TENANT_SETTINGS_VIEW'), ('tenant_admin', 'TENANT_SETTINGS_MANAGE'), ('tenant_admin', 'AUDIT_LOG_VIEW')
+ON CONFLICT (role, permission_id) DO NOTHING;
+
+-- 3. LIBRARIAN
+INSERT INTO role_permissions (role, permission_id) VALUES
+('librarian', 'BOOK_VIEW'), ('librarian', 'BOOK_SEARCH'), ('librarian', 'BOOK_CREATE'), ('librarian', 'BOOK_UPDATE'), ('librarian', 'BOOK_BARCODE_SCAN'), ('librarian', 'BOOK_RFID_SCAN'),
+('librarian', 'MEMBER_VIEW'), ('librarian', 'MEMBER_CREATE'), ('librarian', 'MEMBER_UPDATE'), ('librarian', 'MEMBER_WALLET_MANAGE'),
+('librarian', 'CIRCULATION_VIEW'), ('librarian', 'BOOK_ISSUE'), ('librarian', 'BOOK_RETURN'), ('librarian', 'BOOK_RENEW'), ('librarian', 'RESERVATION_MANAGE'), ('librarian', 'RESERVATION_VIEW'),
+('librarian', 'FINE_VIEW'), ('librarian', 'FINE_COLLECT'), ('librarian', 'FINE_PARTIAL_PAYMENT'),
+('librarian', 'REPORT_VIEW'), ('librarian', 'REPORT_EXPORT'),
+('librarian', 'BRANCH_VIEW'),
+('librarian', 'VENDOR_VIEW'),
+('librarian', 'DIGITAL_LIBRARY_VIEW'), ('librarian', 'EBOOK_MANAGE'),
+('librarian', 'AI_INSIGHTS_VIEW'), ('librarian', 'AI_RECOMMENDATIONS')
+ON CONFLICT (role, permission_id) DO NOTHING;
+
+-- 4. ASSISTANT_LIBRARIAN
+INSERT INTO role_permissions (role, permission_id) VALUES
+('assistant_librarian', 'BOOK_VIEW'), ('assistant_librarian', 'BOOK_SEARCH'), ('assistant_librarian', 'BOOK_BARCODE_SCAN'),
+('assistant_librarian', 'MEMBER_VIEW'),
+('assistant_librarian', 'CIRCULATION_VIEW'), ('assistant_librarian', 'BOOK_ISSUE'), ('assistant_librarian', 'BOOK_RETURN'), ('assistant_librarian', 'BOOK_RENEW'), ('assistant_librarian', 'RESERVATION_VIEW'),
+('assistant_librarian', 'FINE_VIEW'),
+('assistant_librarian', 'REPORT_VIEW'),
+('assistant_librarian', 'BRANCH_VIEW')
+ON CONFLICT (role, permission_id) DO NOTHING;
+
+-- 5. MEMBER
+INSERT INTO role_permissions (role, permission_id) VALUES
+('member', 'BOOK_VIEW'), ('member', 'BOOK_SEARCH'), ('member', 'BOOK_RESERVE'), ('member', 'BOOK_RENEW'),
+('member', 'MY_PROFILE'), ('member', 'MY_BORROWED_BOOKS'), ('member', 'MY_BORROWING_HISTORY'), ('member', 'MY_FINE_VIEW'), ('member', 'MY_FINE_PAYMENT'), ('member', 'MY_WALLET'), ('member', 'MY_DIGITAL_ID'),
+('member', 'DIGITAL_LIBRARY_VIEW'), ('member', 'AI_RECOMMENDATIONS')
+ON CONFLICT (role, permission_id) DO NOTHING;
+
+-- 6. GUEST
+INSERT INTO role_permissions (role, permission_id) VALUES
+('guest', 'PUBLIC_BOOK_SEARCH'), ('guest', 'PUBLIC_BOOK_VIEW'), ('guest', 'PUBLIC_CATEGORY_VIEW'), ('guest', 'PUBLIC_LIBRARY_INFO')
+ON CONFLICT (role, permission_id) DO NOTHING;
+
+-- Seed Plan Feature Flags
+-- BASIC Plan
+INSERT INTO plan_feature_flags (plan, feature_flag, is_enabled) VALUES
+('basic', 'CORE_BOOK_MANAGEMENT', true),
+('basic', 'MEMBER_MANAGEMENT', true),
+('basic', 'CIRCULATION', true),
+('basic', 'RESERVATIONS', true),
+('basic', 'FINE_MANAGEMENT', true),
+('basic', 'BASIC_REPORTS', true),
+('basic', 'EMAIL_NOTIFICATIONS', true),
+('basic', 'SINGLE_BRANCH', true),
+('basic', 'BARCODE', true),
+('basic', 'MULTI_BRANCH', false),
+('basic', 'ERP', false),
+('basic', 'PROCUREMENT', false),
+('basic', 'VENDOR_MANAGEMENT', false),
+('basic', 'PURCHASE_ORDERS', false),
+('basic', 'BUDGET_MANAGEMENT', false),
+('basic', 'DIGITAL_LIBRARY', false),
+('basic', 'SMS', false),
+('basic', 'WHATSAPP', false),
+('basic', 'ADVANCED_REPORTS', false),
+('basic', 'BRANCH_ANALYTICS', false),
+('basic', 'AI_ENGINE', false),
+('basic', 'AI_RECOMMENDATIONS', false),
+('basic', 'AI_DEMAND_FORECAST', false),
+('basic', 'AI_DEAD_STOCK', false),
+('basic', 'READING_ANALYTICS', false),
+('basic', 'RFID', false),
+('basic', 'DRM', false),
+('basic', 'CUSTOM_REPORT_BUILDER', false),
+('basic', 'CUSTOM_REPORTS', false),
+('basic', '2FA', false),
+('basic', 'WHITE_LABEL', false),
+('basic', 'WHITELABEL', false),
+('basic', 'ADVANCED_ANALYTICS', false)
+ON CONFLICT (plan, feature_flag) DO UPDATE SET is_enabled = EXCLUDED.is_enabled;
+
+-- STANDARD Plan
+INSERT INTO plan_feature_flags (plan, feature_flag, is_enabled) VALUES
+('standard', 'CORE_BOOK_MANAGEMENT', true),
+('standard', 'MEMBER_MANAGEMENT', true),
+('standard', 'CIRCULATION', true),
+('standard', 'RESERVATIONS', true),
+('standard', 'FINE_MANAGEMENT', true),
+('standard', 'BASIC_REPORTS', true),
+('standard', 'EMAIL_NOTIFICATIONS', true),
+('standard', 'SINGLE_BRANCH', true),
+('standard', 'BARCODE', true),
+('standard', 'MULTI_BRANCH', true),
+('standard', 'ERP', true),
+('standard', 'PROCUREMENT', true),
+('standard', 'VENDOR_MANAGEMENT', true),
+('standard', 'PURCHASE_ORDERS', true),
+('standard', 'BUDGET_MANAGEMENT', true),
+('standard', 'DIGITAL_LIBRARY', true),
+('standard', 'SMS', true),
+('standard', 'WHATSAPP', true),
+('standard', 'ADVANCED_REPORTS', true),
+('standard', 'BRANCH_ANALYTICS', true),
+('standard', 'AI_ENGINE', false),
+('standard', 'AI_RECOMMENDATIONS', false),
+('standard', 'AI_DEMAND_FORECAST', false),
+('standard', 'AI_DEAD_STOCK', false),
+('standard', 'READING_ANALYTICS', false),
+('standard', 'RFID', false),
+('standard', 'DRM', false),
+('standard', 'CUSTOM_REPORT_BUILDER', false),
+('standard', 'CUSTOM_REPORTS', false),
+('standard', '2FA', false),
+('standard', 'WHITE_LABEL', false),
+('standard', 'WHITELABEL', false),
+('standard', 'ADVANCED_ANALYTICS', false)
+ON CONFLICT (plan, feature_flag) DO UPDATE SET is_enabled = EXCLUDED.is_enabled;
+
+-- PREMIUM Plan
+INSERT INTO plan_feature_flags (plan, feature_flag, is_enabled) VALUES
+('premium', 'CORE_BOOK_MANAGEMENT', true),
+('premium', 'MEMBER_MANAGEMENT', true),
+('premium', 'CIRCULATION', true),
+('premium', 'RESERVATIONS', true),
+('premium', 'FINE_MANAGEMENT', true),
+('premium', 'BASIC_REPORTS', true),
+('premium', 'EMAIL_NOTIFICATIONS', true),
+('premium', 'SINGLE_BRANCH', true),
+('premium', 'BARCODE', true),
+('premium', 'MULTI_BRANCH', true),
+('premium', 'ERP', true),
+('premium', 'PROCUREMENT', true),
+('premium', 'VENDOR_MANAGEMENT', true),
+('premium', 'PURCHASE_ORDERS', true),
+('premium', 'BUDGET_MANAGEMENT', true),
+('premium', 'DIGITAL_LIBRARY', true),
+('premium', 'SMS', true),
+('premium', 'WHATSAPP', true),
+('premium', 'ADVANCED_REPORTS', true),
+('premium', 'BRANCH_ANALYTICS', true),
+('premium', 'AI_ENGINE', true),
+('premium', 'AI_RECOMMENDATIONS', true),
+('premium', 'AI_DEMAND_FORECAST', true),
+('premium', 'AI_DEAD_STOCK', true),
+('premium', 'READING_ANALYTICS', true),
+('premium', 'RFID', true),
+('premium', 'DRM', true),
+('premium', 'CUSTOM_REPORT_BUILDER', true),
+('premium', 'CUSTOM_REPORTS', true),
+('premium', '2FA', true),
+('premium', 'WHITE_LABEL', true),
+('premium', 'WHITELABEL', true),
+('premium', 'ADVANCED_ANALYTICS', true)
+ON CONFLICT (plan, feature_flag) DO UPDATE SET is_enabled = EXCLUDED.is_enabled;
