@@ -288,6 +288,29 @@ class BooksController {
       res.status(500).json({ error: 'Failed executing bulk import' });
     }
   }
+
+  async addCopies(req, res) {
+    try {
+      const result = await booksService.addCopies({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        bookId: req.params.id,
+        data: req.body,
+        ipAddress: req.ip
+      });
+
+      if (result.error === 'NOT_FOUND') return res.status(404).json({ error: 'Book not found' });
+      if (result.error === 'BARCODE_DUPLICATE') {
+        return res.status(409).json({ error: 'One of the provided barcodes already exists for this tenant.' });
+      }
+
+      res.status(201).json(result.data);
+    } catch (err) {
+      if (err.code === '22P02') return res.status(404).json({ error: 'Book not found' });
+      console.error('Add copy error:', err);
+      res.status(500).json({ error: 'Internal server error while adding physical copy' });
+    }
+  }
 }
 
 module.exports = new BooksController();

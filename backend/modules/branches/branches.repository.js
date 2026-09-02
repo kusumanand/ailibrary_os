@@ -1,0 +1,308 @@
+const pool = require('../../db/pool');
+
+/**
+ * Branches Repository
+ * Single Responsibility: Pure SQL execution and relational mapping for branches and transfers.
+ */
+class BranchesRepository {
+  async getDashboardMetrics(tenantId) {
+    const statsRes = await pool.query(
+      `SELECT
+         COUNT(*) AS "totalBranches",
+         COUNT(*) FILTER (WHERE is_active = true) AS "activeBranches",
+         (SELECT COUNT(*) FROM book_copies bc WHERE bc.tenant_id = $1) AS "totalCopies",
+         (SELECT COUNT(*) FROM circulation_records cr WHERE cr.tenant_id = $1 AND cr.status IN ('issued', 'overdue')) AS "activeLoans",
+         (SELECT COUNT(*) FROM users u WHERE u.tenant_id = $1 AND u.role = 'member') AS "totalMembers",
+         (SELECT COUNT(*) FROM book_transfers bt WHERE bt.tenant_id = $1 AND bt.status IN ('requested', 'in_transit')) AS "pendingTransfers"
+       FROM branches
+       WHERE tenant_id = $1`,
+      [tenantId]
+    );
+
+    const row = statsRes.rows[0] || {};
+    return {
+      totalBranches: parseInt(row.totalBranches, 10) || 0,
+      activeBranches: parseInt(row.activeBranches, 10) || 0,
+      totalCopies: parseInt(row.totalCopies, 10) || 0,
+      activeLoans: parseInt(row.activeLoans, 10) || 0,
+      totalMembers: parseInt(row.totalMembers, 10) || 0,
+      pendingTransfers: parseInt(row.pendingTransfers, 10) || 0
+    };
+  }
+
+  async listTransfers(tenantId) {
+    const result = await pool.query(
+      `SELECT bt.id, bt.status, bt.reason, bt.requested_at AS "requestedAt", bt.transferred_at AS "transferredAt",
+              bFrom.name AS "fromBranchName", bFrom.code AS "fromBranchCode",
+              bTo.name AS "toBranchName", bTo.code AS "toBranchCode",
+              bc.barcode, b.title AS "bookTitle", b.author AS "bookAuthor",
+              uReq.full_name AS "requestedByName"
+       FROM book_transfers bt
+       JOIN branches bFrom ON bFrom.id = bt.from_branch_id
+       JOIN branches bTo ON bTo.id = bt.to_branch_id
+       JOIN book_copies bc ON bc.id = bt.copy_id
+       JOIN books b ON b.id = bc.book_id
+       LEFT JOIN users uReq ON uReq.id = bt.requested_by
+       WHERE bt.tenant_id = $1
+       ORDER BY bt.requested_at DESC`,
+      [tenantId]
+    );
+    return result.rows;
+  }
+
+  async findCopyForTransfer(tenantId, identifier, client = pool) {
+    const result = await client.query(
+      `SELECT bc.id, bc.branch_id, bc.status, b.title AS "bookTitle"
+       FROM book_copies bc
+       JOIN books b ON b.id = bc.book_id
+       WHERE bc.tenant_id = $1 AND (bc.barcode = $2 OR bc.id::text = $2)`,
+      [tenantId, identifier]
+    );
+    return result.rows[0] || null;
+  }
+
+  async createTransferRecord(tenantId, fromBranchId, toBranchId, copyId, requestedBy, reason, client = pool) {
+    const result = await client.query(
+      `INSERT INTO book_transfers (tenant_id, from_branch_id, to_branch_id, copy_id, status, requested_by, reason)
+       VALUES ($1, $2, $3, $4, 'requested', $5, $6)
+       RETURNING id, status, requested_at AS "requestedAt"`,
+      [tenantId, fromBranchId, toBranchId, copyId, requestedBy, reason || 'Branch Inventory Balance']
+    );
+    return result.rows[0];
+  }
+
+  async markCopyReserved(copyId, client = pool) {
+    await client.query(`UPDATE book_copies SET status = 'reserved' WHERE id = $1`, [copyId]);
+  }
+
+  async findTransferForUpdate(tenantId, transferId, client = pool) {
+    const result = await client.query(
+      `SELECT bt.id, bt.copy_id, bt.to_branch_id, bt.status
+       FROM book_transfers bt
+       WHERE bt.id = $1 AND bt.tenant_id = $2 FOR UPDATE`,
+      [transferId, tenantId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async updateTransferStatus(tenantId, transferId, status, approvedBy = null, client = pool) {
+    if (status === 'received') {
+      const result = await client.query(
+        `UPDATE book_transfers
+         SET status = $1, approved_by = $2, transferred_at = CURRENT_TIMESTAMP
+         WHERE id = $3 AND tenant_id = $4
+         RETURNING id, status`,
+        [status, approvedBy, transferId, tenantId]
+      );
+      return result.rows[0];
+    }
+
+    const result = await client.query(
+      `UPDATE book_transfers SET status = $1 WHERE id = $2 AND tenant_id = $3 RETURNING id, status`,
+      [status, transferId, tenantId]
+    );
+    return result.rows[0];
+  }
+
+  async relocateCopy(tenantId, copyId, targetBranchId, client = pool) {
+    await client.query(
+      `UPDATE book_copies SET branch_id = $1, status = 'available', shelf_id = NULL WHERE id = $2 AND tenant_id = $3`,
+      [targetBranchId, copyId, tenantId]
+    );
+  }
+
+  async makeCopyAvailable(tenantId, copyId, client = pool) {
+    await client.query(`UPDATE book_copies SET status = 'available' WHERE id = $1 AND tenant_id = $2`, [copyId, tenantId]);
+  }
+
+  async getBranchExportRows(tenantId) {
+    const result = await pool.query(
+      `SELECT br.id, br.name, br.code, br.address, br.contact_phone, br.city, br.state, br.branch_type, br.is_active, br.created_at,
+              u.full_name AS manager_name
+       FROM branches br
+       LEFT JOIN users u ON u.id = br.manager_id
+       WHERE br.tenant_id = $1
+       ORDER BY br.created_at ASC`,
+      [tenantId]
+    );
+    return result.rows;
+  }
+
+  async listBranches(tenantId, search = '') {
+    let whereClause = `WHERE br.tenant_id = $1 AND br.is_active = true`;
+    const queryParams = [tenantId];
+
+    if (search) {
+      queryParams.push(`%${search}%`);
+      whereClause += ` AND (br.name ILIKE $2 OR br.code ILIKE $2 OR br.city ILIKE $2 OR br.address ILIKE $2)`;
+    }
+
+    const result = await pool.query(
+      `SELECT br.id, br.name, br.code, br.address, br.contact_phone AS "contactPhone",
+              br.city, br.state, br.pincode, br.branch_type AS "branchType", br.operating_hours AS "operatingHours",
+              br.manager_id AS "managerId", br.is_active AS "isActive", br.created_at AS "createdAt",
+              mgr.full_name AS "managerName", mgr.email AS "managerEmail",
+              (SELECT COUNT(*) FROM book_copies bc WHERE bc.branch_id = br.id AND bc.tenant_id = $1) AS "totalCopies",
+              (SELECT COUNT(*) FROM book_copies bc WHERE bc.branch_id = br.id AND bc.tenant_id = $1 AND bc.status = 'available') AS "availableCopies",
+              (SELECT COUNT(*) FROM circulation_records cr WHERE cr.branch_id = br.id AND cr.tenant_id = $1 AND cr.status IN ('issued', 'overdue')) AS "activeLoans",
+              (SELECT COUNT(*) FROM users u WHERE u.branch_id = br.id AND u.tenant_id = $1 AND u.role = 'member') AS "memberCount",
+              (SELECT COUNT(*) FROM users u WHERE u.branch_id = br.id AND u.tenant_id = $1 AND u.role IN ('tenant_admin', 'librarian', 'assistant_librarian')) AS "staffCount"
+       FROM branches br
+       LEFT JOIN users mgr ON mgr.id = br.manager_id
+       ${whereClause}
+       ORDER BY br.created_at ASC`,
+      queryParams
+    );
+    return result.rows;
+  }
+
+  async getBranchDetail(tenantId, branchId) {
+    const result = await pool.query(
+      `SELECT br.id, br.name, br.code, br.address, br.contact_phone AS "contactPhone",
+              br.city, br.state, br.pincode, br.branch_type AS "branchType", br.operating_hours AS "operatingHours",
+              br.holiday_calendar AS "holidayCalendar", br.manager_id AS "managerId", br.is_active AS "isActive",
+              br.created_at AS "createdAt", mgr.full_name AS "managerName", mgr.email AS "managerEmail"
+       FROM branches br
+       LEFT JOIN users mgr ON mgr.id = br.manager_id
+       WHERE br.id = $1 AND br.tenant_id = $2`,
+      [branchId, tenantId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async getBranchStaff(tenantId, branchId) {
+    const result = await pool.query(
+      `SELECT u.id, u.full_name AS "name", u.email, u.role
+       FROM users u
+       WHERE u.branch_id = $1 AND u.tenant_id = $2 AND u.role IN ('tenant_admin', 'librarian', 'assistant_librarian') AND u.is_active = true`,
+      [branchId, tenantId]
+    );
+    return result.rows;
+  }
+
+  async getBranchShelves(tenantId, branchId) {
+    const result = await pool.query(
+      `SELECT s.id, s.name, s.code, s.floor, s.section, s.capacity
+       FROM shelves s
+       WHERE s.branch_id = $1 AND s.tenant_id = $2`,
+      [branchId, tenantId]
+    );
+    return result.rows;
+  }
+
+  async getTenantMaxBranches(tenantId) {
+    const result = await pool.query('SELECT max_branches FROM tenants WHERE id = $1', [tenantId]);
+    return result.rows[0]?.max_branches ?? null;
+  }
+
+  async countActiveBranches(tenantId) {
+    const result = await pool.query(
+      'SELECT COUNT(*) AS count FROM branches WHERE tenant_id = $1 AND is_active = true',
+      [tenantId]
+    );
+    return parseInt(result.rows[0].count, 10);
+  }
+
+  async insertBranch(tenantId, data) {
+    const { name, code, address, contactPhone, city, state, pincode, branchType, managerId, operatingHours } = data;
+    const result = await pool.query(
+      `INSERT INTO branches (tenant_id, name, code, address, contact_phone, city, state, pincode, branch_type, manager_id, operating_hours)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id, name, code, address, contact_phone AS "contactPhone", city, state, branch_type AS "branchType", created_at AS "createdAt"`,
+      [
+        tenantId,
+        name.trim(),
+        code.trim().toUpperCase(),
+        address || null,
+        contactPhone || null,
+        city || null,
+        state || null,
+        pincode || null,
+        branchType || 'academic',
+        managerId || null,
+        operatingHours || '09:00 AM - 06:00 PM'
+      ]
+    );
+    return result.rows[0];
+  }
+
+  async updateBranch(tenantId, branchId, data) {
+    const { name, code, address, contactPhone, city, state, pincode, branchType, managerId, operatingHours } = data;
+    const result = await pool.query(
+      `UPDATE branches
+       SET name = $1, code = $2, address = $3, contact_phone = $4, city = $5, state = $6, pincode = $7, branch_type = $8, manager_id = $9, operating_hours = $10
+       WHERE id = $11 AND tenant_id = $12
+       RETURNING id, name, code, address, contact_phone AS "contactPhone", city, state, branch_type AS "branchType"`,
+      [
+        name.trim(),
+        code.trim().toUpperCase(),
+        address || null,
+        contactPhone || null,
+        city || null,
+        state || null,
+        pincode || null,
+        branchType || 'academic',
+        managerId || null,
+        operatingHours || null,
+        branchId,
+        tenantId
+      ]
+    );
+    return result.rows[0] || null;
+  }
+
+  async countAssignedStaff(tenantId, branchId) {
+    const result = await pool.query(
+      `SELECT COUNT(*) AS count FROM users WHERE branch_id = $1 AND tenant_id = $2 AND is_active = true`,
+      [branchId, tenantId]
+    );
+    return parseInt(result.rows[0].count, 10);
+  }
+
+  async countAssignedCopies(tenantId, branchId) {
+    const result = await pool.query(
+      `SELECT COUNT(*) AS count FROM book_copies WHERE branch_id = $1 AND tenant_id = $2`,
+      [branchId, tenantId]
+    );
+    return parseInt(result.rows[0].count, 10);
+  }
+
+  async deactivateBranch(tenantId, branchId) {
+    const result = await pool.query(
+      `UPDATE branches SET is_active = false WHERE id = $1 AND tenant_id = $2 RETURNING id`,
+      [branchId, tenantId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async verifyBranchesActive(tenantId, branchIds, client = pool) {
+    const result = await client.query(
+      `SELECT id FROM branches WHERE id = ANY($1) AND tenant_id = $2 AND is_active = true`,
+      [branchIds, tenantId]
+    );
+    return result.rows.length === branchIds.length;
+  }
+
+  async bulkRelocateCopies(tenantId, fromBranchId, targetBranchId, copyIds, client = pool) {
+    const result = await client.query(
+      `UPDATE book_copies
+       SET branch_id = $1, rack_location_id = NULL
+       WHERE id = ANY($2) AND branch_id = $3 AND tenant_id = $4
+       RETURNING id, barcode`,
+      [targetBranchId, copyIds, fromBranchId, tenantId]
+    );
+    return result.rows;
+  }
+
+  async bulkRecordCompletedTransfers(tenantId, fromBranchId, targetBranchId, copies, userId, reason, client = pool) {
+    for (const copy of copies) {
+      await client.query(
+        `INSERT INTO book_transfers (tenant_id, from_branch_id, to_branch_id, copy_id, requested_by, approved_by, status, reason)
+         VALUES ($1, $2, $3, $4, $5, $5, 'completed', $6)`,
+        [tenantId, fromBranchId, targetBranchId, copy.id, userId, reason || 'Branch Inventory Transfer']
+      );
+    }
+  }
+}
+
+module.exports = new BranchesRepository();

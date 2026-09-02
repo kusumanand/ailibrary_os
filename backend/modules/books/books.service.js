@@ -433,6 +433,96 @@ class BooksService {
 
     return { created, failed };
   }
+
+  async addCopies({ tenantId, userId, bookId, data, ipAddress }) {
+    const book = await booksRepository.findBookDetail(tenantId, bookId);
+    if (!book) return { error: 'NOT_FOUND' };
+
+    let { branchId, shelfId, rack, condition, count, customBarcodes, barcode } = data;
+    if (barcode && (!customBarcodes || customBarcodes.length === 0)) {
+      customBarcodes = [barcode];
+      count = 1;
+    }
+
+    const tenantRes = await pool.query('SELECT subdomain FROM tenants WHERE id = $1', [tenantId]);
+    const subdomain = tenantRes.rows[0]?.subdomain || 'LIB';
+
+    let targetShelfId = shelfId || null;
+    if (targetShelfId) {
+      const sRes = await pool.query('SELECT id, branch_id FROM shelves WHERE id = $1 AND tenant_id = $2', [targetShelfId, tenantId]);
+      if (sRes.rows.length > 0) {
+        branchId = sRes.rows[0].branch_id;
+      }
+    }
+
+    if (!branchId) {
+      const bRes = await pool.query('SELECT id FROM branches WHERE tenant_id = $1 ORDER BY created_at ASC LIMIT 1', [tenantId]);
+      branchId = bRes.rows[0]?.id;
+    }
+
+    let rackLocationId = null;
+    if (rack) {
+      const { floor, rack_number, shelf_number } = parseRackString(rack);
+      const rackRes = await pool.query(
+        `INSERT INTO rack_locations (tenant_id, branch_id, floor, rack_number, shelf_number)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [tenantId, branchId, floor, rack_number, shelf_number]
+      );
+      rackLocationId = rackRes.rows[0].id;
+    }
+
+    const maxCopyRes = await pool.query('SELECT COALESCE(MAX(copy_number), 0) AS max_num FROM book_copies WHERE book_id = $1 AND tenant_id = $2', [bookId, tenantId]);
+    let currentCopyNum = parseInt(maxCopyRes.rows[0].max_num, 10);
+
+    const copyCount = Math.max(count || 1, 1);
+    const addedCopies = [];
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (let i = 0; i < copyCount; i++) {
+        currentCopyNum++;
+        const bc = (customBarcodes && customBarcodes[i])
+          ? customBarcodes[i].trim()
+          : `BAR-${subdomain.toUpperCase()}-${Math.floor(100000 + Math.random() * 900000)}`;
+
+        const copyRes = await client.query(
+          `INSERT INTO book_copies (tenant_id, book_id, branch_id, rack_location_id, shelf_id, barcode, copy_number, condition, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'available')
+           RETURNING id, barcode, copy_number AS "copyNumber", condition, status`,
+          [tenantId, bookId, branchId, rackLocationId, targetShelfId, bc, currentCopyNum, condition || 'good']
+        );
+        addedCopies.push(copyRes.rows[0]);
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      if (err.code === '23505') {
+        return { error: 'BARCODE_DUPLICATE' };
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'BOOK_COPY_ADD',
+      resourceType: 'books',
+      resourceId: bookId,
+      details: { addedCount: addedCopies.length },
+      ipAddress
+    });
+
+    return {
+      data: {
+        id: addedCopies[0]?.id,
+        bookId,
+        addedCopies
+      }
+    };
+  }
 }
 
 module.exports = new BooksService();
