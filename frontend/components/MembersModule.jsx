@@ -1,366 +1,514 @@
 'use client';
-import React, { useState } from 'react';
-import { 
-  Users, 
-  Plus, 
-  QrCode, 
-  Wallet,
-  Pencil,
-  UserX,
+import React, { useState, useEffect } from 'react';
+import {
+  Users,
+  UserPlus,
+  Search,
+  Filter,
+  RefreshCw,
+  QrCode,
   CreditCard,
+  BookOpen,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Pencil,
+  Trash2,
+  ShieldAlert,
+  FileSpreadsheet,
+  Download,
+  Upload,
+  Printer,
+  ChevronLeft,
+  ChevronRight,
   X,
-  Mail,
-  UserCheck
+  FileText,
+  DollarSign,
+  UserCheck,
+  UserX,
+  Info
 } from 'lucide-react';
 import { api } from '../lib/api';
+import MemberMetricsCards from './members/MemberMetricsCards';
+import MemberTable from './members/MemberTable';
+import MemberProfileDrawer from './members/MemberProfileDrawer';
+import MemberCardModal from './members/MemberCardModal';
+import MemberFormModal from './members/MemberFormModal';
+import MemberImportModal from './members/MemberImportModal';
+import MemberSuspendModal from './members/MemberSuspendModal';
+import MemberReplaceCardModal from './members/MemberReplaceCardModal';
 
-export default function MembersModule({ members = [], refetchMembers, activeTenant }) {
-  const [selectedMember, setSelectedMember] = useState(null);
-  const [showWalletModal, setShowWalletModal] = useState(null);
-  const [depositAmount, setDepositAmount] = useState('20.00');
-  const [showRegisterModal, setShowRegisterModal] = useState(false);
-  const [editingMember, setEditingMember] = useState(null);
+export default function MembersModule({ activeTenant }) {
+  const [stats, setStats] = useState({
+    totalMembers: 0,
+    activeMembers: 0,
+    inactiveMembers: 0,
+    expiringSoon: 0,
+    suspendedMembers: 0,
+    newThisMonth: 0,
+    membersWithFines: 0
+  });
 
-  const [newName, setNewName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newPassword, setNewPassword] = useState('');
+  const [members, setMembers] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const [editName, setEditName] = useState('');
-  const [editEmail, setEditEmail] = useState('');
-  const [editError, setEditError] = useState('');
-  const [isEditSaving, setIsEditSaving] = useState(false);
+  // Filters & Search
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [planFilter, setPlanFilter] = useState('');
+  const [branchFilter, setBranchFilter] = useState('');
+  const [quickFilter, setQuickFilter] = useState('all');
 
-  const [deactivateError, setDeactivateError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  // Master Lists for Filters
+  const [plans, setPlans] = useState([]);
+  const [branches, setBranches] = useState([]);
 
-  const tenantMembers = members;
+  // Modals & Drawers
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [profileMember, setProfileMember] = useState(null);
+  const [profileTab, setProfileTab] = useState('overview'); // overview, loans, history, notes, card
+  const [showPassModal, setShowPassModal] = useState(null);
+  const [showEditModal, setShowEditModal] = useState(null);
+  const [showSuspendModal, setShowSuspendModal] = useState(null);
+  const [showCardModal, setShowCardModal] = useState(null);
+  const [showImportModal, setShowImportModal] = useState(false);
 
-  const openEditModal = (member) => {
-    setEditingMember(member);
-    setEditName(member.name);
-    setEditEmail(member.email);
-    setEditError('');
+  // Forms State
+  const [formData, setFormData] = useState({
+    name: '', email: '', password: '', phone: '', membershipPlanId: '', branchId: '',
+    address: '', city: '', state: '', pincode: '', dateOfBirth: '', expiryDate: ''
+  });
+  const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Note State
+  const [newNote, setNewNote] = useState('');
+  const [isNoteAdding, setIsNoteAdding] = useState(false);
+
+  // Bulk Import State
+  const [csvText, setCsvText] = useState('');
+  const [importSummary, setImportSummary] = useState(null);
+
+  // Fetch Dashboard Stats & Options
+  const loadOptionsAndStats = async () => {
+    try {
+      const [statsData, plansData, branchesData] = await Promise.all([
+        api.get('/members/dashboard').catch(() => null),
+        api.get('/membership-plans').catch(() => []),
+        api.get('/branches').catch(() => [])
+      ]);
+      if (statsData) setStats(statsData);
+      if (Array.isArray(plansData)) setPlans(plansData);
+      if (Array.isArray(branchesData)) setBranches(branchesData);
+    } catch (err) {
+      console.error('Failed loading member options:', err);
+    }
   };
 
-  const handleUpdateMember = async (e) => {
-    e.preventDefault();
-    setEditError('');
-    setIsEditSaving(true);
+  // Fetch Member Directory List
+  const loadMembers = async (page = 1) => {
+    setIsLoading(true);
+    setError('');
     try {
-      await api.put(`/members/${editingMember.id}`, {
-        name: editName,
-        email: editEmail
+      let statusParam = statusFilter;
+      if (quickFilter !== 'all') statusParam = quickFilter;
+
+      const queryParams = new URLSearchParams({
+        page: page.toString(),
+        limit: pagination.limit.toString()
       });
-      await refetchMembers();
-      setEditingMember(null);
+      if (searchQuery) queryParams.append('search', searchQuery);
+      if (statusParam) queryParams.append('status', statusParam);
+      if (planFilter) queryParams.append('planId', planFilter);
+      if (branchFilter) queryParams.append('branchId', branchFilter);
+
+      const res = await api.get(`/members?${queryParams.toString()}`);
+      if (res && Array.isArray(res.data)) {
+        setMembers(res.data);
+        setPagination(res.pagination || { page: 1, limit: 15, total: res.data.length, totalPages: 1 });
+      } else if (Array.isArray(res)) {
+        setMembers(res);
+      }
     } catch (err) {
-      setEditError(err.message || 'Failed to update member');
+      setError(err.message || 'Failed to load member directory');
     } finally {
-      setIsEditSaving(false);
+      setIsLoading(false);
     }
   };
 
-  const handleDeactivateMember = async (member) => {
-    setDeactivateError('');
-    if (!window.confirm(`Deactivate ${member.name}? They will no longer be able to log in.`)) {
-      return;
-    }
+  useEffect(() => {
+    loadOptionsAndStats();
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadMembers(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, statusFilter, planFilter, branchFilter, quickFilter]);
+
+  // Handle Fetch Member Single Profile
+  const handleOpenProfile = async (memberId) => {
     try {
-      await api.del(`/members/${member.id}`);
-      await refetchMembers();
+      const data = await api.get(`/members/${memberId}`);
+      setProfileMember(data);
+      setProfileTab('overview');
     } catch (err) {
-      setDeactivateError(err.message || 'Failed to deactivate member');
+      alert(err.message || 'Failed to load member profile');
     }
   };
 
-  const handleDepositWallet = async (e) => {
+  // Create Member Submit
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
-    if (!showWalletModal) return;
-    setSaveError('');
-    setIsSaving(true);
+    setFormError('');
+    setIsSubmitting(true);
     try {
-      await api.post(`/members/${showWalletModal.id}/wallet`, { amount: parseFloat(depositAmount) });
-      await refetchMembers();
-      setShowWalletModal(null);
-    } catch (err) {
-      setSaveError(err.message || 'Failed to deposit funds');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleRegisterMember = async (e) => {
-    e.preventDefault();
-    setSaveError('');
-    setIsSaving(true);
-    try {
-      const expiry = new Date();
-      expiry.setFullYear(expiry.getFullYear() + 1);
-
-      await api.post('/members', {
-        name: newName,
-        email: newEmail,
-        password: newPassword,
-        expiryDate: expiry.toISOString().split('T')[0]
+      await api.post('/members', formData);
+      setShowAddModal(false);
+      setFormData({
+        name: '', email: '', password: '', phone: '', membershipPlanId: '', branchId: '',
+        address: '', city: '', state: '', pincode: '', dateOfBirth: '', expiryDate: ''
       });
-      await refetchMembers();
-      setShowRegisterModal(false);
-      setNewName('');
-      setNewEmail('');
-      setNewPassword('');
+      await loadOptionsAndStats();
+      await loadMembers(1);
     } catch (err) {
-      setSaveError(err.message || 'Failed to register member');
+      setFormError(err.message || 'Failed to register member');
     } finally {
-      setIsSaving(false);
+      setIsSubmitting(false);
     }
+  };
+
+  // Edit Member Submit
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!showEditModal) return;
+    setFormError('');
+    setIsSubmitting(true);
+    try {
+      await api.put(`/members/${showEditModal.id}`, formData);
+      setShowEditModal(null);
+      await loadMembers(pagination.page);
+      if (profileMember?.id === showEditModal.id) {
+        handleOpenProfile(showEditModal.id);
+      }
+    } catch (err) {
+      setFormError(err.message || 'Failed to update member profile');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Suspend/Activate Member Submit
+  const handleSuspendSubmit = async (action, reason) => {
+    if (!showSuspendModal) return;
+    try {
+      await api.post(`/members/${showSuspendModal.id}/suspend`, { action, reason });
+      setShowSuspendModal(null);
+      await loadOptionsAndStats();
+      await loadMembers(pagination.page);
+      if (profileMember?.id === showSuspendModal.id) {
+        handleOpenProfile(showSuspendModal.id);
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to update status');
+    }
+  };
+
+  // Replace Card Submit
+  const handleReplaceCardSubmit = async (reason) => {
+    if (!showCardModal) return;
+    try {
+      await api.post(`/members/${showCardModal.id}/card/replace`, { reason });
+      setShowCardModal(null);
+      await loadMembers(pagination.page);
+      if (profileMember?.id === showCardModal.id) {
+        handleOpenProfile(showCardModal.id);
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to replace library card');
+    }
+  };
+
+  // Add Internal Note Submit
+  const handleAddNoteSubmit = async (e) => {
+    e.preventDefault();
+    if (!profileMember || !newNote.trim()) return;
+    setIsNoteAdding(true);
+    try {
+      const added = await api.post(`/members/${profileMember.id}/notes`, { note: newNote });
+      setProfileMember(prev => ({
+        ...prev,
+        notes: [added, ...(prev.notes || [])]
+      }));
+      setNewNote('');
+    } catch (err) {
+      alert(err.message || 'Failed to add note');
+    } finally {
+      setIsNoteAdding(false);
+    }
+  };
+
+  // Renew Membership Submit
+  const handleRenewMembership = async (memberId) => {
+    try {
+      await api.post(`/members/${memberId}/renew`, { months: 12 });
+      alert('Membership renewed for 12 months!');
+      await loadOptionsAndStats();
+      await loadMembers(pagination.page);
+      if (profileMember?.id === memberId) {
+        handleOpenProfile(memberId);
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to renew membership');
+    }
+  };
+
+  // Bulk Import CSV
+  const handleBulkImportSubmit = async (e) => {
+    e.preventDefault();
+    if (!csvText.trim()) return;
+    setFormError('');
+    setIsSubmitting(true);
+    try {
+      const lines = csvText.trim().split('\n');
+      const parsedMembers = [];
+      for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i].split(',').map(p => p.trim().replace(/^"|"$/g, ''));
+        if (parts.length >= 2 && parts[0] && parts[1]) {
+          parsedMembers.push({
+            name: parts[0],
+            email: parts[1],
+            phone: parts[2] || '',
+            membershipPlanId: parts[3] || ''
+          });
+        }
+      }
+
+      if (parsedMembers.length === 0) {
+        setFormError('No valid rows parsed from CSV text');
+        setIsSubmitting(false);
+        return;
+      }
+
+      const res = await api.post('/members/bulk-import', { members: parsedMembers });
+      setImportSummary(res.summary);
+      await loadOptionsAndStats();
+      await loadMembers(1);
+    } catch (err) {
+      setFormError(err.message || 'Bulk import failed');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Export CSV Trigger
+  const handleExportCsv = () => {
+    window.open(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/members/export/csv`, '_blank');
   };
 
   return (
-    <div className="space-y-6 min-w-0">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#111a30] p-5 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Member Directory</h1>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Users className="text-purple-600 dark:text-purple-400" size={24} />
+            Member Directory & Library Card Management
+          </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Membership plans, digital QR passes, wallet balances & borrowing limits
+            Manage library patrons, digital cards, barcodes, membership renewals, borrowing status, and fines
           </p>
         </div>
 
-        <button className="btn btn-primary text-xs rounded-xl" onClick={() => setShowRegisterModal(true)}>
-          <Plus size={15} /> Register New Member
-        </button>
-      </div>
-
-      {deactivateError && (
-        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
-          {deactivateError}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+          <button
+            onClick={() => { setShowImportModal(true); setCsvText(''); setImportSummary(null); setFormError(''); }}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all flex items-center gap-2 whitespace-nowrap"
+          >
+            <Upload size={14} /> Import CSV
+          </button>
+          <button
+            onClick={handleExportCsv}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all flex items-center gap-2 whitespace-nowrap"
+          >
+            <Download size={14} /> Export CSV
+          </button>
+          <button
+            onClick={() => {
+              setFormData({ name: '', email: '', password: '', phone: '', membershipPlanId: '', branchId: '', address: '', city: '', state: '', pincode: '', dateOfBirth: '', expiryDate: '' });
+              setFormError('');
+              setShowAddModal(true);
+            }}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center gap-2 whitespace-nowrap"
+          >
+            <UserPlus size={15} /> Add New Member
+          </button>
         </div>
-      )}
-
-      {/* Member Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {tenantMembers.length === 0 ? (
-          <div className="col-span-full glass-card p-12 text-center text-xs text-slate-400">
-            No active member profiles in database.
-          </div>
-        ) : (
-          tenantMembers.map((member) => (
-            <div key={member.id} className="glass-card p-6 flex flex-col justify-between hover:border-indigo-500/40 transition-all duration-200">
-              <div>
-                <div className="flex justify-between items-start mb-4 gap-2">
-                  <div className="min-w-0">
-                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug truncate">{member.name}</h3>
-                    <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 truncate">
-                      <Mail size={12} className="shrink-0" /> <span className="truncate">{member.email}</span>
-                    </span>
-                  </div>
-                  <span className="badge badge-basic text-[10px] shrink-0">
-                    {member.membershipPlan || 'Standard'}
-                  </span>
-                </div>
-
-                <div className="bg-slate-50 dark:bg-[#0b1120]/80 p-3.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs space-y-2 mb-5">
-                  <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
-                    <span>Borrow Limit:</span>
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {member.currentBorrowed || 0} / {member.allowedBooks ?? '—'} Books
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
-                    <span>Membership Expiry:</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      {member.expiryDate ? new Date(member.expiryDate).toLocaleDateString() : '—'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-white/5">
-                    <span>Wallet Balance:</span>
-                    <span className="font-mono font-extrabold text-indigo-600 dark:text-cyan-400 text-sm">
-                      ${parseFloat(member.walletBalance || 0).toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
-                <button
-                  className="btn btn-secondary flex-1 min-w-[70px] text-xs py-2 justify-center rounded-xl"
-                  onClick={() => setSelectedMember(member)}
-                >
-                  <QrCode size={14} /> Pass
-                </button>
-                <button
-                  className="btn btn-emerald text-xs py-2 px-3 rounded-xl"
-                  onClick={() => { setSaveError(''); setShowWalletModal(member); }}
-                >
-                  <Wallet size={14} /> Top Up
-                </button>
-                <button
-                  className="btn btn-secondary text-xs p-2 rounded-xl"
-                  onClick={() => openEditModal(member)}
-                  title="Edit member"
-                >
-                  <Pencil size={14} />
-                </button>
-                <button
-                  className="btn btn-secondary text-xs p-2 rounded-xl text-rose-500 hover:bg-rose-500/10"
-                  onClick={() => handleDeactivateMember(member)}
-                  title="Deactivate member"
-                >
-                  <UserX size={14} />
-                </button>
-              </div>
-            </div>
-          ))
-        )}
       </div>
 
-      {/* QR Pass Modal */}
-      {selectedMember && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="glass-card w-[380px] max-w-full max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl text-center space-y-4">
-            <div className="bg-gradient-to-br from-indigo-600 via-indigo-700 to-indigo-900 rounded-2xl p-6 border border-indigo-400/30 text-white shadow-xl">
-              <div className="text-[10px] uppercase font-mono font-bold tracking-widest text-cyan-300">
-                {activeTenant?.name || 'AI Library OS'}
-              </div>
-              <div className="text-xl font-extrabold mt-2 leading-tight">{selectedMember.name}</div>
-              <div className="text-xs text-indigo-200 mt-0.5">{selectedMember.membershipPlan || 'Standard Reader Pass'}</div>
+      {/* Real-time Dashboard Cards (Extracted for strict SRP) */}
+      <MemberMetricsCards stats={stats} />
 
-              <div className="bg-white p-3 rounded-2xl w-[150px] h-[150px] mx-auto my-4 flex items-center justify-center shadow-lg">
-                <QrCode size={120} className="text-slate-950" />
-              </div>
-              <code className="text-xs font-mono tracking-widest bg-black/30 px-3 py-1 rounded-full border border-white/20">
-                {selectedMember.qrCodeId || 'MEM-883921'}
-              </code>
-            </div>
+      {/* Filter & Search Bar */}
+      <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          {/* Search Box */}
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by Name, Member ID, Email, Phone, Card Number, Barcode..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <X size={14} />
+              </button>
+            )}
+          </div>
 
-            <button className="btn btn-secondary w-full justify-center text-xs py-2.5 rounded-xl" onClick={() => setSelectedMember(null)}>
-              Close Digital Pass
+          {/* Filter Dropdowns */}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
+            >
+              <option value="">All Statuses</option>
+              <option value="active">Active Patrons</option>
+              <option value="inactive">Inactive</option>
+              <option value="expiring_soon">Expiring Soon (&lt;15 days)</option>
+              <option value="suspended">Suspended / Blocked</option>
+            </select>
+
+            {plans.length > 0 && (
+              <select
+                value={planFilter}
+                onChange={(e) => setPlanFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
+              >
+                <option value="">All Membership Plans</option>
+                {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            )}
+
+            {branches.length > 0 && (
+              <select
+                value={branchFilter}
+                onChange={(e) => setBranchFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
+              >
+                <option value="">All Home Branches</option>
+                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            )}
+
+            <button
+              onClick={() => { setSearchQuery(''); setStatusFilter(''); setPlanFilter(''); setBranchFilter(''); setQuickFilter('all'); }}
+              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              title="Reset Filters"
+            >
+              <RefreshCw size={14} />
             </button>
           </div>
         </div>
-      )}
 
-      {/* Top Up Wallet Modal */}
-      {showWalletModal && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <form className="glass-card w-[400px] max-w-full max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl space-y-4" onSubmit={handleDepositWallet}>
-            <div className="flex justify-between items-center">
-              <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">Top Up Wallet</h3>
-              <button type="button" className="btn btn-secondary text-xs p-1.5 rounded-lg" onClick={() => setShowWalletModal(null)}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Credit deposit for <strong className="text-slate-900 dark:text-white">{showWalletModal.name}</strong>
-            </p>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deposit Amount ($)</label>
-              <input type="number" step="5.00" className="input-field" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} required />
-            </div>
-
-            {saveError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
-                {saveError}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className="btn btn-secondary text-xs rounded-xl" onClick={() => setShowWalletModal(null)}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-emerald text-xs rounded-xl" disabled={isSaving}>
-                {isSaving ? 'Processing...' : 'Deposit Credit'}
-              </button>
-            </div>
-          </form>
+        {/* Quick Filter Pills */}
+        <div className="flex items-center gap-1.5 pt-1 overflow-x-auto text-xs font-semibold">
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider mr-1">Quick:</span>
+          {['all', 'active', 'expiring_soon', 'suspended'].map(f => (
+            <button
+              key={f}
+              onClick={() => setQuickFilter(f)}
+              className={`px-2.5 py-1 rounded-lg capitalize transition-colors ${quickFilter === f ? 'bg-purple-600 text-white font-bold shadow-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
+            >
+              {f.replace('_', ' ')}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
 
-      {/* Edit Member Modal */}
-      {editingMember && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <form className="glass-card w-[420px] max-w-full max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl space-y-4" onSubmit={handleUpdateMember}>
-            <div className="flex justify-between items-center">
-              <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">Edit Member Profile</h3>
-              <button type="button" className="btn btn-secondary text-xs p-1.5 rounded-lg" onClick={() => setEditingMember(null)}>
-                <X size={16} />
-              </button>
-            </div>
+      {/* Main Members Data Table (Extracted for strict SRP) */}
+      <MemberTable
+        members={members}
+        pagination={pagination}
+        isLoading={isLoading}
+        searchQuery={searchQuery}
+        statusFilter={statusFilter}
+        planFilter={planFilter}
+        onClearFilters={() => { setSearchQuery(''); setStatusFilter(''); setPlanFilter(''); setBranchFilter(''); setQuickFilter('all'); }}
+        onPageChange={loadMembers}
+        onOpenProfile={handleOpenProfile}
+        onOpenPassModal={(m) => setShowPassModal(m)}
+        onOpenEditModal={(m) => { setShowEditModal(m); setFormData({ ...m }); }}
+        onOpenSuspendModal={(m) => setShowSuspendModal(m)}
+        onOpenCardModal={(m) => setShowCardModal(m)}
+      />
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
-              <input className="input-field" value={editName} onChange={(e) => setEditName(e.target.value)} required />
-            </div>
+      {/* Member Profile Drawer (Extracted for strict SRP) */}
+      <MemberProfileDrawer
+        member={profileMember}
+        profileTab={profileTab}
+        setProfileTab={setProfileTab}
+        onClose={() => setProfileMember(null)}
+        onRenew={handleRenewMembership}
+        onViewPass={(m) => setShowPassModal(m)}
+        newNote={newNote}
+        setNewNote={setNewNote}
+        isNoteAdding={isNoteAdding}
+        onAddNote={handleAddNoteSubmit}
+      />
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
-              <input type="email" className="input-field" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} required />
-            </div>
+      {/* Digital Library Card Pass Modal (Extracted for strict SRP) */}
+      <MemberCardModal
+        member={showPassModal}
+        activeTenant={activeTenant}
+        onClose={() => setShowPassModal(null)}
+      />
 
-            {editError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
-                {editError}
-              </div>
-            )}
+      {/* Add / Edit Member Modal (Extracted for strict SRP) */}
+      <MemberFormModal
+        isOpen={Boolean(showAddModal || showEditModal)}
+        isEdit={Boolean(showEditModal)}
+        formData={formData}
+        setFormData={setFormData}
+        formError={formError}
+        plans={plans}
+        isSubmitting={isSubmitting}
+        onClose={() => { setShowAddModal(false); setShowEditModal(null); }}
+        onSubmit={showAddModal ? handleAddSubmit : handleEditSubmit}
+      />
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className="btn btn-secondary text-xs rounded-xl" onClick={() => setEditingMember(null)}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary text-xs rounded-xl" disabled={isEditSaving}>
-                {isEditSaving ? 'Saving...' : 'Save Profile'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {/* Bulk Import Modal (Extracted for strict SRP) */}
+      <MemberImportModal
+        isOpen={showImportModal}
+        csvText={csvText}
+        setCsvText={setCsvText}
+        importSummary={importSummary}
+        isSubmitting={isSubmitting}
+        onClose={() => setShowImportModal(false)}
+        onSubmit={handleBulkImportSubmit}
+      />
 
-      {/* Register Member Modal */}
-      {showRegisterModal && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <form className="glass-card w-[420px] max-w-full max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl space-y-4" onSubmit={handleRegisterMember}>
-            <div className="flex justify-between items-center">
-              <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">Register New Member</h3>
-              <button type="button" className="btn btn-secondary text-xs p-1.5 rounded-lg" onClick={() => setShowRegisterModal(false)}>
-                <X size={16} />
-              </button>
-            </div>
+      {/* Suspend / Block / Activate Member Modal (Extracted for strict SRP) */}
+      <MemberSuspendModal
+        member={showSuspendModal}
+        onClose={() => setShowSuspendModal(null)}
+        onSubmit={handleSuspendSubmit}
+      />
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
-              <input className="input-field" value={newName} onChange={(e) => setNewName(e.target.value)} required />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
-              <input type="email" className="input-field" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} required />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Initial Password</label>
-              <input type="password" className="input-field" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} />
-            </div>
-
-            {saveError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
-                {saveError}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className="btn btn-secondary text-xs rounded-xl" onClick={() => setShowRegisterModal(false)}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary text-xs rounded-xl" disabled={isSaving}>
-                {isSaving ? 'Registering...' : 'Create Member Account'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {/* Replace Card Modal (Extracted for strict SRP) */}
+      <MemberReplaceCardModal
+        member={showCardModal}
+        onClose={() => setShowCardModal(null)}
+        onSubmit={handleReplaceCardSubmit}
+      />
     </div>
   );
 }
