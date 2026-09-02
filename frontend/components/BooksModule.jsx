@@ -31,6 +31,10 @@ import { hasRolePermission } from '../lib/rbac-config';
 import BarcodeSheetModal from './books/BarcodeSheetModal';
 import BookCsvImportModal from './books/BookCsvImportModal';
 import BookCopyDrawer from './books/BookCopyDrawer';
+import BookCatalogTable from './books/BookCatalogTable';
+import BookCreateModal from './books/BookCreateModal';
+import BookEditModal from './books/BookEditModal';
+import BookAddCopyModal from './books/BookAddCopyModal';
 
 export default function BooksModule({ books = [], refetchBooks, activeTenant, activeRole, searchTerm = '' }) {
   const [dashboardStats, setDashboardStats] = useState(null);
@@ -624,720 +628,122 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
         </div>
       </div>
 
-      {/* Main Catalog Table */}
-      <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 dark:border-[#1e293b] flex items-center justify-between">
-          <h2 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-            Library Book Catalog ({filteredBooks.length})
-          </h2>
-          <span className="text-xs text-slate-500">Showing tenant isolated inventory</span>
-        </div>
+      {/* Main Catalog Table (Extracted for strict SRP) */}
+      <BookCatalogTable
+        books={filteredBooks}
+        searchQuery={searchQuery}
+        selectedCategory={selectedCategory}
+        selectedBranch={selectedBranch}
+        canCreate={canCreate}
+        canUpdate={canUpdate}
+        canScan={canScan}
+        canDelete={canDelete}
+        onClearFilters={() => { setSearchQuery(''); setSelectedBranch(''); setSelectedCategory(''); setSelectedAvailability(''); }}
+        onOpenAddModal={() => setShowAddModal(true)}
+        onSelectBook={(b) => { setSelectedBook(b); setDetailTab('info'); }}
+        onOpenAddCopy={(b) => { setAddCopyBookId(b.id); setShowAddCopyModal(true); setAddCopyError(''); }}
+        onOpenPrint={handleOpenPrintModal}
+        onOpenEdit={openEditModal}
+        onArchive={handleArchiveBook}
+      />      {/* Modal 1: Add New Book (Extracted for strict SRP) */}
+      <BookCreateModal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        branches={branches}
+        availableShelves={availableShelves}
+        form={{
+          isbn: newIsbn,
+          title: newTitle,
+          author: newAuthor,
+          publisher: newPublisher,
+          category: newCategory,
+          subject: newSubject,
+          publishYear: newPublishYear,
+          pages: newPages,
+          copyCount: newCopyCount,
+          branchId: newBranchId,
+          shelfId: newShelfId,
+          rack: newRack
+        }}
+        setForm={(updated) => {
+          if (updated.isbn !== undefined) setNewIsbn(updated.isbn);
+          if (updated.title !== undefined) setNewTitle(updated.title);
+          if (updated.author !== undefined) setNewAuthor(updated.author);
+          if (updated.publisher !== undefined) setNewPublisher(updated.publisher);
+          if (updated.category !== undefined) setNewCategory(updated.category);
+          if (updated.subject !== undefined) setNewSubject(updated.subject);
+          if (updated.publishYear !== undefined) setNewPublishYear(updated.publishYear);
+          if (updated.pages !== undefined) setNewPages(updated.pages);
+          if (updated.copyCount !== undefined) setNewCopyCount(updated.copyCount);
+          if (updated.branchId !== undefined) setNewBranchId(updated.branchId);
+          if (updated.shelfId !== undefined) setNewShelfId(updated.shelfId);
+          if (updated.rack !== undefined) setNewRack(updated.rack);
+        }}
+        onIsbnLookup={handleIsbnLookup}
+        isSaving={isSaving}
+        error={addError}
+        onSubmit={handleCreateBook}
+      />
 
-        {filteredBooks.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <BookOpen size={40} className="mx-auto text-slate-300 dark:text-slate-600" />
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-              {searchQuery || selectedCategory || selectedBranch ? 'No books match your active filters' : 'No books in your catalog yet'}
-            </p>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              {searchQuery || selectedCategory || selectedBranch
-                ? 'Try adjusting your search term or clearing active category and branch filters.'
-                : 'Get started by adding your first book catalog item or importing via CSV.'}
-            </p>
+      {/* Modal: Edit Book Metadata (Extracted for strict SRP) */}
+      <BookEditModal
+        editingBook={editingBook}
+        onClose={() => setEditingBook(null)}
+        form={{
+          title: editTitle,
+          subtitle: editSubtitle,
+          author: editAuthor,
+          publisher: editPublisher,
+          category: editCategory,
+          subject: editSubject,
+          edition: editEdition,
+          language: editLanguage,
+          publishYear: editPublishYear,
+          pages: editPages,
+          price: editPrice,
+          description: editDescription
+        }}
+        setForm={(updated) => {
+          if (updated.title !== undefined) setEditTitle(updated.title);
+          if (updated.subtitle !== undefined) setEditSubtitle(updated.subtitle);
+          if (updated.author !== undefined) setEditAuthor(updated.author);
+          if (updated.publisher !== undefined) setEditPublisher(updated.publisher);
+          if (updated.category !== undefined) setEditCategory(updated.category);
+          if (updated.subject !== undefined) setEditSubject(updated.subject);
+          if (updated.edition !== undefined) setEditEdition(updated.edition);
+          if (updated.language !== undefined) setEditLanguage(updated.language);
+          if (updated.publishYear !== undefined) setEditPublishYear(updated.publishYear);
+          if (updated.pages !== undefined) setEditPages(updated.pages);
+          if (updated.price !== undefined) setEditPrice(updated.price);
+          if (updated.description !== undefined) setEditDescription(updated.description);
+        }}
+        isSaving={isEditSaving}
+        error={editError}
+        onSubmit={handleSaveEditBook}
+      />
 
-            <div className="pt-2 flex items-center justify-center gap-2">
-              {(searchQuery || selectedCategory || selectedBranch) ? (
-                <button
-                  onClick={() => { setSearchQuery(''); setSelectedBranch(''); setSelectedCategory(''); setSelectedAvailability(''); }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200"
-                >
-                  Clear Filters
-                </button>
-              ) : (
-                canCreate && (
-                  <button
-                    onClick={() => setShowAddModal(true)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500"
-                  >
-                    Add First Book
-                  </button>
-                )
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full text-left text-xs align-middle min-w-[950px]">
-              <thead className="bg-slate-50 dark:bg-[#0b1329] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-white/5">
-                <tr>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Book Details</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">ISBN</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Category</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Physical Copies</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Primary Barcode</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Status</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-slate-700 dark:text-slate-300">
-                {filteredBooks.map((b) => {
-                  const copies = b.copies || [];
-                  const total = b.totalCopies ?? copies.length;
-                  const avail = b.availableCopies ?? copies.filter(c => c.status === 'available').length;
-                  const issued = b.issuedCopies ?? copies.filter(c => c.status === 'issued').length;
-                  const firstBarcode = copies[0]?.barcode || 'No Barcode';
-
-                  return (
-                    <tr key={b.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors align-middle">
-                      <td className="px-4 py-3.5 max-w-xs">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-11 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/40 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
-                            <BookOpen size={18} className="text-purple-600 dark:text-purple-400" />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-bold text-slate-900 dark:text-white truncate max-w-[220px] sm:max-w-xs leading-snug">{b.title}</p>
-                            <p className="text-[11px] text-slate-500 truncate max-w-[220px] sm:max-w-xs">{b.author} {b.publisher ? `• ${b.publisher}` : ''}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap font-medium">
-                        {b.isbn}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          {b.category || 'General'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="space-y-0.5 text-[11px] leading-tight">
-                          <span className="font-bold text-slate-900 dark:text-white">{total} {total === 1 ? 'Copy' : 'Copies'}</span>
-                          <div className="flex items-center gap-2 text-[10px] whitespace-nowrap font-medium">
-                            <span className="text-emerald-600 dark:text-emerald-400">{avail} Available</span>
-                            <span className="text-amber-600 dark:text-amber-400">{issued} Issued</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-[11px] whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40 whitespace-nowrap font-bold tracking-tight">
-                          {firstBarcode}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        {avail > 0 ? (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40 whitespace-nowrap">
-                            In Stock
-                          </span>
-                        ) : total > 0 ? (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40 whitespace-nowrap">
-                            All Issued
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 whitespace-nowrap">
-                            No Copies
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => { setSelectedBook(b); setDetailTab('info'); }}
-                            className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                            title="View Book Details"
-                          >
-                            <Info size={15} />
-                          </button>
-
-                          {canUpdate && (
-                            <button
-                              onClick={() => { setAddCopyBookId(b.id); setShowAddCopyModal(true); setAddCopyError(''); }}
-                              className="p-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
-                              title="Add Physical Copy"
-                            >
-                              <Plus size={15} />
-                            </button>
-                          )}
-
-                          {canScan && (
-                            <button
-                              onClick={() => handleOpenPrintModal(b)}
-                              className="p-1.5 rounded-lg text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40"
-                              title="Print Barcode Labels"
-                            >
-                              <Printer size={15} />
-                            </button>
-                          )}
-
-                          {canUpdate && (
-                            <button
-                              onClick={() => openEditModal(b)}
-                              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                              title="Edit Metadata"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                          )}
-
-                          {canDelete && (
-                            <button
-                              onClick={() => handleArchiveBook(b.id)}
-                              className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                              title="Archive Book"
-                            >
-                              <Archive size={15} />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Modal 1: Add New Book */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-[#111a30] border border-slate-200 dark:border-[#1e293b] rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1e293b] pb-3">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <BookOpen size={18} className="text-purple-600" /> Add Book to Tenant Catalog
-              </h2>
-              <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
-
-            {saveError && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 text-xs font-semibold">
-                {saveError}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateBook} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    ISBN *
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      required
-                      placeholder="9780134685991"
-                      className="input-field py-2 text-xs flex-1"
-                      value={newIsbn}
-                      onChange={(e) => setNewIsbn(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleIsbnLookup}
-                      className="px-3 py-2 rounded-xl text-xs font-semibold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 hover:bg-purple-200"
-                    >
-                      Lookup
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Book Title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Effective Java 3rd Edition"
-                    className="input-field py-2 text-xs"
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Author(s) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Joshua Bloch"
-                    className="input-field py-2 text-xs"
-                    value={newAuthor}
-                    onChange={(e) => setNewAuthor(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Publisher
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Addison-Wesley"
-                    className="input-field py-2 text-xs"
-                    value={newPublisher}
-                    onChange={(e) => setNewPublisher(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Category
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Computer Science"
-                    className="input-field py-2 text-xs"
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Subject / Topic
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Software Engineering"
-                    className="input-field py-2 text-xs"
-                    value={newSubject}
-                    onChange={(e) => setNewSubject(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Publication Year
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="2024"
-                    className="input-field py-2 text-xs"
-                    value={newPublishYear}
-                    onChange={(e) => setNewPublishYear(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Number of Pages
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="350"
-                    className="input-field py-2 text-xs"
-                    value={newPages}
-                    onChange={(e) => setNewPages(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* Physical Copy Location Section */}
-              <div className="border-t border-slate-100 dark:border-[#1e293b] pt-3 space-y-3">
-                <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Initial Physical Inventory Setup
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Number of Physical Copies
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      className="input-field py-2 text-xs"
-                      value={newCopyCount}
-                      onChange={(e) => setNewCopyCount(e.target.value)}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Target Branch
-                    </label>
-                    <select
-                      className="input-field py-2 text-xs"
-                      value={newBranchId}
-                      onChange={(e) => setNewBranchId(e.target.value)}
-                    >
-                      {branches.map(b => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Target Shelf Location *
-                    </label>
-                    <select
-                      className="input-field py-2 text-xs"
-                      value={newShelfId}
-                      onChange={(e) => {
-                        setNewShelfId(e.target.value);
-                        const chosen = availableShelves.find(s => s.id === e.target.value);
-                        if (chosen) {
-                          setNewBranchId(chosen.branchId);
-                          setNewRack(`${chosen.floor} / Rack ${chosen.rackNumber} / Shelf ${chosen.code}`);
-                        }
-                      }}
-                    >
-                      <option value="">Select Shelf Location...</option>
-                      {availableShelves.filter(s => s.status === 'active' && s.availableSpace > 0).map(s => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({s.code}) — {s.branchName} ({s.availableSpace} spaces available)
-                        </option>
-                      ))}
-                    </select>
-                    {availableShelves.filter(s => s.status === 'active' && s.availableSpace > 0).length === 0 && (
-                      <p className="text-[10px] text-amber-600 font-semibold mt-1">No active shelves available. Add a shelf in Library Management → Shelves.</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1e293b]">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50"
-                >
-                  {isSaving ? 'Adding Book...' : 'Save Book & Barcodes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Edit Book Metadata */}
-      {Boolean(editingBook) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-[#111a30] border border-slate-200 dark:border-[#1e293b] rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1e293b] pb-3">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Pencil size={18} className="text-purple-600" /> Edit Book Metadata
-              </h2>
-              <button onClick={() => setEditingBook(null)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
-
-            {editError && (
-              <div className="p-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold">
-                {editError}
-              </div>
-            )}
-
-            <form onSubmit={handleSaveEditBook} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Book Title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    className="input-field py-2 text-xs"
-                    value={editTitle}
-                    onChange={(e) => setEditTitle(e.target.value)}
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Subtitle
-                  </label>
-                  <input
-                    type="text"
-                    className="input-field py-2 text-xs"
-                    value={editSubtitle}
-                    onChange={(e) => setEditSubtitle(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Author / Creator *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    className="input-field py-2 text-xs"
-                    value={editAuthor}
-                    onChange={(e) => setEditAuthor(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Publisher
-                  </label>
-                  <input
-                    type="text"
-                    className="input-field py-2 text-xs"
-                    value={editPublisher}
-                    onChange={(e) => setEditPublisher(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Category
-                  </label>
-                  <input
-                    type="text"
-                    className="input-field py-2 text-xs"
-                    value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Subject / Keywords
-                  </label>
-                  <input
-                    type="text"
-                    className="input-field py-2 text-xs"
-                    value={editSubject}
-                    onChange={(e) => setEditSubject(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Edition
-                  </label>
-                  <input
-                    type="text"
-                    className="input-field py-2 text-xs"
-                    value={editEdition}
-                    onChange={(e) => setEditEdition(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Language
-                  </label>
-                  <input
-                    type="text"
-                    className="input-field py-2 text-xs"
-                    value={editLanguage}
-                    onChange={(e) => setEditLanguage(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Publication Year
-                  </label>
-                  <input
-                    type="number"
-                    className="input-field py-2 text-xs"
-                    value={editPublishYear}
-                    onChange={(e) => setEditPublishYear(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Number of Pages
-                  </label>
-                  <input
-                    type="number"
-                    className="input-field py-2 text-xs"
-                    value={editPages}
-                    onChange={(e) => setEditPages(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Price ($)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    className="input-field py-2 text-xs"
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Description / Synopsis
-                </label>
-                <textarea
-                  rows={2}
-                  className="input-field py-2 text-xs"
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1e293b]">
-                <button
-                  type="button"
-                  onClick={() => setEditingBook(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isEditSaving}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50"
-                >
-                  {isEditSaving ? 'Saving...' : 'Update Book Metadata'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal 2: Add Physical Copy */}
-      {showAddCopyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[#111a30] border border-slate-200 dark:border-[#1e293b] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1e293b] pb-3">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Plus size={18} className="text-indigo-600" /> Add Physical Copies
-              </h2>
-              <button onClick={() => setShowAddCopyModal(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
-
-            {addCopyError && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-xs font-semibold">
-                {addCopyError}
-              </div>
-            )}
-
-            <form onSubmit={handleAddCopySubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Select Book Title
-                </label>
-                <select
-                  required
-                  className="input-field py-2 text-xs"
-                  value={addCopyBookId}
-                  onChange={(e) => setAddCopyBookId(e.target.value)}
-                >
-                  <option value="">Select book...</option>
-                  {books.map(b => (
-                    <option key={b.id} value={b.id}>{b.title} ({b.isbn})</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Branch
-                  </label>
-                  <select
-                    className="input-field py-2 text-xs"
-                    value={addCopyBranchId}
-                    onChange={(e) => setAddCopyBranchId(e.target.value)}
-                  >
-                    {branches.map(b => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Number of Copies
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="50"
-                    className="input-field py-2 text-xs"
-                    value={addCopyCount}
-                    onChange={(e) => setAddCopyCount(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Target Shelf Location *
-                </label>
-                <select
-                  className="input-field py-2 text-xs"
-                  value={addCopyShelfId}
-                  onChange={(e) => {
-                    setAddCopyShelfId(e.target.value);
-                    const chosen = availableShelves.find(s => s.id === e.target.value);
-                    if (chosen) {
-                      setAddCopyBranchId(chosen.branchId);
-                      setAddCopyRack(`${chosen.floor} / Rack ${chosen.rackNumber} / Shelf ${chosen.code}`);
-                    }
-                  }}
-                >
-                  <option value="">Select Shelf Location...</option>
-                  {availableShelves.filter(s => s.status === 'active' && s.availableSpace > 0).map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.code}) — {s.branchName} ({s.availableSpace} spaces available)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Optional Custom Barcode (Leave empty for auto)
-                </label>
-                <input
-                  type="text"
-                  placeholder="BAR-DEMO-991201"
-                  className="input-field py-2 text-xs font-mono"
-                  value={addCopyCustomBarcode}
-                  onChange={(e) => setAddCopyCustomBarcode(e.target.value)}
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-[#1e293b]">
-                <button
-                  type="button"
-                  onClick={() => setShowAddCopyModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isAddCopySaving}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500"
-                >
-                  {isAddCopySaving ? 'Adding Copy...' : 'Generate & Add Copies'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Modal 2: Add Physical Copy (Extracted for strict SRP) */}
+      <BookAddCopyModal
+        isOpen={showAddCopyModal}
+        onClose={() => setShowAddCopyModal(false)}
+        books={books}
+        branches={branches}
+        availableShelves={availableShelves}
+        bookId={addCopyBookId}
+        setBookId={setAddCopyBookId}
+        branchId={addCopyBranchId}
+        setBranchId={setAddCopyBranchId}
+        shelfId={addCopyShelfId}
+        setShelfId={setAddCopyShelfId}
+        setRack={setAddCopyRack}
+        count={addCopyCount}
+        setCount={setAddCopyCount}
+        customBarcode={addCopyCustomBarcode}
+        setCustomBarcode={setAddCopyCustomBarcode}
+        isSaving={isAddCopySaving}
+        error={addCopyError}
+        onSubmit={handleAddCopySubmit}
+      />
 
       {/* Modal 3: Book Details & Physical Copies Drawer */}
       <BookCopyDrawer
