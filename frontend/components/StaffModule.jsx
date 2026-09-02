@@ -1,266 +1,601 @@
 'use client';
-import React, { useState } from 'react';
-import { UserCog, Plus, Pencil, UserX, ShieldCheck, X, Mail } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  UserCog,
+  UserPlus,
+  Search,
+  Filter,
+  RefreshCw,
+  ShieldCheck,
+  ShieldAlert,
+  Mail,
+  Building,
+  KeyRound,
+  FileSpreadsheet,
+  Download,
+  Send,
+  X,
+  Pencil,
+  Trash2,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  Layers,
+  Activity,
+  RotateCcw,
+  Sliders,
+  Check,
+  Sparkles
+} from 'lucide-react';
 import { api } from '../lib/api';
+import StaffMetricsCards from './staff/StaffMetricsCards';
+import StaffDirectoryTable from './staff/StaffDirectoryTable';
+import StaffInvitationsTable from './staff/StaffInvitationsTable';
+import StaffRolesMatrix from './staff/StaffRolesMatrix';
+import StaffActivityTable from './staff/StaffActivityTable';
+import StaffProfileDrawer from './staff/StaffProfileDrawer';
+import StaffEditModal from './staff/StaffEditModal';
+import StaffInviteModal from './staff/StaffInviteModal';
+import StaffRolePermissionsModal from './staff/StaffRolePermissionsModal';
 
 const STAFF_ROLES = [
-  { value: 'librarian', label: 'Librarian' },
+  { value: 'tenant_admin', label: 'Tenant Administrator' },
+  { value: 'librarian', label: 'Senior Librarian' },
   { value: 'assistant_librarian', label: 'Assistant Librarian' }
 ];
 
-export default function StaffModule({ staff = [], refetchStaff, activeTenant, currentUserId }) {
+export default function StaffModule({ currentUserId }) {
+  const [activeTab, setActiveTab] = useState('directory'); // directory, invitations, roles, activity
+
+  const [stats, setStats] = useState({
+    totalStaff: 0,
+    activeStaff: 0,
+    suspendedStaff: 0,
+    librariansCount: 0,
+    assistantsCount: 0,
+    pendingInvitations: 0
+  });
+
+  const [staffList, setStaffList] = useState([]);
+  const [invitations, setInvitations] = useState([]);
+  const [rolesMatrix, setRolesMatrix] = useState([]);
+  const [allPermissions, setAllPermissions] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [branches, setBranches] = useState([]);
+
+  // Role Permissions Editor State
+  const [editingRolePermissions, setEditingRolePermissions] = useState(null);
+  const [roleSelectedPerms, setRoleSelectedPerms] = useState(new Set());
+  const [permSearchQuery, setPermSearchQuery] = useState('');
+  const [permDomainFilter, setPermDomainFilter] = useState('ALL');
+  const [isSavingRolePerms, setIsSavingRolePerms] = useState(false);
+  const [rolePermSuccessMessage, setRolePermSuccessMessage] = useState('');
+
+  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [branchFilter, setBranchFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+
+  // Modals & Drawers
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [editingStaff, setEditingStaff] = useState(null);
-  const [actionError, setActionError] = useState('');
+  const [profileStaff, setProfileStaff] = useState(null);
+  const [profileTab, setProfileTab] = useState('overview'); // overview, branches, permissions, activity
+  const [showEditModal, setShowEditModal] = useState(null);
 
-  const [newName, setNewName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [newRole, setNewRole] = useState('librarian');
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  // Forms State
+  const [formData, setFormData] = useState({
+    name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: []
+  });
+  const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [editName, setEditName] = useState('');
-  const [editEmail, setEditEmail] = useState('');
-  const [editRole, setEditRole] = useState('librarian');
-  const [editError, setEditError] = useState('');
-  const [isEditSaving, setIsEditSaving] = useState(false);
-
-  const openEditModal = (member) => {
-    setEditingStaff(member);
-    setEditName(member.name);
-    setEditEmail(member.email);
-    setEditRole(member.role);
-    setEditError('');
+  // Fetch Dashboard Stats & Master Lists
+  const loadOptionsAndStats = async () => {
+    try {
+      const [statsData, branchesData, rolesData] = await Promise.all([
+        api.get('/staff/dashboard').catch(() => null),
+        api.get('/branches').catch(() => []),
+        api.get('/staff/roles-permissions').catch(() => ({ roles: [], allPermissions: [] }))
+      ]);
+      if (statsData) setStats(statsData);
+      if (Array.isArray(branchesData)) setBranches(branchesData);
+      if (rolesData?.roles) setRolesMatrix(rolesData.roles);
+      if (Array.isArray(rolesData?.allPermissions)) setAllPermissions(rolesData.allPermissions);
+    } catch (err) {
+      console.error('Failed loading staff options:', err);
+    }
   };
 
-  const handleCreateStaff = async (e) => {
-    e.preventDefault();
-    setSaveError('');
-    setIsSaving(true);
+  // Fetch Staff Directory
+  const loadStaff = async (page = 1) => {
+    setIsLoading(true);
+    setError('');
     try {
-      await api.post('/staff', { name: newName, email: newEmail, password: newPassword, role: newRole });
-      await refetchStaff();
+      const queryParams = new URLSearchParams({
+        page: page.toString(),
+        limit: pagination.limit.toString()
+      });
+      if (searchQuery) queryParams.append('search', searchQuery);
+      if (roleFilter) queryParams.append('role', roleFilter);
+      if (branchFilter) queryParams.append('branchId', branchFilter);
+      if (statusFilter) queryParams.append('status', statusFilter);
+
+      const res = await api.get(`/staff?${queryParams.toString()}`);
+      if (res && Array.isArray(res.data)) {
+        setStaffList(res.data);
+        setPagination(res.pagination || { page: 1, limit: 15, total: res.data.length, totalPages: 1 });
+      } else if (Array.isArray(res)) {
+        setStaffList(res);
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to load staff directory');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Fetch Invitations
+  const loadInvitations = async () => {
+    try {
+      const res = await api.get('/staff/invitations');
+      if (Array.isArray(res)) setInvitations(res);
+    } catch (err) {
+      console.error('Failed loading invitations:', err);
+    }
+  };
+
+  // Fetch Activity Logs
+  const loadActivities = async () => {
+    try {
+      const res = await api.get('/staff/activity');
+      if (Array.isArray(res)) setActivities(res);
+    } catch (err) {
+      console.error('Failed loading staff activity:', err);
+    }
+  };
+
+  useEffect(() => {
+    loadOptionsAndStats();
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'directory') loadStaff(1);
+    if (activeTab === 'invitations') loadInvitations();
+    if (activeTab === 'activity') loadActivities();
+  }, [activeTab, searchQuery, roleFilter, branchFilter, statusFilter]);
+
+  // Open Single Staff Profile Drawer
+  const handleOpenProfile = async (staffId) => {
+    try {
+      const data = await api.get(`/staff/${staffId}`);
+      setProfileStaff(data);
+      setProfileTab('overview');
+    } catch (err) {
+      alert(err.message || 'Failed to load staff details');
+    }
+  };
+
+  // Invite Staff Submit
+  const handleInviteSubmit = async (e) => {
+    e.preventDefault();
+    setFormError('');
+    setIsSubmitting(true);
+    try {
+      await api.post('/staff/invite', {
+        name: formData.name,
+        email: formData.email,
+        role: formData.role,
+        branchId: formData.branchId
+      });
+      setShowInviteModal(false);
+      setFormData({ name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: [] });
+      await loadOptionsAndStats();
+      if (activeTab === 'invitations') loadInvitations();
+      alert(`Invitation token generated and sent to ${formData.email}!`);
+    } catch (err) {
+      setFormError(err.message || 'Failed to send invitation');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Direct Create Staff Submit
+  const handleAddSubmit = async (e) => {
+    e.preventDefault();
+    setFormError('');
+    setIsSubmitting(true);
+    try {
+      await api.post('/staff', formData);
       setShowAddModal(false);
-      setNewName('');
-      setNewEmail('');
-      setNewPassword('');
-      setNewRole('librarian');
+      setFormData({ name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: [] });
+      await loadOptionsAndStats();
+      await loadStaff(1);
     } catch (err) {
-      setSaveError(err.message || 'Failed to create staff account');
+      setFormError(err.message || 'Failed to create staff account');
     } finally {
-      setIsSaving(false);
+      setIsSubmitting(false);
     }
   };
 
-  const handleUpdateStaff = async (e) => {
+  // Edit Staff Submit
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
-    setEditError('');
-    setIsEditSaving(true);
+    if (!showEditModal) return;
+    setFormError('');
+    setIsSubmitting(true);
     try {
-      await api.put(`/staff/${editingStaff.id}`, { name: editName, email: editEmail, role: editRole });
-      await refetchStaff();
-      setEditingStaff(null);
+      await api.put(`/staff/${showEditModal.id}`, formData);
+      setShowEditModal(null);
+      await loadStaff(pagination.page);
+      if (profileStaff?.id === showEditModal.id) {
+        handleOpenProfile(showEditModal.id);
+      }
     } catch (err) {
-      setEditError(err.message || 'Failed to update staff account');
+      setFormError(err.message || 'Failed to update staff account');
     } finally {
-      setIsEditSaving(false);
+      setIsSubmitting(false);
     }
   };
 
-  const handleDeactivate = async (member) => {
-    setActionError('');
-    if (member.id === currentUserId) {
-      setActionError('You cannot deactivate your own account.');
+  // Suspend/Activate Staff Submit
+  const handleSuspendSubmit = async (staffMember, action) => {
+    if (staffMember.id === currentUserId) {
+      alert('You cannot suspend your own logged-in account.');
       return;
     }
-    if (!window.confirm(`Deactivate ${member.name}? They will lose access immediately.`)) return;
+    if (!window.confirm(`${action === 'suspend' ? 'Suspend' : 'Activate'} ${staffMember.name}?`)) return;
     try {
-      await api.del(`/staff/${member.id}`);
-      await refetchStaff();
+      await api.post(`/staff/${staffMember.id}/suspend`, { action });
+      await loadOptionsAndStats();
+      await loadStaff(pagination.page);
+      if (profileStaff?.id === staffMember.id) {
+        handleOpenProfile(staffMember.id);
+      }
     } catch (err) {
-      setActionError(err.message || 'Failed to deactivate staff account');
+      alert(err.message || 'Failed to change staff account status');
+    }
+  };
+
+  // Resend / Revoke Invitation
+  const handleResendInvitation = async (invId) => {
+    try {
+      const res = await api.post(`/staff/invitations/${invId}/resend`, {});
+      alert(`Invitation token updated: ${res.invitation?.token}`);
+      await loadInvitations();
+    } catch (err) {
+      alert(err.message || 'Failed to resend invitation');
+    }
+  };
+
+  const handleRevokeInvitation = async (invId) => {
+    if (!window.confirm('Revoke this staff invitation token?')) return;
+    try {
+      await api.post(`/staff/invitations/${invId}/revoke`, {});
+      await loadInvitations();
+    } catch (err) {
+      alert(err.message || 'Failed to revoke invitation');
+    }
+  };
+
+  // Export Staff CSV Trigger
+  const handleExportCsv = () => {
+    window.open(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/staff/export/csv`, '_blank');
+  };
+
+  // Role Permissions Editor Helpers & Computed Values
+  const domainsList = ['ALL', ...Array.from(new Set(allPermissions.map(p => p.domain).filter(Boolean)))];
+
+  const domainPermsMap = {};
+  allPermissions.forEach(p => {
+    const d = p.domain || 'General';
+    if (!domainPermsMap[d]) domainPermsMap[d] = [];
+    domainPermsMap[d].push(p);
+  });
+
+  const filteredPermissions = allPermissions.filter(p => {
+    const matchesDomain = permDomainFilter === 'ALL' || p.domain === permDomainFilter;
+    const q = permSearchQuery.trim().toLowerCase();
+    const matchesQuery = !q ||
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.id || '').toLowerCase().includes(q) ||
+      (p.description || '').toLowerCase().includes(q) ||
+      (p.domain || '').toLowerCase().includes(q);
+    return matchesDomain && matchesQuery;
+  });
+
+  const filteredDomainPermsMap = {};
+  filteredPermissions.forEach(p => {
+    const d = p.domain || 'General';
+    if (!filteredDomainPermsMap[d]) filteredDomainPermsMap[d] = [];
+    filteredDomainPermsMap[d].push(p);
+  });
+  const filteredDomains = Object.keys(filteredDomainPermsMap);
+
+  // Open Role Permissions Editor
+  const handleOpenEditRole = (roleObj) => {
+    setEditingRolePermissions(roleObj);
+    setRoleSelectedPerms(new Set(roleObj.permissions || []));
+    setPermSearchQuery('');
+    setPermDomainFilter('ALL');
+    setRolePermSuccessMessage('');
+  };
+
+  // Toggle single permission
+  const handleTogglePermission = (permId) => {
+    setRoleSelectedPerms(prev => {
+      const next = new Set(prev);
+      if (next.has(permId)) {
+        next.delete(permId);
+      } else {
+        next.add(permId);
+      }
+      return next;
+    });
+  };
+
+  // Toggle all permissions in a domain
+  const handleToggleAllInDomain = (domain, selectAll) => {
+    const domainPerms = (domainPermsMap[domain] || []).map(p => p.id);
+    setRoleSelectedPerms(prev => {
+      const next = new Set(prev);
+      domainPerms.forEach(id => {
+        if (selectAll) next.add(id);
+        else next.delete(id);
+      });
+      return next;
+    });
+  };
+
+  // Select all filtered
+  const handleSelectAllFiltered = () => {
+    setRoleSelectedPerms(prev => {
+      const next = new Set(prev);
+      filteredPermissions.forEach(p => next.add(p.id));
+      return next;
+    });
+  };
+
+  // Deselect all filtered
+  const handleDeselectAllFiltered = () => {
+    setRoleSelectedPerms(prev => {
+      const next = new Set(prev);
+      filteredPermissions.forEach(p => next.delete(p.id));
+      return next;
+    });
+  };
+
+  // Reset to Role Defaults in modal
+  const handleResetToRoleDefaults = () => {
+    if (!editingRolePermissions) return;
+    const defaults = editingRolePermissions.defaultPermissions || [];
+    setRoleSelectedPerms(new Set(defaults));
+  };
+
+  // Save role permissions
+  const handleSaveRolePermissions = async () => {
+    if (!editingRolePermissions) return;
+    setIsSavingRolePerms(true);
+    try {
+      await api.put('/staff/roles-permissions', {
+        role: editingRolePermissions.role,
+        permissions: Array.from(roleSelectedPerms)
+      });
+      await loadOptionsAndStats();
+      setRolePermSuccessMessage(`Saved ${roleSelectedPerms.size} permissions for ${editingRolePermissions.label}!`);
+      setTimeout(() => {
+        setEditingRolePermissions(null);
+        setRolePermSuccessMessage('');
+      }, 900);
+    } catch (err) {
+      alert(err.message || 'Failed to update role permissions');
+    } finally {
+      setIsSavingRolePerms(false);
+    }
+  };
+
+  // Reset role permissions to system default
+  const handleResetRolePermissions = async (roleName) => {
+    if (!window.confirm(`Reset ${roleName.replace('_', ' ')} permissions back to system defaults?`)) return;
+    try {
+      await api.post('/staff/roles-permissions/reset', { role: roleName });
+      await loadOptionsAndStats();
+      alert(`Permissions for ${roleName.replace('_', ' ')} have been reset to defaults.`);
+    } catch (err) {
+      alert(err.message || 'Failed to reset role permissions');
     }
   };
 
   return (
-    <div className="space-y-6 min-w-0">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#111a30] p-5 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Staff Directory & Roles</h1>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+            <UserCog className="text-purple-600 dark:text-purple-400" size={24} />
+            Staff & Team Access Management
+          </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Manage librarian accounts and assistant access for {activeTenant?.name || 'Your Library'}
+            Manage library staff accounts, invitations, RBAC permissions, branch access, and audit activity
           </p>
         </div>
 
-        <button className="btn btn-primary text-xs rounded-xl" onClick={() => { setSaveError(''); setShowAddModal(true); }}>
-          <Plus size={15} /> Provision Staff Account
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportCsv}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all flex items-center gap-2"
+          >
+            <Download size={14} /> Export CSV
+          </button>
+          <button
+            onClick={() => {
+              setFormData({ name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: [] });
+              setFormError('');
+              setShowInviteModal(true);
+            }}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-200 border border-purple-200 dark:border-purple-800/40 transition-all flex items-center gap-2"
+          >
+            <Send size={14} /> Invite Staff
+          </button>
+          <button
+            onClick={() => {
+              setFormData({ name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: [] });
+              setFormError('');
+              setShowAddModal(true);
+            }}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center gap-2"
+          >
+            <UserPlus size={15} /> Add Staff Direct
+          </button>
+        </div>
+      </div>
+
+      {/* Real-time Dashboard Cards (Extracted for strict SRP) */}
+      <StaffMetricsCards stats={stats} />
+
+      {/* Sub-Navigation Tabs */}
+      <div className="flex items-center gap-1 bg-white dark:bg-[#111a30] p-1.5 rounded-2xl border border-slate-200 dark:border-[#1e293b] text-xs font-bold w-fit shadow-xs">
+        <button
+          onClick={() => setActiveTab('directory')}
+          className={`px-4 py-2 rounded-xl transition-all ${activeTab === 'directory' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
+        >
+          Staff Directory
+        </button>
+        <button
+          onClick={() => setActiveTab('invitations')}
+          className={`px-4 py-2 rounded-xl transition-all ${activeTab === 'invitations' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
+        >
+          Pending Invitations ({stats.pendingInvitations})
+        </button>
+        <button
+          onClick={() => setActiveTab('roles')}
+          className={`px-4 py-2 rounded-xl transition-all ${activeTab === 'roles' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
+        >
+          Roles & Permission Matrix
+        </button>
+        <button
+          onClick={() => setActiveTab('activity')}
+          className={`px-4 py-2 rounded-xl transition-all ${activeTab === 'activity' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
+        >
+          Staff Activity Logs
         </button>
       </div>
 
-      {actionError && (
-        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
-          {actionError}
-        </div>
+      {/* TAB 1: Staff Directory (Extracted for strict SRP) */}
+      {activeTab === 'directory' && (
+        <StaffDirectoryTable
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          roleFilter={roleFilter}
+          setRoleFilter={setRoleFilter}
+          branchFilter={branchFilter}
+          setBranchFilter={setBranchFilter}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          staffRoles={STAFF_ROLES}
+          branches={branches}
+          staffList={staffList}
+          isLoading={isLoading}
+          onOpenProfile={handleOpenProfile}
+          onOpenEdit={(s) => {
+            setShowEditModal(s);
+            setFormData({ name: s.name, email: s.email, role: s.role, branchId: s.branchId || '', branchIds: s.accessibleBranchIds || [] });
+            setFormError('');
+          }}
+          onToggleSuspend={handleSuspendSubmit}
+        />
       )}
 
-      {/* Main Staff Card */}
-      <div className="glass-card p-6">
-        <div className="flex items-center gap-2.5 mb-4">
-          <UserCog size={20} className="text-indigo-500 shrink-0" />
-          <span className="font-extrabold text-sm text-slate-900 dark:text-white">Staff Roster ({staff.length})</span>
-        </div>
-
-        <div className="overflow-x-auto min-w-0">
-          <table className="custom-table">
-            <thead>
-              <tr>
-                <th>Staff Name</th>
-                <th>Email Address</th>
-                <th>Assigned Role</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {staff.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-8 text-center text-xs text-slate-400">
-                    No staff profiles created yet.
-                  </td>
-                </tr>
-              ) : (
-                staff.map((member) => (
-                  <tr key={member.id}>
-                    <td className="font-bold text-slate-900 dark:text-white">{member.name}</td>
-                    <td className="text-xs text-slate-500 dark:text-slate-400">{member.email}</td>
-                    <td>
-                      <span className="badge badge-basic text-[10px]">
-                        <ShieldCheck size={11} className="shrink-0" /> {member.role === 'librarian' ? 'Head Librarian' : 'Assistant Librarian'}
-                      </span>
-                    </td>
-                    <td className="text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button className="btn btn-secondary text-xs p-1.5 rounded-lg" onClick={() => openEditModal(member)} title="Edit staff">
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          className="btn btn-secondary text-xs p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10"
-                          onClick={() => handleDeactivate(member)}
-                          title="Deactivate staff"
-                        >
-                          <UserX size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Add Staff Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <form className="glass-card w-[420px] max-w-full max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl space-y-4" onSubmit={handleCreateStaff}>
-            <div className="flex justify-between items-center">
-              <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">Add Staff Member</h3>
-              <button type="button" className="btn btn-secondary text-xs p-1.5 rounded-lg shrink-0" onClick={() => setShowAddModal(false)}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
-              <input className="input-field" value={newName} onChange={(e) => setNewName(e.target.value)} required />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
-              <input type="email" className="input-field" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} required />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Initial Password</label>
-              <input type="password" className="input-field" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">System Role</label>
-              <select className="input-field" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
-                {STAFF_ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>{r.label}</option>
-                ))}
-              </select>
-            </div>
-
-            {saveError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
-                {saveError}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className="btn btn-secondary text-xs rounded-xl" onClick={() => setShowAddModal(false)}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary text-xs rounded-xl" disabled={isSaving}>
-                {isSaving ? 'Creating...' : 'Create Account'}
-              </button>
-            </div>
-          </form>
-        </div>
+      {/* TAB 2: Pending Invitations (Extracted for strict SRP) */}
+      {activeTab === 'invitations' && (
+        <StaffInvitationsTable
+          invitations={invitations}
+          onOpenInviteModal={() => setShowInviteModal(true)}
+          onResend={handleResendInvitation}
+          onRevoke={handleRevokeInvitation}
+        />
       )}
 
-      {/* Edit Staff Modal */}
-      {editingStaff && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <form className="glass-card w-[420px] max-w-full max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl space-y-4" onSubmit={handleUpdateStaff}>
-            <div className="flex justify-between items-center">
-              <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">Edit Staff Member</h3>
-              <button type="button" className="btn btn-secondary text-xs p-1.5 rounded-lg shrink-0" onClick={() => setEditingStaff(null)}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
-              <input className="input-field" value={editName} onChange={(e) => setEditName(e.target.value)} required />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
-              <input type="email" className="input-field" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} required />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">System Role</label>
-              <select className="input-field" value={editRole} onChange={(e) => setEditRole(e.target.value)}>
-                {STAFF_ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>{r.label}</option>
-                ))}
-              </select>
-            </div>
-
-            {editError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
-                {editError}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className="btn btn-secondary text-xs rounded-xl" onClick={() => setEditingStaff(null)}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary text-xs rounded-xl" disabled={isEditSaving}>
-                {isEditSaving ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-          </form>
-        </div>
+      {/* TAB 3: Roles & Permissions Matrix (Extracted for strict SRP) */}
+      {activeTab === 'roles' && (
+        <StaffRolesMatrix
+          rolesMatrix={rolesMatrix}
+          allPermissions={allPermissions}
+          onRefresh={loadOptionsAndStats}
+          onResetDefaults={handleResetRolePermissions}
+          onOpenEditRole={handleOpenEditRole}
+        />
       )}
+
+      {/* TAB 4: Staff Activity Audit Logs (Extracted for strict SRP) */}
+      {activeTab === 'activity' && (
+        <StaffActivityTable activities={activities} />
+      )}
+
+      {/* Staff Single Profile Drawer (Extracted for strict SRP) */}
+      <StaffProfileDrawer
+        staff={profileStaff}
+        onClose={() => setProfileStaff(null)}
+      />
+
+      {/* Edit Staff Modal (Extracted for strict SRP) */}
+      <StaffEditModal
+        showEditModal={showEditModal}
+        formData={formData}
+        setFormData={setFormData}
+        formError={formError}
+        setFormError={setFormError}
+        staffRoles={STAFF_ROLES}
+        branches={branches}
+        isSubmitting={isSubmitting}
+        onClose={() => { setShowEditModal(null); setFormError(''); }}
+        onSubmit={handleEditSubmit}
+      />
+
+      {/* Invite / Add Staff Modal (Extracted for strict SRP) */}
+      <StaffInviteModal
+        isOpen={Boolean(showInviteModal || showAddModal)}
+        isInvite={Boolean(showInviteModal)}
+        formData={formData}
+        setFormData={setFormData}
+        formError={formError}
+        staffRoles={STAFF_ROLES}
+        branches={branches}
+        isSubmitting={isSubmitting}
+        onClose={() => { setShowInviteModal(false); setShowAddModal(false); setFormError(''); }}
+        onSubmit={showInviteModal ? handleInviteSubmit : handleAddSubmit}
+      />
+
+      {/* Role Permissions Editor Modal (Extracted for strict SRP) */}
+      <StaffRolePermissionsModal
+        editingRolePermissions={editingRolePermissions}
+        roleSelectedPerms={roleSelectedPerms}
+        rolePermSuccessMessage={rolePermSuccessMessage}
+        permSearchQuery={permSearchQuery}
+        setPermSearchQuery={setPermSearchQuery}
+        permDomainFilter={permDomainFilter}
+        setPermDomainFilter={setPermDomainFilter}
+        domainsList={domainsList}
+        domainPermsMap={domainPermsMap}
+        filteredDomains={filteredDomains}
+        filteredDomainPermsMap={filteredDomainPermsMap}
+        isSavingRolePerms={isSavingRolePerms}
+        onClose={() => setEditingRolePermissions(null)}
+        onSelectAllFiltered={handleSelectAllFiltered}
+        onDeselectAllFiltered={handleDeselectAllFiltered}
+        onToggleAllInDomain={handleToggleAllInDomain}
+        onTogglePermission={handleTogglePermission}
+        onResetToRoleDefaults={handleResetToRoleDefaults}
+        onSaveRolePermissions={handleSaveRolePermissions}
+      />
     </div>
   );
 }
