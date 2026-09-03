@@ -53,6 +53,16 @@ async function seed() {
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_settings.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_budget.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_member_portal.sql'), 'utf8'));
+
+    // Apply all numbered migrations in db/migrations/
+    const migrationsDir = path.join(__dirname, 'migrations');
+    if (fs.existsSync(migrationsDir)) {
+      const numFiles = fs.readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort();
+      for (const file of numFiles) {
+        await client.query(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
+      }
+    }
+
     console.log('✅ Migrations applied successfully.');
     await client.query('BEGIN');
 

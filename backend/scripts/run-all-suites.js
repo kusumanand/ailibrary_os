@@ -1,4 +1,6 @@
-const { execSync } = require('child_process');
+const { execSync, spawn } = require('child_process');
+const http = require('http');
+const path = require('path');
 
 const suites = [
   'test-phase1-registration-suite.js',
@@ -22,34 +24,88 @@ const suites = [
   'test-master-qa-suite.js'
 ];
 
-console.log('🚀 RUNNING ALL 19 PRODUCTION TEST SUITES SEQUENTIALLY...\n');
+function checkServerReady() {
+  return new Promise((resolve) => {
+    const req = http.get('http://127.0.0.1:5000/api/health', (res) => {
+      resolve(res.statusCode === 200);
+    });
+    req.on('error', () => resolve(false));
+    req.setTimeout(1000, () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
 
-let allPassed = true;
-const results = [];
+async function waitForServer(timeoutMs = 15000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await checkServerReady()) return true;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return false;
+}
 
-for (const suite of suites) {
-  process.stdout.write(`▶️  Running ${suite}... `);
+async function run() {
+  console.log('🚀 INITIALIZING TEST HARNESS FOR ALL 19 PRODUCTION SUITES...\n');
+
+  let serverProcess = null;
+  const isAlreadyRunning = await checkServerReady();
+
+  if (!isAlreadyRunning) {
+    console.log('⚡ Starting backend server on port 5000 for test runner...');
+    serverProcess = spawn('node', [path.join(__dirname, '../index.js')], {
+      stdio: 'pipe',
+      env: { ...process.env, PORT: '5000' }
+    });
+
+    const ready = await waitForServer(15000);
+    if (!ready) {
+      console.error('❌ Failed to start backend test server within 15 seconds.');
+      if (serverProcess) serverProcess.kill();
+      process.exit(1);
+    }
+    console.log('✅ Backend test server is online and healthy.\n');
+  } else {
+    console.log('ℹ️ Existing backend server detected on port 5000.\n');
+  }
+
+  let allPassed = true;
+  const results = [];
+
   try {
-    execSync(`node backend/scripts/${suite}`, { stdio: 'pipe', encoding: 'utf-8' });
-    console.log('✅ PASSED');
-    results.push({ suite, status: 'PASS' });
-  } catch (err) {
-    console.log('❌ FAILED');
-    console.error(err.stdout || err.stderr || err.message);
-    results.push({ suite, status: 'FAIL' });
-    allPassed = false;
+    for (const suite of suites) {
+      process.stdout.write(`▶️  Running ${suite}... `);
+      try {
+        execSync(`node backend/scripts/${suite}`, { stdio: 'pipe', encoding: 'utf-8' });
+        console.log('✅ PASSED');
+        results.push({ suite, status: 'PASS' });
+      } catch (err) {
+        console.log('❌ FAILED');
+        console.error(err.stdout || err.stderr || err.message);
+        results.push({ suite, status: 'FAIL' });
+        allPassed = false;
+      }
+    }
+  } finally {
+    if (serverProcess) {
+      console.log('\n🛑 Stopping test backend server process...');
+      serverProcess.kill();
+    }
+  }
+
+  console.log('\n========================================');
+  console.log('📊 FINAL TEST SUITE REGRESSION REPORT');
+  console.log('========================================');
+  console.table(results);
+
+  if (allPassed) {
+    console.log('🎉 ALL 19 TEST SUITES COMPLETED WITH 100% SUCCESS!');
+    process.exit(0);
+  } else {
+    console.error('💥 SOME TEST SUITES FAILED!');
+    process.exit(1);
   }
 }
 
-console.log('\n========================================');
-console.log('📊 FINAL TEST SUITE REGRESSION REPORT');
-console.log('========================================');
-console.table(results);
-
-if (allPassed) {
-  console.log('🎉 ALL 9 TEST SUITES COMPLETED WITH 100% SUCCESS!');
-  process.exit(0);
-} else {
-  console.error('💥 SOME TEST SUITES FAILED!');
-  process.exit(1);
-}
+run();

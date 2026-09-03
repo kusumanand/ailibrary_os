@@ -43,28 +43,13 @@ jobs:
         working-directory: ./backend
         run: npm ci
 
-      - name: Run Database Migrations
+      - name: Run Database Migrations & Seeding
         working-directory: ./backend
         env:
           DATABASE_URL: postgres://lib_admin:lib_password@localhost:5432/ai_library_os
-        run: |
-          node -r dotenv/config -e "
-          const fs = require('fs');
-          const path = require('path');
-          const pool = require('./db/pool');
-          async function migrate() {
-            const dir = path.join(__dirname, 'db/migrations');
-            const files = fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
-            for (const file of files) {
-              console.log('Applying ' + file);
-              const sql = fs.readFileSync(path.join(dir, file), 'utf8');
-              await pool.query(sql);
-            }
-            console.log('All migrations applied successfully');
-            process.exit(0);
-          }
-          migrate().catch(e => { console.error(e); process.exit(1); });
-          "
+          NODE_ENV: test
+          ENABLE_DEMO_ACCOUNTS: true
+        run: node db/seed.js
 
       - name: Run Master QA & Regression Test Runner
         working-directory: ./
@@ -73,7 +58,7 @@ jobs:
           NODE_ENV: test
           JWT_SECRET: test_jwt_secret_key_minimum_32_characters_long_12345
           REFRESH_SECRET: test_refresh_secret_key_minimum_32_characters_long_12345
-          ENABLE_DEMO_ACCOUNTS: false
+          ENABLE_DEMO_ACCOUNTS: true
         run: node backend/scripts/run-all-suites.js
 
       - name: Install Frontend Dependencies
