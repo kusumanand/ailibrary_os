@@ -1,36 +1,64 @@
 import React from 'react';
+import { Users, UserCheck, ShieldAlert, Send, BookOpen, UserCog } from 'lucide-react';
+import KpiCard from '../ui/KpiCard';
 
 /**
  * StaffMetricsCards
  * Single Responsibility: Renders aggregated telemetry counters for staff overview.
  */
 export default function StaffMetricsCards({ stats = {} }) {
+  const suspendedCount = stats.suspendedStaff || 0;
+  const pendingCount = stats.pendingInvitations || 0;
+
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-      <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Staff</p>
-        <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">{stats.totalStaff || 0}</p>
-      </div>
-      <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Active Staff</p>
-        <p className="text-xl font-extrabold text-emerald-600 mt-1">{stats.activeStaff || 0}</p>
-      </div>
-      <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-        <p className="text-[10px] font-bold text-rose-600 uppercase tracking-wider">Suspended</p>
-        <p className="text-xl font-extrabold text-rose-600 mt-1">{stats.suspendedStaff || 0}</p>
-      </div>
-      <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-        <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">Pending Invites</p>
-        <p className="text-xl font-extrabold text-purple-600 mt-1">{stats.pendingInvitations || 0}</p>
-      </div>
-      <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-        <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">Librarians</p>
-        <p className="text-xl font-extrabold text-indigo-600 mt-1">{stats.librariansCount || 0}</p>
-      </div>
-      <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-        <p className="text-[10px] font-bold text-cyan-600 uppercase tracking-wider">Assistants</p>
-        <p className="text-xl font-extrabold text-cyan-600 mt-1">{stats.assistantsCount || 0}</p>
-      </div>
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <KpiCard
+        label="Total Staff"
+        value={stats.totalStaff || 0}
+        subtitle="Team accounts"
+        icon={Users}
+        color="text-indigo-500"
+      />
+      <KpiCard
+        label="Active Staff"
+        value={stats.activeStaff || 0}
+        subtitle="Operational"
+        badge="Active"
+        badgeColor="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+        icon={UserCheck}
+        color="text-emerald-500"
+      />
+      <KpiCard
+        label="Suspended"
+        value={suspendedCount}
+        subtitle="Access revoked"
+        highlight={Boolean(suspendedCount > 0)}
+        badge={suspendedCount > 0 ? `${suspendedCount} Restricted` : 'None'}
+        badgeColor={suspendedCount > 0 ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20' : 'text-slate-500 bg-slate-100 dark:bg-slate-800'}
+        icon={ShieldAlert}
+        color="text-rose-500"
+      />
+      <KpiCard
+        label="Pending Invites"
+        value={pendingCount}
+        subtitle="Awaiting sign-up"
+        icon={Send}
+        color="text-purple-500"
+      />
+      <KpiCard
+        label="Librarians"
+        value={stats.librariansCount || 0}
+        subtitle="Head / Lead roles"
+        icon={BookOpen}
+        color="text-indigo-500"
+      />
+      <KpiCard
+        label="Assistants"
+        value={stats.assistantsCount || 0}
+        subtitle="Circulation desk"
+        icon={UserCog}
+        color="text-cyan-500"
+      />
     </div>
   );
 }

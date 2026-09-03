@@ -20,6 +20,7 @@ import HoldReservationsTable from './circulation/HoldReservationsTable';
 import IssueBookKiosk from './circulation/IssueBookKiosk';
 import PayFineModal from './circulation/PayFineModal';
 import ThermalReceiptModal from './circulation/ThermalReceiptModal';
+import KpiCard from './ui/KpiCard';
 
 export default function CirculationModule({ circulation = [], refetchCirculation, refetchBooks, books = [], members = [], activeTenant, initialSubTab = 'active' }) {
   const memberList = Array.isArray(members) ? members : (members?.data || []);
@@ -182,40 +183,78 @@ export default function CirculationModule({ circulation = [], refetchCirculation
   return (
     <div className="space-y-6 min-w-0">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-[#111a30] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-[#1e293b] shadow-xs">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Circulation & Issue Desk</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Barcode checkout, holiday-aware smart due date calculation, overdue triage, holds & fine settlements
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Circulation & Issue Desk</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Barcode checkout, holiday-aware smart due dates, overdue triage, holds & fine settlements
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 shrink-0">
           <button 
-            className={`btn text-xs rounded-xl ${activeSubTab === 'active' ? 'btn-primary' : 'btn-secondary'}`}
+            className={`btn text-xs rounded-lg ${activeSubTab === 'active' ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setActiveSubTab('active')}
           >
             Active Loans ({tenantCirculation.length})
           </button>
           <button 
-            className={`btn text-xs rounded-xl ${activeSubTab === 'overdue' ? 'btn-primary' : 'btn-secondary'}`}
+            className={`btn text-xs rounded-lg ${activeSubTab === 'overdue' ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setActiveSubTab('overdue')}
           >
             Overdue ({overdueCirculation.length})
           </button>
           <button 
-            className={`btn text-xs rounded-xl ${activeSubTab === 'reservations' ? 'btn-primary' : 'btn-secondary'}`}
+            className={`btn text-xs rounded-lg ${activeSubTab === 'reservations' ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setActiveSubTab('reservations')}
           >
             Holds & Reservations
           </button>
           <button 
-            className={`btn text-xs rounded-xl ${activeSubTab === 'issue' ? 'btn-primary' : 'btn-secondary'}`}
+            className={`btn text-xs rounded-lg ${activeSubTab === 'issue' ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setActiveSubTab('issue')}
           >
-            <Barcode size={15} /> Issue Book
+            <Barcode size={14} /> Issue Book
           </button>
         </div>
+      </div>
+
+      {/* Circulation Metric Quick Pulse */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <KpiCard
+          label="Active Loans"
+          value={tenantCirculation.length}
+          subtitle="Currently circulating"
+          icon={RefreshCw}
+          color="text-indigo-500"
+          onClick={() => setActiveSubTab('active')}
+        />
+        <KpiCard
+          label="Overdue Copies"
+          value={overdueCirculation.length}
+          subtitle="Requires attention"
+          highlight={Boolean(overdueCirculation.length > 0)}
+          badge={overdueCirculation.length > 0 ? `${overdueCirculation.length} Urgent` : 'All Clear'}
+          badgeColor={overdueCirculation.length > 0 ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20' : 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'}
+          icon={Clock}
+          color="text-rose-500"
+          onClick={() => setActiveSubTab('overdue')}
+        />
+        <KpiCard
+          label="Pending Holds"
+          value={reservations.length}
+          subtitle="Patron reservation queue"
+          icon={Receipt}
+          color="text-amber-500"
+          onClick={() => setActiveSubTab('reservations')}
+        />
+        <KpiCard
+          label="Registered Patrons"
+          value={memberList.length}
+          subtitle="Active eligible borrowers"
+          icon={UserCheck}
+          color="text-cyan-500"
+        />
       </div>
 
       {notifSuccess && (

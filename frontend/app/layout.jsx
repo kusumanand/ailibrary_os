@@ -12,7 +12,7 @@ const themeInitScript = `
   (function () {
     try {
       var saved = localStorage.getItem('ai-library-theme');
-      if (saved === 'dark') {
+      if (saved !== 'light') {
         document.documentElement.classList.add('dark');
       } else {
         document.documentElement.classList.remove('dark');

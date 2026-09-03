@@ -71,18 +71,18 @@ export default function StaffDirectoryTable({
       </div>
 
       {/* Directory Table */}
-      <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-300 dark:border-[#2e3c59] shadow-sm overflow-hidden">
         {isLoading ? (
-          <div className="p-12 text-center text-slate-400 text-xs font-semibold">Loading Staff Directory dataset...</div>
+          <div className="p-12 text-center text-slate-600 dark:text-slate-400 text-xs font-semibold">Loading Staff Directory dataset...</div>
         ) : staffList.length === 0 ? (
           <div className="p-12 text-center space-y-3">
-            <UserCog size={40} className="mx-auto text-slate-300 dark:text-slate-600" />
+            <UserCog size={40} className="mx-auto text-slate-400 dark:text-slate-500" />
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No staff members found matching criteria</p>
           </div>
         ) : (
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-left text-xs align-middle min-w-[850px]">
-              <thead className="bg-slate-50 dark:bg-[#0b1329] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-white/5">
+              <thead className="bg-slate-100/90 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-300 dark:border-[#2e3c59]">
                 <tr>
                   <th className="px-4 py-3.5 whitespace-nowrap">Staff Name & Profile</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Assigned Role</th>
@@ -91,7 +91,7 @@ export default function StaffDirectoryTable({
                   <th className="px-4 py-3.5 whitespace-nowrap text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-slate-700 dark:text-slate-300">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
                 {staffList.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors align-middle">
                     <td className="px-4 py-3.5 max-w-xs">

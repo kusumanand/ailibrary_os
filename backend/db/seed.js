@@ -13,6 +13,12 @@ const pool = require('./pool');
 const DEMO_PASSWORD = 'Demo@12345';
 
 async function seed() {
+  const enableDemo = process.env.ENABLE_DEMO_ACCOUNTS === 'true';
+  if (process.env.NODE_ENV === 'production' && !enableDemo) {
+    console.log('⚠️ Demo account creation disabled in production (ENABLE_DEMO_ACCOUNTS=false)');
+    return;
+  }
+
   const client = await pool.connect();
   try {
     try {
@@ -28,7 +34,25 @@ async function seed() {
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_phase4.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_phase5.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_phase6.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_phase7.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_phase7_guest.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_phase8_enterprise.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_phase9_full_operating_system.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_phase10_guest_management.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_shelves.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_kiosk.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_members.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_staff.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_branches.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_digital.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_analytics.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_reports.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_erp.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_notifications.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_security.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_settings.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_budget.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_member_portal.sql'), 'utf8'));
     console.log('✅ Migrations applied successfully.');
     await client.query('BEGIN');
 
@@ -124,9 +148,9 @@ async function seed() {
       for (const user of tenant.users) {
         const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
         await client.query(
-          `INSERT INTO users (tenant_id, branch_id, email, password_hash, full_name, role)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (tenant_id, email) DO UPDATE SET role = EXCLUDED.role, full_name = EXCLUDED.full_name`,
+          `INSERT INTO users (tenant_id, branch_id, email, password_hash, full_name, role, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6, true)
+           ON CONFLICT (tenant_id, email) DO UPDATE SET is_active = true, password_hash = EXCLUDED.password_hash, role = EXCLUDED.role, full_name = EXCLUDED.full_name`,
           [tenantId, branchId, user.email, passwordHash, user.fullName, user.role]
         );
       }

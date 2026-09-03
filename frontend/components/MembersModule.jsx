@@ -27,9 +27,11 @@ import {
   DollarSign,
   UserCheck,
   UserX,
-  Info
+  Info,
+  Mail
 } from 'lucide-react';
-import { api } from '../lib/api';
+
+import { api, downloadCsv } from '../lib/api';
 import MemberMetricsCards from './members/MemberMetricsCards';
 import MemberTable from './members/MemberTable';
 import MemberProfileDrawer from './members/MemberProfileDrawer';
@@ -38,8 +40,13 @@ import MemberFormModal from './members/MemberFormModal';
 import MemberImportModal from './members/MemberImportModal';
 import MemberSuspendModal from './members/MemberSuspendModal';
 import MemberReplaceCardModal from './members/MemberReplaceCardModal';
+import MemberCommunicationSection from './members/MemberCommunicationSection';
+import MemberCommModal from './members/MemberCommModal';
+
 
 export default function MembersModule({ activeTenant }) {
+  const [activeSection, setActiveSection] = useState('directory'); // 'directory' | 'communication'
+  const [showCommModal, setShowCommModal] = useState(null);
   const [stats, setStats] = useState({
     totalMembers: 0,
     activeMembers: 0,
@@ -306,8 +313,12 @@ export default function MembersModule({ activeTenant }) {
   };
 
   // Export CSV Trigger
-  const handleExportCsv = () => {
-    window.open(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/members/export/csv`, '_blank');
+  const handleExportCsv = async () => {
+    try {
+      await downloadCsv('/members/export/csv', `members_directory_${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (err) {
+      alert(err.message || 'Failed to export members CSV');
+    }
   };
 
   return (
@@ -350,105 +361,157 @@ export default function MembersModule({ activeTenant }) {
         </div>
       </div>
 
-      {/* Real-time Dashboard Cards (Extracted for strict SRP) */}
-      <MemberMetricsCards stats={stats} />
+      {/* Sub-Module Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-[#1e293b] pb-2">
+        <button
+          onClick={() => setActiveSection('directory')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            activeSection === 'directory'
+              ? 'bg-purple-600 text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
+          }`}
+        >
+          <Users size={16} />
+          <span>Patron Directory & Cards</span>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeSection === 'directory' ? 'bg-purple-700 text-white' : 'bg-slate-200 dark:bg-slate-800'}`}>
+            {stats.totalMembers || members.length}
+          </span>
+        </button>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Search Box */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Name, Member ID, Email, Phone, Card Number, Barcode..."
-              className="w-full pl-10 pr-4 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-            />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                <X size={14} />
-              </button>
-            )}
-          </div>
-
-          {/* Filter Dropdowns */}
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
-            >
-              <option value="">All Statuses</option>
-              <option value="active">Active Patrons</option>
-              <option value="inactive">Inactive</option>
-              <option value="expiring_soon">Expiring Soon (&lt;15 days)</option>
-              <option value="suspended">Suspended / Blocked</option>
-            </select>
-
-            {plans.length > 0 && (
-              <select
-                value={planFilter}
-                onChange={(e) => setPlanFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
-              >
-                <option value="">All Membership Plans</option>
-                {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            )}
-
-            {branches.length > 0 && (
-              <select
-                value={branchFilter}
-                onChange={(e) => setBranchFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
-              >
-                <option value="">All Home Branches</option>
-                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-            )}
-
-            <button
-              onClick={() => { setSearchQuery(''); setStatusFilter(''); setPlanFilter(''); setBranchFilter(''); setQuickFilter('all'); }}
-              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              title="Reset Filters"
-            >
-              <RefreshCw size={14} />
-            </button>
-          </div>
-        </div>
-
-        {/* Quick Filter Pills */}
-        <div className="flex items-center gap-1.5 pt-1 overflow-x-auto text-xs font-semibold">
-          <span className="text-[10px] text-slate-400 uppercase tracking-wider mr-1">Quick:</span>
-          {['all', 'active', 'expiring_soon', 'suspended'].map(f => (
-            <button
-              key={f}
-              onClick={() => setQuickFilter(f)}
-              className={`px-2.5 py-1 rounded-lg capitalize transition-colors ${quickFilter === f ? 'bg-purple-600 text-white font-bold shadow-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
-            >
-              {f.replace('_', ' ')}
-            </button>
-          ))}
-        </div>
+        <button
+          onClick={() => setActiveSection('communication')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            activeSection === 'communication'
+              ? 'bg-purple-600 text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
+          }`}
+        >
+          <Mail size={16} />
+          <span>Send Email & SMS Dispatch</span>
+          <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold">
+            Live
+          </span>
+        </button>
       </div>
 
-      {/* Main Members Data Table (Extracted for strict SRP) */}
-      <MemberTable
-        members={members}
-        pagination={pagination}
-        isLoading={isLoading}
-        searchQuery={searchQuery}
-        statusFilter={statusFilter}
-        planFilter={planFilter}
-        onClearFilters={() => { setSearchQuery(''); setStatusFilter(''); setPlanFilter(''); setBranchFilter(''); setQuickFilter('all'); }}
-        onPageChange={loadMembers}
-        onOpenProfile={handleOpenProfile}
-        onOpenPassModal={(m) => setShowPassModal(m)}
-        onOpenEditModal={(m) => { setShowEditModal(m); setFormData({ ...m }); }}
-        onOpenSuspendModal={(m) => setShowSuspendModal(m)}
-        onOpenCardModal={(m) => setShowCardModal(m)}
+      {activeSection === 'communication' ? (
+        <MemberCommunicationSection
+          members={members}
+          activeTenant={activeTenant}
+          initialSelectedMember={showCommModal}
+        />
+      ) : (
+        <>
+          {/* Real-time Dashboard Cards (Extracted for strict SRP) */}
+          <MemberMetricsCards stats={stats} />
+
+          {/* Filter & Search Bar */}
+          <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm space-y-3">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              {/* Search Box */}
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by Name, Member ID, Email, Phone, Card Number, Barcode..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                />
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+
+              {/* Filter Dropdowns */}
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
+                >
+                  <option value="">All Statuses</option>
+                  <option value="active">Active Patrons</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="expiring_soon">Expiring Soon (&lt;15 days)</option>
+                  <option value="suspended">Suspended / Blocked</option>
+                </select>
+
+                {plans.length > 0 && (
+                  <select
+                    value={planFilter}
+                    onChange={(e) => setPlanFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
+                  >
+                    <option value="">All Membership Plans</option>
+                    {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                )}
+
+                {branches.length > 0 && (
+                  <select
+                    value={branchFilter}
+                    onChange={(e) => setBranchFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
+                  >
+                    <option value="">All Home Branches</option>
+                    {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                )}
+
+                <button
+                  onClick={() => { setSearchQuery(''); setStatusFilter(''); setPlanFilter(''); setBranchFilter(''); setQuickFilter('all'); }}
+                  className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  title="Reset Filters"
+                >
+                  <RefreshCw size={14} />
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Filter Pills */}
+            <div className="flex items-center gap-1.5 pt-1 overflow-x-auto text-xs font-semibold">
+              <span className="text-[10px] text-slate-400 uppercase tracking-wider mr-1">Quick:</span>
+              {['all', 'active', 'expiring_soon', 'suspended'].map(f => (
+                <button
+                  key={f}
+                  onClick={() => setQuickFilter(f)}
+                  className={`px-2.5 py-1 rounded-lg capitalize transition-colors ${quickFilter === f ? 'bg-purple-600 text-white font-bold shadow-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
+                >
+                  {f.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Main Members Data Table (Extracted for strict SRP) */}
+          <MemberTable
+            members={members}
+            pagination={pagination}
+            isLoading={isLoading}
+            searchQuery={searchQuery}
+            statusFilter={statusFilter}
+            planFilter={planFilter}
+            onClearFilters={() => { setSearchQuery(''); setStatusFilter(''); setPlanFilter(''); setBranchFilter(''); setQuickFilter('all'); }}
+            onPageChange={loadMembers}
+            onOpenProfile={handleOpenProfile}
+            onOpenPassModal={(m) => setShowPassModal(m)}
+            onOpenEditModal={(m) => { setShowEditModal(m); setFormData({ ...m }); }}
+            onOpenSuspendModal={(m) => setShowSuspendModal(m)}
+            onOpenCardModal={(m) => setShowCardModal(m)}
+            onOpenCommModal={(m) => setShowCommModal(m)}
+          />
+        </>
+      )}
+
+      {/* Quick Dispatch Modal */}
+      <MemberCommModal
+        isOpen={Boolean(showCommModal)}
+        member={showCommModal}
+        onClose={() => setShowCommModal(null)}
+        onSuccess={() => loadMembers(pagination.page)}
       />
 
       {/* Member Profile Drawer (Extracted for strict SRP) */}
@@ -463,7 +526,9 @@ export default function MembersModule({ activeTenant }) {
         setNewNote={setNewNote}
         isNoteAdding={isNoteAdding}
         onAddNote={handleAddNoteSubmit}
+        onOpenCommModal={(m) => setShowCommModal(m)}
       />
+
 
       {/* Digital Library Card Pass Modal (Extracted for strict SRP) */}
       <MemberCardModal

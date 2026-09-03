@@ -15,6 +15,11 @@ export function getStoredUser() {
   return auth ? auth.user : null;
 }
 
+export function getAuthToken() {
+  const auth = getAuth();
+  return auth?.tokens?.accessToken || auth?.token || auth?.accessToken || '';
+}
+
 export function saveAuth(user, tokens) {
   localStorage.setItem('ailibrary_auth', JSON.stringify({ user, tokens }));
 }
@@ -23,22 +28,62 @@ export function clearAuth() {
   localStorage.removeItem('ailibrary_auth');
 }
 
+let isRefreshing = false;
+let refreshSubscribers = [];
+
+function onRefreshed(newTokens) {
+  refreshSubscribers.forEach((callback) => callback(newTokens));
+  refreshSubscribers = [];
+}
+
+function onRefreshFailed() {
+  refreshSubscribers.forEach((callback) => callback(null));
+  refreshSubscribers = [];
+}
+
+function handleAuthFailure(reason = 'Your session has expired. Please log in again.') {
+  clearAuth();
+  if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+    window.location.href = `/login?message=${encodeURIComponent(reason)}`;
+  }
+}
+
 async function request(path, options = {}, retry = true) {
-  const auth = getAuth();
+  const token = getAuthToken();
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
-  if (auth?.tokens?.accessToken) {
-    headers['Authorization'] = `Bearer ${auth.tokens.accessToken}`;
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
 
   const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   const contentType = res.headers.get('content-type') || '';
   const body = contentType.includes('application/json') ? await res.json() : null;
 
-  // If the access token expired, try to refresh it once and retry the request
-  if (res.status === 403 && retry && auth?.tokens?.refreshToken) {
+  // Never attempt token refresh on login or refresh endpoints themselves
+  const isAuthEndpoint = path.startsWith('/auth/login') || path.startsWith('/auth/refresh');
+  const auth = getAuth();
+
+  // Trigger refresh on 401 Unauthorized
+  if (res.status === 401 && retry && !isAuthEndpoint && auth?.tokens?.refreshToken) {
+    if (isRefreshing) {
+      // Queue concurrent 401 requests until single refresh completes
+      const newTokens = await new Promise((resolve) => {
+        refreshSubscribers.push(resolve);
+      });
+      if (newTokens) {
+        return request(path, options, false);
+      } else {
+        const error = new Error('Session expired. Please log in again.');
+        error.status = 401;
+        throw error;
+      }
+    }
+
+    isRefreshing = true;
+
     try {
       const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: 'POST',
@@ -46,12 +91,25 @@ async function request(path, options = {}, retry = true) {
         body: JSON.stringify({ refreshToken: auth.tokens.refreshToken })
       });
       const refreshBody = await refreshRes.json();
+
       if (refreshRes.ok && refreshBody.tokens) {
         saveAuth(refreshBody.user, refreshBody.tokens);
+        isRefreshing = false;
+        onRefreshed(refreshBody.tokens);
         return request(path, options, false);
+      } else {
+        isRefreshing = false;
+        onRefreshFailed();
+        handleAuthFailure('Session expired. Please log in again.');
+        const error = new Error(refreshBody?.error || 'Session expired. Please log in again.');
+        error.status = 401;
+        throw error;
       }
     } catch (e) {
-      // fall through to error below
+      isRefreshing = false;
+      onRefreshFailed();
+      handleAuthFailure('Session expired. Please log in again.');
+      throw e;
     }
   }
 
@@ -59,6 +117,7 @@ async function request(path, options = {}, retry = true) {
     const message = body?.error || `Request failed with status ${res.status}`;
     const error = new Error(message);
     error.status = res.status;
+    error.code = body?.code;
     throw error;
   }
 
@@ -70,8 +129,39 @@ export const api = {
   post: (path, data) => request(path, { method: 'POST', body: JSON.stringify(data) }),
   put: (path, data) => request(path, { method: 'PUT', body: JSON.stringify(data) }),
   patch: (path, data) => request(path, { method: 'PATCH', body: JSON.stringify(data) }),
-  del: (path) => request(path, { method: 'DELETE' })
+  delete: (path, data) => request(path, { method: 'DELETE', body: data ? JSON.stringify(data) : undefined }),
+  del: (path, data) => request(path, { method: 'DELETE', body: data ? JSON.stringify(data) : undefined })
 };
+
+export async function downloadCsv(path, filename = `export_${Date.now()}.csv`) {
+  const token = getAuthToken();
+  const fullUrl = path.startsWith('http') ? path : `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
+  const res = await fetch(fullUrl, {
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    }
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    let errMsg = `Export failed (HTTP ${res.status})`;
+    try {
+      const json = JSON.parse(text);
+      if (json.error) errMsg = json.error;
+    } catch {}
+    throw new Error(errMsg);
+  }
+
+  const blob = await res.blob();
+  const blobUrl = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(blobUrl);
+}
 
 export async function logout() {
   const auth = getAuth();

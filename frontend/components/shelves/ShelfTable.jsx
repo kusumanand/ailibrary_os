@@ -29,13 +29,13 @@ export default function ShelfTable({
 
       {filteredShelves.length === 0 ? (
         <div className="p-12 text-center space-y-3">
-          <Layers size={40} className="mx-auto text-slate-300 dark:text-slate-600" />
+          <Layers size={40} className="mx-auto text-slate-400 dark:text-slate-500" />
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
             {searchQuery || selectedBranch || quickFilter !== 'all'
               ? 'No shelves match your active filters'
               : 'No library shelves created yet'}
           </p>
-          <p className="text-xs text-slate-400 max-w-sm mx-auto">
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
             Create your library shelves to enable cascading location selection and capacity management when adding books.
           </p>
           {canCreate && (
@@ -50,7 +50,7 @@ export default function ShelfTable({
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs align-middle">
-            <thead className="bg-slate-50 dark:bg-[#0b1329] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-white/5">
+            <thead className="bg-slate-100/90 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-300 dark:border-[#2e3c59]">
               <tr>
                 <th className="px-4 py-3.5 whitespace-nowrap">Shelf & Code</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">Branch Location Path</th>
@@ -60,7 +60,7 @@ export default function ShelfTable({
                 <th className="px-4 py-3.5 whitespace-nowrap text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-slate-700 dark:text-slate-300">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
               {filteredShelves.map((s) => {
                 const isFull = s.status === 'full' || s.availableSpace === 0;
 

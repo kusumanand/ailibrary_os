@@ -24,12 +24,12 @@ export default function BookCatalogTable({
 }) {
   if (books.length === 0) {
     return (
-      <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm overflow-hidden p-12 text-center space-y-3">
-        <BookOpen size={40} className="mx-auto text-slate-300 dark:text-slate-600" />
+      <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-300 dark:border-[#2e3c59] shadow-sm overflow-hidden p-12 text-center space-y-3">
+        <BookOpen size={40} className="mx-auto text-slate-400 dark:text-slate-500" />
         <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
           {searchQuery || selectedCategory || selectedBranch ? 'No books match your active filters' : 'No books in your catalog yet'}
         </p>
-        <p className="text-xs text-slate-400 max-w-sm mx-auto">
+        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
           {searchQuery || selectedCategory || selectedBranch
             ? 'Try adjusting your search term or clearing active category and branch filters.'
             : 'Get started by adding your first book catalog item or importing via CSV.'}
@@ -69,7 +69,7 @@ export default function BookCatalogTable({
 
       <div className="overflow-x-auto custom-scrollbar">
         <table className="w-full text-left text-xs align-middle min-w-[950px]">
-          <thead className="bg-slate-50 dark:bg-[#0b1329] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-white/5">
+          <thead className="bg-slate-100/90 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-300 dark:border-[#2e3c59]">
             <tr>
               <th className="px-4 py-3.5 whitespace-nowrap">Book Details</th>
               <th className="px-4 py-3.5 whitespace-nowrap">ISBN</th>
@@ -80,7 +80,7 @@ export default function BookCatalogTable({
               <th className="px-4 py-3.5 whitespace-nowrap text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-slate-700 dark:text-slate-300">
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
             {books.map((b) => {
               const copies = b.copies || [];
               const total = b.totalCopies ?? copies.length;

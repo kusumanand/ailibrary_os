@@ -30,7 +30,7 @@ import {
   Archive,
   Info
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, downloadCsv } from '../lib/api';
 import BudgetAllocationTab from './erp/BudgetAllocationTab';
 import ErpMetricsCards from './erp/ErpMetricsCards';
 import ErpOverviewTab from './erp/ErpOverviewTab';
@@ -74,6 +74,8 @@ const CURRENCY_SYMBOLS = {
 
 export default function ERPModule({ activeTenant, activeRole, onNavigate = () => {} }) {
   const [activeTab, setActiveTab] = useState('overview');
+
+  const canManage = ['tenant_admin', 'super_admin', 'librarian'].includes((activeRole || '').toLowerCase());
 
   const [dashboard, setDashboard] = useState(null);
   const [publishers, setPublishers] = useState([]);
@@ -166,6 +168,42 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
   useEffect(() => {
     loadDashboard();
   }, []);
+
+  const fetchBudgets = async () => {
+    try {
+      const bRes = await api.get('/erp/budgets').catch(() => []);
+      if (Array.isArray(bRes)) setBudgets(bRes);
+    } catch (err) {
+      console.error('Failed loading budgets:', err);
+    }
+  };
+
+  const handleSubmitBudget = async (budgetId) => {
+    try {
+      await api.post(`/erp/budgets/${budgetId}/submit`);
+      await loadDashboard();
+    } catch (err) {
+      alert(err.message || 'Failed submitting budget');
+    }
+  };
+
+  const handleRejectBudget = async (budgetId, reason = 'Budget rejected by administrator') => {
+    try {
+      await api.post(`/erp/budgets/${budgetId}/reject`, { reason });
+      await loadDashboard();
+    } catch (err) {
+      alert(err.message || 'Failed rejecting budget');
+    }
+  };
+
+  const handleReviseBudget = async (budgetId, revisedAmount, reason = 'Budget revision requested') => {
+    try {
+      await api.post(`/erp/budgets/${budgetId}/revise`, { revisedAmount, reason });
+      await loadDashboard();
+    } catch (err) {
+      alert(err.message || 'Failed revising budget');
+    }
+  };
 
   // Format currency helpers
   const formatCurrency = (val, cur = 'INR') => {
@@ -376,8 +414,12 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
     }
   };
 
-  const handleExportCsv = () => {
-    window.open(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/erp/export/csv`, '_blank');
+  const handleExportCsv = async () => {
+    try {
+      await downloadCsv('/erp/export/csv', `erp_procurement_${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (err) {
+      alert(err.message || 'Failed to export ERP CSV');
+    }
   };
 
   // Filtered budgets

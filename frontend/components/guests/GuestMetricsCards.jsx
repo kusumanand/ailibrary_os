@@ -1,56 +1,64 @@
 import React from 'react';
+import { Users, LogIn, UserCheck, QrCode, Clock, Sparkles } from 'lucide-react';
+import KpiCard from '../ui/KpiCard';
 
 /**
  * GuestMetricsCards
  * Single Responsibility: Renders high-level guest KPI counters and distribution charts for the dashboard tab.
  */
 export default function GuestMetricsCards({ metrics, visitors = [], requests = [] }) {
+  const pendingCount = metrics?.pendingRequests || requests.filter(r => r.status === 'new' || r.status === 'pending').length;
+
   return (
     <div className="space-y-6">
       {/* KPI Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <div className="glass-card p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Total Guests</span>
-          <div className="text-2xl font-black text-slate-900 dark:text-white mt-2">
-            {metrics?.totalGuests || visitors.length}
-          </div>
-          <span className="text-[10px] text-slate-400 mt-1">Registered pool</span>
-        </div>
-        <div className="glass-card p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Today's Visits</span>
-          <div className="text-2xl font-black text-emerald-500 mt-2">
-            {metrics?.todaysVisitors || 0}
-          </div>
-          <span className="text-[10px] text-emerald-400 mt-1">Checked in today</span>
-        </div>
-        <div className="glass-card p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Currently Inside</span>
-          <div className="text-2xl font-black text-purple-500 mt-2">
-            {metrics?.currentlyInside || 0}
-          </div>
-          <span className="text-[10px] text-purple-400 mt-1">In reading room</span>
-        </div>
-        <div className="glass-card p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Active Passes</span>
-          <div className="text-2xl font-black text-cyan-500 mt-2">
-            {metrics?.activePasses || visitors.filter(v => v.status === 'scheduled' || v.status === 'currently_inside').length}
-          </div>
-          <span className="text-[10px] text-cyan-400 mt-1">Valid QR passes</span>
-        </div>
-        <div className="glass-card p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Pending Requests</span>
-          <div className="text-2xl font-black text-amber-500 mt-2">
-            {metrics?.pendingRequests || requests.filter(r => r.status === 'new' || r.status === 'pending').length}
-          </div>
-          <span className="text-[10px] text-amber-400 mt-1">Awaiting review</span>
-        </div>
-        <div className="glass-card p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Converted Members</span>
-          <div className="text-2xl font-black text-emerald-600 mt-2">
-            {metrics?.convertedMembers || visitors.filter(v => v.membership_status === 'converted').length}
-          </div>
-          <span className="text-[10px] text-emerald-500 mt-1">1-click upgrades</span>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <KpiCard
+          label="Total Guests"
+          value={metrics?.totalGuests || visitors.length}
+          subtitle="Registered pool"
+          icon={Users}
+          color="text-indigo-500"
+        />
+        <KpiCard
+          label="Today's Visits"
+          value={metrics?.todaysVisitors || 0}
+          subtitle="Checked in today"
+          icon={LogIn}
+          color="text-emerald-500"
+        />
+        <KpiCard
+          label="Currently Inside"
+          value={metrics?.currentlyInside || 0}
+          subtitle="In reading room"
+          trend="Live"
+          icon={UserCheck}
+          color="text-purple-500"
+        />
+        <KpiCard
+          label="Active Passes"
+          value={metrics?.activePasses || visitors.filter(v => v.status === 'scheduled' || v.status === 'currently_inside').length}
+          subtitle="Valid QR passes"
+          icon={QrCode}
+          color="text-cyan-500"
+        />
+        <KpiCard
+          label="Pending Requests"
+          value={pendingCount}
+          subtitle="Awaiting review"
+          highlight={Boolean(pendingCount > 0)}
+          badge={pendingCount > 0 ? `${pendingCount} Urgent` : 'Clear'}
+          badgeColor={pendingCount > 0 ? 'text-amber-600 dark:text-amber-400 bg-amber-500/10' : 'text-slate-500 bg-slate-100 dark:bg-slate-800'}
+          icon={Clock}
+          color="text-amber-500"
+        />
+        <KpiCard
+          label="Converted Members"
+          value={metrics?.convertedMembers || visitors.filter(v => v.membership_status === 'converted').length}
+          subtitle="1-click upgrades"
+          icon={Sparkles}
+          color="text-emerald-500"
+        />
       </div>
 
       {/* Guest Analytics Widgets */}

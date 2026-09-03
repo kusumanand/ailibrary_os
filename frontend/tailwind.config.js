@@ -21,7 +21,7 @@ module.exports = {
         accentViolet: "#8b5cf6"
       },
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'sans-serif'],
+        sans: ['IBM Plex Sans', 'Inter', 'sans-serif'],
         code: ['JetBrains Mono', 'monospace']
       },
       animation: {

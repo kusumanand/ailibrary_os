@@ -36,4 +36,11 @@ router.post('/:id/notes', requirePermission('MEMBER_UPDATE'), (req, res) => memb
 router.post('/bulk-import', requirePermission('MEMBER_CREATE'), (req, res) => membersController.bulkImport(req, res));
 router.post(['/:id/wallet', '/:id/wallet-deposit'], requirePermission('MEMBER_UPDATE', 'MEMBER_VIEW'), (req, res) => membersController.topupWallet(req, res));
 
+// 5. Member Communications (Email & SMS)
+router.get('/communications/history', requirePermission('MEMBER_VIEW'), (req, res) => membersController.getMemberCommunications(req, res));
+router.post('/communicate/broadcast', requirePermission('MEMBER_UPDATE', 'MEMBER_VIEW'), (req, res) => membersController.sendBroadcastCommunication(req, res));
+router.get('/:id/communications', requirePermission('MEMBER_VIEW'), (req, res) => membersController.getMemberCommunications(req, res));
+router.post('/:id/communicate', requirePermission('MEMBER_UPDATE', 'MEMBER_VIEW'), (req, res) => membersController.sendMemberCommunication(req, res));
+
 module.exports = router;
+

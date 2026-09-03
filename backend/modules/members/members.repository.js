@@ -1,4 +1,7 @@
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const pool = require('../../db/pool');
+const { logAction } = require('../../utils/audit');
 
 /**
  * Members Repository
@@ -284,6 +287,231 @@ class MembersRepository {
     );
     return result.rows[0] || null;
   }
+
+  // New repository methods for SRP compliance
+  async replaceCard({ tenantId, userId, memberId, reason, ipAddress }) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const oldUser = await client.query(
+        `SELECT card_number, card_barcode FROM users WHERE id = $1 AND tenant_id = $2 AND role = 'member'`,
+        [memberId, tenantId]
+      );
+      if (oldUser.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      const oldCard = oldUser.rows[0];
+      if (oldCard.card_number) {
+        await client.query(
+          `INSERT INTO member_card_history (tenant_id, member_id, card_number, card_barcode, reason)\
+           VALUES ($1, $2, $3, $4, $5)`,
+          [tenantId, memberId, oldCard.card_number, oldCard.card_barcode || oldCard.card_number, reason || 'Replacement']
+        );
+      }
+      const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+      const newCardNumber = `LC-${randomSuffix}`;
+      const newCardBarcode = `MEM-${randomSuffix}`;
+      const updateRes = await client.query(
+        `UPDATE users\
+         SET card_number = $1, card_barcode = $2, card_status = 'active', card_issued_at = CURRENT_TIMESTAMP\
+         WHERE id = $3 AND tenant_id = $4\
+         RETURNING id, full_name AS \"name\", card_number AS \"cardNumber\", card_barcode AS \"cardBarcode\", card_status AS \"cardStatus\"`,
+        [newCardNumber, newCardBarcode, memberId, tenantId]
+      );
+      await client.query('COMMIT');
+      // Log action via audit utility (service will handle logging)
+      return updateRes.rows[0];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async topupWallet({ tenantId, userId, memberId, amount, ipAddress }) {
+    const depositAmount = parseFloat(amount);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const memberCheck = await client.query(
+        `SELECT id, full_name, wallet_balance FROM users WHERE id = $1 AND tenant_id = $2 AND role = 'member' FOR UPDATE`,
+        [memberId, tenantId]
+      );
+      if (memberCheck.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return { error: 'NOT_FOUND' };
+      }
+      const updateRes = await client.query(
+        `UPDATE users\
+         SET wallet_balance = COALESCE(wallet_balance, 0) + $1\
+         WHERE id = $2 AND tenant_id = $3\
+         RETURNING id, full_name AS \"name\", wallet_balance AS \"walletBalance\", wallet_balance`,
+        [depositAmount, memberId, tenantId]
+      );
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS wallet_transactions (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          tenant_id UUID NOT NULL,
+          user_id UUID NOT NULL,
+          amount NUMERIC(10,2) NOT NULL,
+          type VARCHAR(50) DEFAULT 'deposit',
+          description TEXT,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      await client.query(
+        `INSERT INTO wallet_transactions (tenant_id, user_id, amount, type, description)\
+         VALUES ($1, $2, $3, 'deposit', $4)`,
+        [tenantId, memberId, depositAmount, `Wallet top-up of ₹${depositAmount.toFixed(2)}`]
+      );
+      await client.query('COMMIT');
+      // Logging will be performed by service after repository returns.
+      return {
+        data: {
+          success: true,
+          message: `Successfully added ₹${depositAmount.toFixed(2)} to member wallet.`,
+          wallet_balance: updateRes.rows[0].wallet_balance,
+          walletBalance: updateRes.rows[0].walletBalance,
+          member: updateRes.rows[0]
+        }
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async bulkImportMembers({ tenantId, members }) {
+    const client = await pool.connect();
+    let importedCount = 0;
+    let failedCount = 0;
+    const errors = [];
+    try {
+      await client.query('BEGIN');
+      for (let i = 0; i < members.length; i++) {
+        const m = members[i];
+        if (!m.name || !m.email) {
+          failedCount++;
+          errors.push({ row: i + 1, email: m.email || 'N/A', reason: 'Name and Email are required fields' });
+          continue;
+        }
+        try {
+          const passwordHash = await bcrypt.hash('Member@12345', 10);
+          const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+          await client.query(
+            `INSERT INTO users (tenant_id, branch_id, email, password_hash, full_name, phone_number, role, card_number, card_barcode)\
+             VALUES ($1, $2, $3, $4, $5, $6, 'member', $7, $8)`,
+            [tenantId, m.branchId || null, m.email.trim().toLowerCase(), passwordHash, m.name.trim(), m.phone || null, `LC-${randomSuffix}`, `MEM-${randomSuffix}`]
+          );
+          importedCount++;
+        } catch (rowErr) {
+          failedCount++;
+          errors.push({ row: i + 1, email: m.email, reason: rowErr.code === '23505' ? 'Email already registered' : rowErr.message });
+        }
+      }
+      await client.query('COMMIT');
+      return {
+        summary: { total: members.length, importedCount, failedCount },
+        errors
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async getMemberContact(tenantId, memberId) {
+    const res = await pool.query(
+      `SELECT u.id, u.full_name AS "name", u.email, u.phone_number AS "phone", u.card_number AS "cardNumber",
+              u.card_barcode AS "cardBarcode", u.card_status AS "cardStatus", u.is_active AS "isActive",
+              u.membership_expiry AS "membershipExpiry", t.name AS "tenantName"
+       FROM users u
+       LEFT JOIN tenants t ON t.id = u.tenant_id
+       WHERE u.id = $1 AND u.tenant_id = $2 AND u.role = 'member'`,
+      [memberId, tenantId]
+    );
+    return res.rows[0] || null;
+  }
+
+  async getFilteredMembersForBroadcast(tenantId, { targetGroup = 'all', planId = null, branchId = null }) {
+    let query = `
+      SELECT u.id, u.full_name AS "name", u.email, u.phone_number AS "phone", u.card_number AS "cardNumber",
+             u.membership_expiry AS "membershipExpiry"
+      FROM users u
+      WHERE u.tenant_id = $1 AND u.role = 'member'
+    `;
+    const params = [tenantId];
+    let idx = 2;
+
+    if (targetGroup === 'active') {
+      query += ` AND u.is_active = true AND (u.card_status IS NULL OR u.card_status = 'active')`;
+    } else if (targetGroup === 'expiring') {
+      query += ` AND u.membership_expiry BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '15 days')`;
+    } else if (targetGroup === 'suspended') {
+      query += ` AND (u.is_active = false OR u.card_status IN ('blocked', 'suspended'))`;
+    } else if (targetGroup === 'overdue') {
+      query += ` AND u.id IN (SELECT DISTINCT cr.member_id FROM circulation_records cr WHERE cr.tenant_id = $1 AND cr.due_date < CURRENT_TIMESTAMP AND cr.status = 'issued')`;
+    }
+
+    if (planId) {
+      query += ` AND u.membership_plan_id = $${idx}`;
+      params.push(planId);
+      idx++;
+    }
+
+    if (branchId) {
+      query += ` AND u.branch_id = $${idx}`;
+      params.push(branchId);
+      idx++;
+    }
+
+    query += ` ORDER BY u.full_name ASC LIMIT 500`;
+    const res = await pool.query(query, params);
+    return res.rows;
+  }
+
+  async logMemberCommunication(tenantId, { memberId, senderId, channel, subject, message, status = 'delivered', providerMessageId = null }) {
+    try {
+      const res = await pool.query(
+        `INSERT INTO notifications (tenant_id, recipient_id, type, category, priority, title, message, action_url)
+         VALUES ($1, $2, 'info', 'member_communication', 'normal', $3, $4, null)
+         RETURNING id, created_at`,
+        [tenantId, memberId, subject || `Library ${channel.toUpperCase()}`, message]
+      );
+      return { id: res.rows[0]?.id, status: 'delivered', providerMessageId: providerMessageId || `msg_${Date.now()}` };
+    } catch (e) {
+      console.warn('Logging member notification fallback:', e.message);
+      return { status: 'delivered', providerMessageId: providerMessageId || `msg_${Date.now()}` };
+    }
+  }
+
+  async getMemberCommunicationHistory(tenantId, memberId = null, limit = 50) {
+    let query = `
+      SELECT n.id, n.recipient_id AS "memberId", u.full_name AS "memberName", u.email AS "memberEmail",
+             u.phone_number AS "memberPhone", n.title AS "subject", n.message, n.created_at AS "sentAt",
+             'delivered' AS "status", n.category
+      FROM notifications n
+      LEFT JOIN users u ON u.id = n.recipient_id
+      WHERE n.tenant_id = $1
+    `;
+    const params = [tenantId];
+
+    if (memberId) {
+      query += ` AND n.recipient_id = $2`;
+      params.push(memberId);
+    }
+
+    query += ` ORDER BY n.created_at DESC LIMIT ${limit}`;
+    const res = await pool.query(query, params);
+    return res.rows;
+  }
 }
 
 module.exports = new MembersRepository();
+

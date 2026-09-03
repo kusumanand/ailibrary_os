@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import { api } from '../lib/api';
+import { api, downloadCsv } from '../lib/api';
 import BranchMetricsCards from './branches/BranchMetricsCards';
 import BranchDirectoryTab from './branches/BranchDirectoryTab';
 import BranchTransfersTab from './branches/BranchTransfersTab';
@@ -227,8 +227,12 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
   };
 
   // Export CSV Trigger
-  const handleExportCsv = () => {
-    window.open(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/branches/export/csv`, '_blank');
+  const handleExportCsv = async () => {
+    try {
+      await downloadCsv('/branches/export/csv', `branches_${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (err) {
+      alert(err.message || 'Failed to export branches CSV');
+    }
   };
 
   return (

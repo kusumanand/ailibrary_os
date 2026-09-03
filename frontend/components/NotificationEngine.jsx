@@ -1,173 +1,422 @@
 'use client';
-import React, { useState } from 'react';
-import { Send, Mail, MessageSquare, Smartphone, Play, CheckCircle2, Clock } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Send,
+  Mail,
+  MessageSquare,
+  Smartphone,
+  Play,
+  CheckCircle2,
+  Clock,
+  Bell,
+  CheckCheck,
+  Filter,
+  Search,
+  SlidersHorizontal,
+  X,
+  AlertTriangle,
+  Info,
+  ShieldAlert,
+  BookOpen,
+  ShoppingBag,
+  DollarSign,
+  FileText,
+  Trash2,
+  ExternalLink
+} from 'lucide-react';
 import { api } from '../lib/api';
 
-export default function NotificationEngine({ notifications = [], refetchNotifications, members = [], activeTenant }) {
-  const [recipientId, setRecipientId] = useState(members[0]?.id || '');
-  const [channel, setChannel] = useState('email');
-  const [messageText, setMessageText] = useState('Your reserved book is ready for pickup.');
-  const [isSending, setIsSending] = useState(false);
-  const [isBatchRunning, setIsBatchRunning] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+const NOTIF_TABS = [
+  { id: 'all', label: 'All Notifications' },
+  { id: 'unread', label: 'Unread' },
+  { id: 'alerts', label: 'Alerts & Warnings' },
+  { id: 'reminders', label: 'Reminders' },
+  { id: 'system', label: 'System & Security' }
+];
 
-  const handleSendNotification = async (e) => {
-    e.preventDefault();
-    setErrorMessage('');
-    setIsSending(true);
+const CATEGORIES = [
+  { id: 'all', label: 'All Modules' },
+  { id: 'circulation', label: 'Circulation & Loans' },
+  { id: 'members', label: 'Members' },
+  { id: 'procurement', label: 'ERP & Procurement' },
+  { id: 'budget', label: 'Fiscal Budgets' },
+  { id: 'digital', label: 'Digital Library' },
+  { id: 'reports', label: 'Reports & Analytics' },
+  { id: 'security', label: 'Security & System' }
+];
+
+export default function NotificationEngine({
+  notifications = [],
+  refetchNotifications,
+  onRefresh,
+  members = [],
+  activeTenant,
+  activeRole,
+  onNavigate
+}) {
+  const router = useRouter();
+  const memberList = Array.isArray(members) ? members : (members?.data || []);
+
+  const handleActionClick = (actionUrl) => {
+    if (!actionUrl) return;
+    if (typeof onNavigate === 'function') {
+      onNavigate(actionUrl.replace(/^\//, ''));
+    } else {
+      router.push(actionUrl.startsWith('/') ? actionUrl : `/${actionUrl}`);
+    }
+  };
+  const [activeTab, setActiveTab] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [items, setItems] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Dispatch & Preferences Modals
+  const [showDispatchModal, setShowDispatchModal] = useState(false);
+  const [showPrefModal, setShowPrefModal] = useState(false);
+  const [isBatchRunning, setIsBatchRunning] = useState(false);
+
+  const [dispatchForm, setDispatchForm] = useState({ recipientId: memberList[0]?.id || '', title: '', message: '', channel: 'email', priority: 'normal', category: 'circulation' });
+  const [preferences, setPreferences] = useState({ inAppEnabled: true, emailEnabled: true, pushEnabled: true, smsEnabled: false });
+
+  const loadNotificationsData = async () => {
+    setIsLoading(true);
     try {
-      await api.post('/notifications', { memberId: recipientId, channel, message: messageText });
-      await refetchNotifications();
+      const [listRes, countRes, prefRes] = await Promise.all([
+        api.get(`/notifications?tab=${activeTab}&category=${selectedCategory}&search=${encodeURIComponent(searchQuery)}`).catch(() => []),
+        api.get('/notifications/unread-count').catch(() => ({ unreadCount: 0 })),
+        api.get('/notifications/preferences').catch(() => ({ inAppEnabled: true, emailEnabled: true, pushEnabled: true, smsEnabled: false }))
+      ]);
+
+      if (Array.isArray(listRes)) setItems(listRes);
+      if (countRes) setUnreadCount(countRes.unreadCount || 0);
+      if (prefRes) setPreferences(prefRes);
     } catch (err) {
-      setErrorMessage(err.message || 'Failed to send notification');
+      console.error('Error loading notifications:', err);
     } finally {
-      setIsSending(false);
+      setIsLoading(false);
     }
   };
 
-  const handleTriggerAutomatedOverdueBatch = async () => {
-    setErrorMessage('');
+  useEffect(() => {
+    loadNotificationsData();
+  }, [activeTab, selectedCategory, searchQuery]);
+
+  const handleMarkRead = async (id) => {
+    try {
+      await api.patch(`/notifications/${id}/read`);
+      await loadNotificationsData();
+      if (refetchNotifications) refetchNotifications();
+    } catch (err) {
+      alert(err.message || 'Failed marking read');
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.patch('/notifications/read-all');
+      await loadNotificationsData();
+      if (refetchNotifications) refetchNotifications();
+    } catch (err) {
+      alert(err.message || 'Failed marking all read');
+    }
+  };
+
+  const handleDeleteNotif = async (id) => {
+    try {
+      await api.delete(`/notifications/${id}`);
+      await loadNotificationsData();
+      if (refetchNotifications) refetchNotifications();
+    } catch (err) {
+      alert(err.message || 'Failed deleting notification');
+    }
+  };
+
+  const handleDispatchSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/notifications', dispatchForm);
+      setShowDispatchModal(false);
+      setDispatchForm({ recipientId: members[0]?.id || '', title: '', message: '', channel: 'email', priority: 'normal', category: 'circulation' });
+      await loadNotificationsData();
+      if (refetchNotifications) refetchNotifications();
+    } catch (err) {
+      alert(err.message || 'Failed sending alert');
+    }
+  };
+
+  const handleTriggerBatch = async () => {
     setIsBatchRunning(true);
     try {
-      const result = await api.post('/notifications/batch-overdue', {});
-      await refetchNotifications();
-      if (result.created?.length === 0) {
-        alert('No overdue books right now — no notifications needed.');
-      }
+      const res = await api.post('/notifications/batch-overdue');
+      await loadNotificationsData();
+      if (refetchNotifications) refetchNotifications();
+      alert(res.created?.length > 0 ? `Sent ${res.created.length} overdue reminders!` : 'No overdue records requiring reminders.');
     } catch (err) {
-      setErrorMessage(err.message || 'Failed to run overdue batch');
+      alert(err.message || 'Failed running overdue batch');
     } finally {
       setIsBatchRunning(false);
     }
   };
 
+  const handleSavePreferences = async () => {
+    try {
+      await api.patch('/notifications/preferences', preferences);
+      setShowPrefModal(false);
+      alert('Notification preferences updated successfully');
+    } catch (err) {
+      alert(err.message || 'Failed saving preferences');
+    }
+  };
+
+  const getPriorityBadge = (priority) => {
+    switch (priority) {
+      case 'critical':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 uppercase">Critical</span>;
+      case 'high':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase">High</span>;
+      case 'low':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-500/10 text-slate-500 uppercase">Low</span>;
+      default:
+        return <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-cyan-400 uppercase">Normal</span>;
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#111a30] p-5 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Notification Engine</h1>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Bell className="text-purple-600 dark:text-purple-400" size={24} />
+            Centralized Notifications Center
+          </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Multi-channel dispatch (Email, SMS, WhatsApp, Push) & automated overdue batch triggers
+            Real-time alerts, circulation reminders, procurement approvals, budget thresholds, and security audit logs
           </p>
         </div>
-        <button
-          className="btn btn-emerald text-xs rounded-xl"
-          onClick={handleTriggerAutomatedOverdueBatch}
-          disabled={isBatchRunning}
-        >
-          <Play size={15} /> {isBatchRunning ? 'Running Batch...' : 'Run Overdue Reminder Batch'}
-        </button>
+
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+          <button
+            onClick={() => setShowDispatchModal(true)}
+            className="h-9 px-4 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center gap-2 whitespace-nowrap"
+          >
+            <Send size={15} /> Dispatch Alert
+          </button>
+          <button
+            onClick={handleTriggerBatch}
+            disabled={isBatchRunning}
+            className="h-9 px-3.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all flex items-center gap-2 whitespace-nowrap"
+          >
+            <Play size={14} /> {isBatchRunning ? 'Running...' : 'Run Overdue Reminders'}
+          </button>
+          <button
+            onClick={() => setShowPrefModal(true)}
+            className="h-9 px-3.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-all flex items-center gap-2 whitespace-nowrap"
+          >
+            <SlidersHorizontal size={14} /> Settings
+          </button>
+        </div>
       </div>
 
-      {errorMessage && (
-        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
-          {errorMessage}
+      {/* Filter & Toolbar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
+        {/* Sub-Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-1 bg-slate-50 dark:bg-[#0b1329] p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold">
+          {NOTIF_TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3 py-1.5 rounded-lg transition-all ${activeTab === t.id ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
+            >
+              {t.label}
+              {t.id === 'unread' && unreadCount > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500 text-white font-extrabold">{unreadCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* Search & Category Filter */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 text-slate-400" size={14} />
+            <input
+              type="text"
+              placeholder="Search notifications..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-xs w-48 focus:w-60 transition-all text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-xs font-bold text-slate-700 dark:text-slate-300"
+          >
+            {CATEGORIES.map(c => (
+              <option key={c.id} value={c.id}>{c.label}</option>
+            ))}
+          </select>
+
+          <button
+            onClick={handleMarkAllRead}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 transition-all flex items-center gap-1.5"
+          >
+            <CheckCheck size={14} /> Mark All Read
+          </button>
+        </div>
+      </div>
+
+      {/* Notifications List */}
+      <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm p-6 space-y-4">
+        {isLoading ? (
+          <div className="py-12 text-center text-xs text-slate-400 font-semibold">Loading notifications...</div>
+        ) : items.length === 0 ? (
+          <div className="py-12 text-center space-y-2">
+            <p className="text-sm font-bold text-slate-700 dark:text-slate-300">🎉 You&apos;re all caught up!</p>
+            <p className="text-xs text-slate-400">No notifications found matching your current filter settings.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {items.map((item) => (
+              <div
+                key={item.id}
+                className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+                  !item.isRead
+                    ? 'bg-purple-500/[0.04] dark:bg-purple-500/10 border-purple-500/30 ring-1 ring-purple-500/20'
+                    : 'bg-slate-50/50 dark:bg-[#0b1329]/50 border-slate-200/80 dark:border-slate-800'
+                }`}
+              >
+                <div className="flex items-start gap-3.5">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                    item.priority === 'critical' ? 'bg-rose-500/10 text-rose-500' : item.priority === 'high' ? 'bg-amber-500/10 text-amber-500' : 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                  }`}>
+                    {item.category === 'procurement' ? <ShoppingBag size={18} /> : item.category === 'budget' ? <DollarSign size={18} /> : item.category === 'circulation' ? <BookOpen size={18} /> : <Bell size={18} />}
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-extrabold text-sm text-slate-900 dark:text-white">{item.title}</span>
+                      {getPriorityBadge(item.priority)}
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-500">{item.category}</span>
+                      {!item.isRead && (
+                        <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{item.message}</p>
+                    <div className="text-[10px] text-slate-400 font-mono">
+                      {item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Just now'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  {item.actionUrl && (
+                    <button
+                      onClick={() => handleActionClick(item.actionUrl)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500 transition-all flex items-center gap-1"
+                    >
+                      Action <ExternalLink size={12} />
+                    </button>
+                  )}
+                  {!item.isRead && (
+                    <button
+                      onClick={() => handleMarkRead(item.id)}
+                      className="p-2 rounded-xl text-slate-400 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-all"
+                      title="Mark as Read"
+                    >
+                      <CheckCircle2 size={16} />
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleDeleteNotif(item.id)}
+                    className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-all"
+                    title="Dismiss"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Dispatch Custom Alert Modal */}
+      {showDispatchModal && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4">
+          <form onSubmit={handleDispatchSubmit} className="w-full max-w-md bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Dispatch Notification Alert</h3>
+              <button type="button" onClick={() => setShowDispatchModal(false)} className="text-slate-400"><X size={18} /></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold mb-1">Target Member / User</label>
+                <select value={dispatchForm.recipientId} onChange={(e) => setDispatchForm({ ...dispatchForm, recipientId: e.target.value })} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]">
+                  {memberList.map(m => (
+                    <option key={m.id} value={m.id}>{m.name} ({m.email})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Alert Title *</label>
+                <input type="text" required value={dispatchForm.title} onChange={(e) => setDispatchForm({ ...dispatchForm, title: e.target.value })} placeholder="Reserved Book Ready" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Message Content *</label>
+                <textarea required rows={3} value={dispatchForm.message} onChange={(e) => setDispatchForm({ ...dispatchForm, message: e.target.value })} placeholder="Your reserved copy of Atomic Habits is available for pickup." className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button type="button" onClick={() => setShowDispatchModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100">Cancel</button>
+              <button type="submit" className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white">Dispatch Notification</button>
+            </div>
+          </form>
         </div>
       )}
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Dispatch Form Card */}
-        <div className="glass-card p-6">
-          <h3 className="font-extrabold text-sm text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-            <Send size={18} className="text-indigo-500" /> Dispatch Custom Alert
-          </h3>
-
-          <form onSubmit={handleSendNotification} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Member</label>
-              <select className="input-field" value={recipientId} onChange={(e) => setRecipientId(e.target.value)} required>
-                <option value="" disabled>Select a member...</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.email})</option>
-                ))}
-              </select>
+      {/* Preferences Modal */}
+      {showPrefModal && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4">
+          <div className="w-full max-w-md bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Notification Gateways</h3>
+              <button type="button" onClick={() => setShowPrefModal(false)} className="text-slate-400"><X size={18} /></button>
             </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Notification Channel</label>
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  { id: 'email', label: 'Email', icon: Mail },
-                  { id: 'sms', label: 'SMS', icon: MessageSquare },
-                  { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare },
-                  { id: 'push', label: 'Push', icon: Smartphone }
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setChannel(item.id)}
-                      className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${
-                        channel === item.id 
-                          ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-600/20 text-indigo-600 dark:text-white ring-2 ring-indigo-500/20' 
-                          : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-white/20'
-                      }`}
-                    >
-                      <Icon size={16} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Message Content</label>
-              <textarea
-                className="input-field py-2.5"
-                rows={3}
-                value={messageText}
-                onChange={(e) => setMessageText(e.target.value)}
-                required
-              />
-            </div>
-
-            <button type="submit" className="btn btn-primary w-full py-3 text-xs rounded-xl" disabled={isSending}>
-              {isSending ? 'Dispatching...' : 'Dispatch Instant Alert'}
-            </button>
-          </form>
-        </div>
-
-        {/* Dispatch Log Card */}
-        <div className="glass-card p-6 flex flex-col justify-between">
-          <div>
-            <h3 className="font-extrabold text-sm text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-              <Clock size={18} className="text-cyan-500" /> Recent Dispatch Logs
-            </h3>
-
-            <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-              {notifications.length === 0 ? (
-                <div className="py-12 text-center text-xs text-slate-400">
-                  No dispatch records logged yet.
-                </div>
-              ) : (
-                notifications.map((n) => (
-                  <div key={n.id || Math.random()} className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 flex justify-between items-center text-xs">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="badge badge-basic text-[9px] uppercase">{n.channel}</span>
-                        <strong className="text-slate-900 dark:text-white text-xs">{n.user || 'Member'}</strong>
-                      </div>
-                      <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">{n.type}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-[10px] text-slate-400 font-mono block">
-                        {n.sentAt ? new Date(n.sentAt).toLocaleString() : 'Just now'}
-                      </span>
-                      <span className="text-emerald-600 dark:text-emerald-400 font-extrabold text-[10px] capitalize mt-0.5 block">
-                        {n.status || 'Sent'}
-                      </span>
-                    </div>
+            <div className="space-y-3 text-xs">
+              {[
+                { key: 'inAppEnabled', label: 'In-App Notifications', desc: 'Header bell badge & notification center feed' },
+                { key: 'emailEnabled', label: 'Email Gateway', desc: 'Overdue reminders, return receipts & invoices' },
+                { key: 'pushEnabled', label: 'Web Push Gateway', desc: 'Instant desktop push alerts for urgent events' },
+                { key: 'smsEnabled', label: 'SMS Gateway', desc: 'Mobile text messages for instant alerts' }
+              ].map(row => (
+                <div key={row.key} className="flex items-center justify-between p-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]">
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white">{row.label}</p>
+                    <p className="text-[10px] text-slate-400">{row.desc}</p>
                   </div>
-                ))
-              )}
+                  <input
+                    type="checkbox"
+                    checked={Boolean(preferences[row.key])}
+                    onChange={(e) => setPreferences({ ...preferences, [row.key]: e.target.checked })}
+                    className="w-4 h-4 rounded text-purple-600"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button type="button" onClick={() => setShowPrefModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100">Cancel</button>
+              <button onClick={handleSavePreferences} className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white">Save Preferences</button>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, Info, QrCode, Pencil, ShieldAlert, CreditCard, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Users, Info, QrCode, Pencil, ShieldAlert, CreditCard, ChevronLeft, ChevronRight, Mail } from 'lucide-react';
 
 /**
  * MemberTable
@@ -18,8 +18,10 @@ export default function MemberTable({
   onOpenPassModal,
   onOpenEditModal,
   onOpenSuspendModal,
-  onOpenCardModal
+  onOpenCardModal,
+  onOpenCommModal
 }) {
+
   return (
     <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm overflow-hidden">
       <div className="p-4 border-b border-slate-100 dark:border-[#1e293b] flex items-center justify-between">
@@ -30,10 +32,10 @@ export default function MemberTable({
       </div>
 
       {isLoading ? (
-        <div className="p-12 text-center text-slate-400 text-xs font-semibold">Loading Member Directory dataset...</div>
+        <div className="p-12 text-center text-slate-600 dark:text-slate-400 text-xs font-semibold">Loading Member Directory dataset...</div>
       ) : members.length === 0 ? (
         <div className="p-12 text-center space-y-3">
-          <Users size={40} className="mx-auto text-slate-300 dark:text-slate-600" />
+          <Users size={40} className="mx-auto text-slate-400 dark:text-slate-500" />
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
             {searchQuery || statusFilter || planFilter ? 'No members match your search criteria' : 'No library members registered yet'}
           </p>
@@ -47,7 +49,7 @@ export default function MemberTable({
       ) : (
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full text-left text-xs align-middle min-w-[950px]">
-            <thead className="bg-slate-50 dark:bg-[#0b1329] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-white/5">
+            <thead className="bg-slate-100/90 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-300 dark:border-[#2e3c59]">
               <tr>
                 <th className="px-4 py-3.5 whitespace-nowrap">Member Details</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">Card Barcode</th>
@@ -58,7 +60,7 @@ export default function MemberTable({
                 <th className="px-4 py-3.5 whitespace-nowrap text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-slate-700 dark:text-slate-300">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
               {members.map((m) => {
                 const isBlocked = m.cardStatus === 'blocked' || m.cardStatus === 'suspended' || !m.isActive;
                 const isExpiring = m.expiryDate && new Date(m.expiryDate) < new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
@@ -151,6 +153,13 @@ export default function MemberTable({
                           title="Suspend/Activate Member"
                         >
                           <ShieldAlert size={15} />
+                        </button>
+                        <button
+                          onClick={() => onOpenCommModal && onOpenCommModal(m)}
+                          className="p-1.5 rounded-lg text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                          title="Send Email / SMS Message"
+                        >
+                          <Mail size={15} />
                         </button>
                         <button
                           onClick={() => onOpenCardModal(m)}

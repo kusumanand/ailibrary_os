@@ -5,7 +5,7 @@ require('dotenv').config({ path: __dirname + '/../.env' });
 const http = require('http');
 const pool = require('../db/pool');
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = 'http://127.0.0.1:5000/api';
 
 function post(path, payload, token) {
   return new Promise((resolve, reject) => {

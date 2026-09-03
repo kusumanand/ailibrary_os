@@ -21,6 +21,10 @@ import {
   Clock,
   QrCode,
   Search,
+  Quote,
+  MessageSquare,
+  Layers,
+  LogIn,
   X
 } from 'lucide-react';
 import { checkTabAccess, hasRolePermission } from '../lib/rbac-config';
@@ -57,23 +61,42 @@ export default function Navigation({
         items: [
           { id: 'circulation', label: 'My Loans & Renewals', icon: RefreshCw, permission: 'MY_BORROWED_BOOKS', feature: 'CIRCULATION' },
           { id: 'members', label: 'My Profile & Digital Pass', icon: QrCode, permission: 'MY_PROFILE', feature: 'MEMBER_MANAGEMENT' },
+          { id: 'notifications', label: 'Notifications', icon: Send, permission: 'MY_PROFILE', feature: 'BASIC_REPORTS' }
         ]
       }
     ];
   } else if (normRole === 'assistant_librarian') {
     sections = [
       {
-        title: 'Desk Main',
+        title: 'Main',
         items: [
-          { id: 'dashboard', label: 'Circulation Desk Console', icon: LayoutDashboard, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' },
+          { id: 'dashboard', label: 'Operational Console', icon: LayoutDashboard, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' }
         ]
       },
       {
-        title: 'Core Desk Operations',
+        title: 'Library',
         items: [
-          { id: 'books', label: 'Book Catalog & Barcodes', icon: BookOpen, permission: 'BOOK_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
-          { id: 'circulation', label: 'Issue & Return Kiosk', icon: RefreshCw, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' },
+          { id: 'books', label: 'Book Catalog & Copies', icon: BookOpen, permission: 'BOOK_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
+          { id: 'shelves', label: 'Inventory & Shelves', icon: Layers, permission: 'BRANCH_VIEW', feature: 'SINGLE_BRANCH' }
+        ]
+      },
+      {
+        title: 'Circulation',
+        items: [
+          { id: 'circulation', label: 'Issue, Return & Fines', icon: RefreshCw, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' }
+        ]
+      },
+      {
+        title: 'Members & Visitors',
+        items: [
           { id: 'members', label: 'Member Directory', icon: Users, permission: 'MEMBER_VIEW', feature: 'MEMBER_MANAGEMENT' },
+          { id: 'guest_management', label: 'Guest Management', icon: Users, permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' }
+        ]
+      },
+      {
+        title: 'Notifications',
+        items: [
+          { id: 'notifications', label: 'Notifications', icon: Send, permission: 'REPORT_VIEW', feature: 'BASIC_REPORTS' }
         ]
       }
     ];
@@ -86,19 +109,69 @@ export default function Navigation({
         ]
       },
       {
-        title: 'Core Operations',
+        title: 'Library',
         items: [
-          { id: 'books', label: 'Book Catalog & Barcodes', icon: BookOpen, permission: 'BOOK_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
-          { id: 'circulation', label: 'Issue & Return Kiosk', icon: RefreshCw, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' },
-          { id: 'members', label: 'Member Directory', icon: Users, permission: 'MEMBER_VIEW', feature: 'MEMBER_MANAGEMENT' },
+          { id: 'books', label: 'Book Catalog & Copies', icon: BookOpen, permission: 'BOOK_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
+          { id: 'shelves', label: 'Inventory & Shelves', icon: Layers, permission: 'BRANCH_VIEW', feature: 'SINGLE_BRANCH' }
         ]
       },
       {
-        title: 'Digital & Reports',
+        title: 'Circulation',
+        items: [
+          { id: 'circulation', label: 'Issue, Return & Fines', icon: RefreshCw, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' }
+        ]
+      },
+      {
+        title: 'Members & Visitors',
+        items: [
+          { id: 'members', label: 'Member Directory', icon: Users, permission: 'MEMBER_VIEW', feature: 'MEMBER_MANAGEMENT' },
+          { id: 'guest_management', label: 'Guest Management', icon: Users, permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' }
+        ]
+      },
+      {
+        title: 'Reports & Notifications',
         items: [
           { id: 'digital_library', label: 'DRM Digital Library', icon: FileText, permission: 'DIGITAL_LIBRARY_VIEW', feature: 'DIGITAL_LIBRARY' },
-          { id: 'analytics', label: 'Circulation Reports', icon: BarChart3, permission: 'REPORT_VIEW', feature: 'BASIC_REPORTS' },
-          { id: 'notifications', label: 'Notification Dispatch', icon: Send, permission: 'REPORT_VIEW', feature: 'EMAIL_NOTIFICATIONS' },
+          { id: 'analytics', label: 'Operational Reports', icon: BarChart3, permission: 'REPORT_VIEW', feature: 'BASIC_REPORTS' },
+          { id: 'notifications', label: 'Notifications', icon: Send, permission: 'MY_PROFILE', feature: 'BASIC_REPORTS' }
+        ]
+      }
+    ];
+  } else if (normRole === 'super_admin') {
+    sections = [
+      {
+        title: 'Platform Governance',
+        items: [
+          { id: 'dashboard', label: 'Platform Governance Overview', icon: LayoutDashboard, permission: 'PLATFORM_ANALYTICS', feature: 'SINGLE_BRANCH' },
+          { id: 'subscriptions', label: 'Tenants & Subscriptions', icon: CreditCard, permission: 'TENANT_MANAGEMENT', feature: 'SINGLE_BRANCH' },
+          { id: 'staff', label: 'Global Users & Roles', icon: UserCog, permission: 'TENANT_MANAGEMENT', feature: 'SINGLE_BRANCH' },
+        ]
+      },
+      {
+        title: 'Global Operations',
+        items: [
+          { id: 'books', label: 'Global Catalog & Books', icon: BookOpen, permission: 'BOOK_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
+          { id: 'circulation', label: 'Platform Circulation Kiosk', icon: RefreshCw, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' },
+          { id: 'members', label: 'Global Member Directory', icon: Users, permission: 'MEMBER_VIEW', feature: 'MEMBER_MANAGEMENT' },
+          { id: 'guest_management', label: 'Guest Management', icon: Users, permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+          { id: 'branches', label: 'Multi-Branch Network', icon: GitBranch, permission: 'BRANCH_VIEW', feature: 'MULTI_BRANCH' }
+        ]
+      },
+      {
+        title: 'Platform Intelligence',
+        items: [
+          { id: 'digital_library', label: 'DRM Digital Library', icon: FileText, permission: 'DIGITAL_LIBRARY_VIEW', feature: 'DIGITAL_LIBRARY' },
+          { id: 'ai_engine', label: 'AI Analytics Engine', icon: Sparkles, permission: 'AI_INSIGHTS_VIEW', feature: 'AI_ENGINE' },
+          { id: 'analytics', label: 'Reports & Telemetry', icon: BarChart3, permission: 'PLATFORM_ANALYTICS', feature: 'BASIC_REPORTS' },
+          { id: 'erp', label: 'ERP & Procurement', icon: ShoppingBag, permission: 'VENDOR_VIEW', feature: 'ERP' },
+          { id: 'notifications', label: 'Notification Center', icon: Send, permission: 'REPORT_VIEW', feature: 'EMAIL_NOTIFICATIONS' }
+        ]
+      },
+      {
+        title: 'System & Security',
+        items: [
+          { id: 'security', label: 'Platform Security & Audit Logs', icon: ShieldAlert, permission: 'PLATFORM_AUDIT_LOGS', feature: 'SINGLE_BRANCH' },
+          { id: 'settings', label: 'Global System Settings', icon: Settings, permission: 'SYSTEM_SETTINGS', feature: 'SINGLE_BRANCH' }
         ]
       }
     ];
@@ -107,26 +180,44 @@ export default function Navigation({
       {
         title: 'Main',
         items: [
-          { id: 'dashboard', label: 'Dashboard Overview', icon: LayoutDashboard, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' }
+          { id: 'dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' }
         ]
       },
       {
-        title: 'Core Operations',
+        title: 'Library',
         items: [
           { id: 'books', label: 'Book Catalog & Barcodes', icon: BookOpen, permission: 'BOOK_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
-          { id: 'circulation', label: 'Issue & Return Kiosk', icon: RefreshCw, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' },
+          { id: 'shelves', label: 'Shelves & Inventory', icon: Layers, permission: 'BRANCH_VIEW', feature: 'SINGLE_BRANCH' },
+          { id: 'digital_library', label: 'DRM Digital Library', icon: FileText, permission: 'DIGITAL_LIBRARY_VIEW', feature: 'DIGITAL_LIBRARY' }
+        ]
+      },
+      {
+        title: 'Circulation',
+        items: [
+          { id: 'circulation', label: 'Issue, Return & Fines', icon: RefreshCw, permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' }
+        ]
+      },
+      {
+        title: 'Members & Team',
+        items: [
           { id: 'members', label: 'Member Directory', icon: Users, permission: 'MEMBER_VIEW', feature: 'MEMBER_MANAGEMENT' },
-          { id: 'staff', label: 'Staff & Team Access', icon: UserCog, permission: 'STAFF_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
+          { id: 'guest_management', label: 'Guest Management', icon: Users, permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+          { id: 'staff', label: 'Staff, Roles & Permissions', icon: UserCog, permission: 'STAFF_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
           { id: 'branches', label: 'Multi-Branch Network', icon: GitBranch, permission: 'BRANCH_VIEW', feature: 'MULTI_BRANCH' }
         ]
       },
       {
-        title: 'Digital & Intelligence',
+        title: 'Procurement & ERP',
         items: [
-          { id: 'digital_library', label: 'DRM Digital Library', icon: FileText, permission: 'DIGITAL_LIBRARY_VIEW', feature: 'DIGITAL_LIBRARY' },
+          { id: 'erp', label: 'Vendors, POs & Budgets', icon: ShoppingBag, permission: 'VENDOR_VIEW', feature: 'ERP' }
+        ]
+      },
+      {
+        title: 'AI & Reports',
+        items: [
           { id: 'ai_engine', label: 'AI Analytics Engine', icon: Sparkles, permission: 'AI_INSIGHTS_VIEW', feature: 'AI_ENGINE' },
+          { id: 'research', label: 'Research & Citations', icon: Quote, permission: 'RESEARCH_WORKSPACE_VIEW', feature: 'BASIC_REPORTS' },
           { id: 'analytics', label: 'Reports & Analytics', icon: BarChart3, permission: 'REPORT_VIEW', feature: 'BASIC_REPORTS' },
-          { id: 'erp', label: 'ERP & Procurement', icon: ShoppingBag, permission: 'VENDOR_VIEW', feature: 'ERP' },
           { id: 'notifications', label: 'Notification Center', icon: Send, permission: 'REPORT_VIEW', feature: 'EMAIL_NOTIFICATIONS' }
         ]
       },
@@ -135,7 +226,7 @@ export default function Navigation({
         items: [
           { id: 'subscriptions', label: 'Plans & Subscriptions', icon: CreditCard, permission: 'SUBSCRIPTION_VIEW', feature: 'SINGLE_BRANCH' },
           { id: 'security', label: 'Security & Audit Logs', icon: ShieldAlert, permission: 'AUDIT_LOG_VIEW', feature: 'SINGLE_BRANCH' },
-          { id: 'settings', label: 'System Settings', icon: Settings, permission: 'TENANT_SETTINGS_VIEW', feature: 'SINGLE_BRANCH' }
+          { id: 'settings', label: 'System Settings & Rules', icon: Settings, permission: 'TENANT_SETTINGS_VIEW', feature: 'SINGLE_BRANCH' }
         ]
       }
     ];
@@ -144,23 +235,23 @@ export default function Navigation({
   const renderNavContent = () => (
     <>
       {/* Active Workspace Banner */}
-      <div className="px-3.5 py-3 mb-4 bg-gradient-to-r from-indigo-500/10 via-indigo-500/5 to-cyan-500/10 border border-indigo-500/20 dark:border-white/10 rounded-xl flex items-center justify-between transition-all duration-200 hover:border-indigo-500/40">
+      <div className="px-3.5 py-3 mb-3 bg-white dark:bg-[#0d1326] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-2.5">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <div className="leading-snug">
-            <div className="text-xs font-extrabold text-slate-900 dark:text-white">Workspace Active</div>
-            <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 capitalize mt-0.5">
-              Role: <span className="font-bold text-indigo-600 dark:text-cyan-400">{normRole.replace('_', ' ')}</span>
+          <div className="leading-tight">
+            <div className="text-xs font-black text-black dark:text-white tracking-tight">Workspace Active</div>
+            <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 capitalize mt-0.5">
+              Role: <span className="font-bold text-purple-700 dark:text-purple-400">{normRole.replace('_', ' ')}</span>
             </div>
           </div>
         </div>
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-500/20 shrink-0">
+        <span className="text-[10px] font-mono font-bold uppercase tracking-wider bg-purple-500/10 text-purple-800 dark:text-purple-300 px-2.5 py-0.5 rounded-full border border-purple-500/20 shrink-0">
           {activeTenantTier || 'basic'}
         </span>
       </div>
 
       {/* Navigation Sections */}
-      <div className="flex-1 overflow-y-auto pr-1 space-y-5">
+      <div className="flex-1 overflow-y-auto pr-1 space-y-4 custom-scrollbar">
         {sections.map((sec) => {
           const visibleItems = sec.items.filter((item) => {
             if (item.id === 'dashboard') return normRole !== 'guest';
@@ -172,7 +263,7 @@ export default function Navigation({
 
           return (
             <div key={sec.title} className="space-y-1">
-              <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+              <div className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400 px-3.5 pt-3 pb-1.5">
                 {sec.title}
               </div>
               {visibleItems.map((item) => {
@@ -188,22 +279,23 @@ export default function Navigation({
                       setActiveTab(item.id);
                       if (onCloseMobileNav) onCloseMobileNav();
                     }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs transition-all duration-200 relative group ${
+                    className={`w-full relative flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs sm:text-[13px] transition-all duration-200 group cursor-pointer ${
                       isActive
-                        ? 'bg-indigo-600 text-white font-bold border-indigo-500 shadow-md shadow-indigo-600/25'
-                        : 'border-transparent text-slate-700 dark:text-slate-300 font-medium hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/90 dark:hover:bg-white/[0.06]'
+                        ? 'bg-purple-100/90 dark:bg-purple-950/60 text-black dark:text-white font-extrabold border-l-[3.5px] border-purple-600 dark:border-purple-500 shadow-sm'
+                        : 'bg-transparent text-black dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-purple-950/40 hover:text-black dark:hover:text-white font-bold'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <Icon 
-                        size={18} 
-                        className={`shrink-0 transition-colors duration-200 ${
-                          isActive 
-                            ? 'text-white' 
-                            : 'text-slate-500 dark:text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
-                        }`} 
-                      />
-                      <span className="truncate tracking-tight leading-normal font-semibold">{item.label}</span>
+                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-br from-purple-600 to-violet-600 text-white shadow-md shadow-purple-500/20'
+                          : 'bg-purple-50 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-800/30 text-purple-700 dark:text-purple-400 group-hover:bg-purple-100/90 dark:group-hover:bg-purple-900/40'
+                      }`}>
+                        <Icon size={15} />
+                      </div>
+                      <span className={`truncate tracking-tight ${isActive ? 'font-black text-black dark:text-white' : 'font-bold text-black dark:text-slate-200'}`}>
+                        {item.label}
+                      </span>
                     </div>
 
                     {isLocked ? (
@@ -211,7 +303,7 @@ export default function Navigation({
                         <Lock size={10} /> {access.requiredPlan}
                       </span>
                     ) : isActive ? (
-                      <ChevronRight size={14} className="text-white/80 shrink-0" />
+                      <ChevronRight size={16} className="text-purple-700 dark:text-purple-400 shrink-0 font-extrabold" />
                     ) : null}
                   </button>
                 );
@@ -221,29 +313,31 @@ export default function Navigation({
         })}
       </div>
 
-      {/* Footer Version Tag */}
-      <div className="mt-3 pt-3 border-t border-slate-200/80 dark:border-white/10 text-center text-[10px] font-medium text-slate-400 dark:text-slate-500 flex items-center justify-between px-2">
-        <span>AI Library SaaS</span>
-        <span className="font-mono bg-slate-100 dark:bg-white/5 px-1.5 py-0.5 rounded text-slate-500 dark:text-slate-400">v2.4.0</span>
+      {/* Footer System Info */}
+      <div className="mt-auto pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-1 px-1">
+        <div className="flex items-center justify-between px-3.5 py-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+          <span className="font-bold text-slate-700 dark:text-slate-300">AI Library OS</span>
+          <span className="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 px-2 py-0.5 rounded-full text-purple-700 dark:text-purple-300 font-bold">v2.5.0</span>
+        </div>
       </div>
     </>
   );
 
   return (
     <>
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:flex w-[270px] shrink-0 bg-white dark:bg-[#070b12] border-r border-slate-200/90 dark:border-white/10 flex-col h-[calc(100vh-72px)] sticky top-[72px] px-3 py-4 transition-colors duration-250">
+      {/* Desktop Fixed Sidebar Matching Reference */}
+      <aside className="hidden lg:flex w-64 shrink-0 bg-[var(--bg-sidebar)] backdrop-blur-xl border-r border-slate-200/90 dark:border-slate-800/90 flex-col h-full px-3.5 py-4 space-y-2 overflow-y-auto custom-scrollbar">
         {renderNavContent()}
       </aside>
 
       {/* Mobile Drawer Overlay */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-[280px] max-w-[80vw] bg-white dark:bg-[#070b12] border-r border-slate-200 dark:border-white/10 flex flex-col h-full p-4 shadow-2xl">
-            <div className="flex justify-between items-center pb-3 mb-2 border-b border-slate-200 dark:border-white/10">
+        <div className="fixed inset-0 z-50 flex lg:hidden bg-[#070913]/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-[280px] max-w-[80vw] bg-[var(--bg-sidebar)] backdrop-blur-xl border-r border-slate-200/90 dark:border-slate-800/90 flex flex-col h-full p-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 mb-2 border-b border-slate-200 dark:border-[#26304a]">
               <span className="font-extrabold text-sm text-slate-900 dark:text-white">Workspace Menu</span>
               <button 
-                className="btn btn-secondary text-xs p-1.5 rounded-lg"
+                className="btn btn-secondary text-xs p-1.5 rounded-lg border-slate-200 dark:border-[#26304a] bg-white dark:bg-[#111a30] text-slate-700 dark:text-slate-300"
                 onClick={onCloseMobileNav}
               >
                 <X size={16} />

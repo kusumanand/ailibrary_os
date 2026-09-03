@@ -91,6 +91,24 @@ CREATE TABLE IF NOT EXISTS role_permissions (
     PRIMARY KEY (role, permission_id)
 );
 
+CREATE TABLE IF NOT EXISTS subscription_plans (
+    id VARCHAR(20) PRIMARY KEY CHECK (id IN ('basic', 'standard', 'premium')),
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    price NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    billing_period VARCHAR(20) DEFAULT 'monthly',
+    max_branches INT DEFAULT 1,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO subscription_plans (id, name, description, price, billing_period, max_branches, is_active) VALUES
+('basic', 'Basic Tier', 'Essential library operating system for single-branch libraries', 49.00, 'monthly', 1, true),
+('standard', 'Standard Tier', 'Multi-branch library operating system with ERP procurement', 149.00, 'monthly', 5, true),
+('premium', 'Premium Tier', 'Enterprise AI-powered library operating system with full telemetry & RFID', 399.00, 'monthly', 999, true)
+ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS plan_feature_flags (
     plan VARCHAR(20) NOT NULL CHECK (plan IN ('basic', 'standard', 'premium')),
     feature_flag VARCHAR(100) NOT NULL,
@@ -264,12 +282,19 @@ CREATE TABLE books (
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     isbn VARCHAR(20) NOT NULL,
     title VARCHAR(255) NOT NULL,
+    subtitle VARCHAR(255),
     author VARCHAR(255) NOT NULL,
     publisher VARCHAR(255),
     publish_year INT,
+    edition VARCHAR(50),
+    language VARCHAR(50) DEFAULT 'English',
     category VARCHAR(100),
+    subject VARCHAR(150),
     description TEXT,
     cover_image_url TEXT,
+    pages INT,
+    price DECIMAL(10, 2) DEFAULT 0.00,
+    tags TEXT[],
     is_digital BOOLEAN DEFAULT FALSE,
     pdf_asset_url TEXT,
     drm_protected BOOLEAN DEFAULT FALSE,
@@ -286,11 +311,19 @@ CREATE TABLE book_copies (
     rack_location_id UUID REFERENCES rack_locations(id) ON DELETE SET NULL,
     barcode VARCHAR(100) NOT NULL,
     rfid_tag_id VARCHAR(100),
+    copy_number INT DEFAULT 1,
+    acquisition_date DATE DEFAULT CURRENT_DATE,
+    purchase_price DECIMAL(10, 2) DEFAULT 0.00,
     condition VARCHAR(20) DEFAULT 'new' CHECK (condition IN ('new', 'good', 'damaged', 'lost')),
-    status VARCHAR(20) DEFAULT 'available' CHECK (status IN ('available', 'issued', 'reserved', 'in_repair', 'lost')),
+    status VARCHAR(20) DEFAULT 'available' CHECK (status IN ('available', 'issued', 'reserved', 'in_repair', 'lost', 'damaged', 'withdrawn')),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_tenant_barcode UNIQUE (tenant_id, barcode)
 );
+
+CREATE INDEX IF NOT EXISTS idx_books_tenant_isbn ON books(tenant_id, isbn);
+CREATE INDEX IF NOT EXISTS idx_book_copies_tenant_barcode ON book_copies(tenant_id, barcode);
+CREATE INDEX IF NOT EXISTS idx_book_copies_tenant_book ON book_copies(tenant_id, book_id);
+CREATE INDEX IF NOT EXISTS idx_book_copies_tenant_status ON book_copies(tenant_id, status);
 
 -- 8. Circulation (Issues, Returns, Due Dates)
 CREATE TABLE circulation_records (
@@ -336,7 +369,7 @@ CREATE TABLE notification_logs (
     channel VARCHAR(20) NOT NULL CHECK (channel IN ('email', 'sms', 'whatsapp', 'push')),
     subject VARCHAR(255),
     message TEXT NOT NULL,
-    status VARCHAR(20) DEFAULT 'sent' CHECK (status IN ('queued', 'sent', 'failed')),
+    status VARCHAR(20) DEFAULT 'sent' CHECK (status IN ('queued', 'sent', 'failed', 'read')),
     sent_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 

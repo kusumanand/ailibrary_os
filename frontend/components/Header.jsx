@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { logout } from '../lib/api';
+import IconButton from './IconButton';
 
 export default function Header({
   activeTenant,
@@ -26,7 +27,9 @@ export default function Header({
   searchTerm,
   setSearchTerm,
   notifications = [],
-  onToggleMobileNav
+  refetchNotifications,
+  onToggleMobileNav,
+  onNavigate
 }) {
   const router = useRouter();
   const [showNotifications, setShowNotifications] = useState(false);
@@ -36,7 +39,6 @@ export default function Header({
   useEffect(() => {
     setDarkMode(document.documentElement.classList.contains('dark'));
 
-    // Keyboard shortcut handler for Cmd+K / Ctrl+K
     const handleKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -101,135 +103,144 @@ export default function Header({
 
   return (
     <>
-      <header className="h-[76px] border-b border-slate-200/90 dark:border-white/10 bg-white/95 dark:bg-[#070b12]/95 backdrop-blur-xl flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40 transition-colors duration-200">
-        {/* Brand & Search Container (Left Side starts directly with Logo) */}
+      <header className="h-[72px] border-b border-slate-200/90 dark:border-[#26304a] bg-[var(--bg-header)] backdrop-blur-xl flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40 transition-colors duration-200">
+        {/* Left: Mobile Menu, Branding & Search Input */}
         <div className="flex items-center gap-3 sm:gap-5 flex-1 max-w-[640px] min-w-0">
+          <IconButton
+            icon={Menu}
+            onClick={onToggleMobileNav}
+            label="Open mobile menu"
+            className="lg:hidden"
+          />
+
           <div className="flex items-center gap-3 shrink-0">
-            {/* Main Application Logo (Medium Size) */}
-            <div className="w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 shrink-0 transition-transform duration-200 hover:scale-105">
-              <Layers size={18} />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-purple-500/20 shrink-0">
+              <Layers size={20} />
             </div>
             <div className="hidden sm:block shrink-0">
-              <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white leading-snug">
-                AI Library OS
+              <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 leading-snug">
+                LIBRARIAN
               </div>
-              <div className="text-[11px] font-semibold text-indigo-600 dark:text-cyan-400">
-                Enterprise SaaS
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {activeTenant?.name || 'Dhaka University Library'}
               </div>
             </div>
           </div>
 
-          {/* Global Command Palette Quick Search Input */}
+          {/* Reference Search Input */}
           <div className="relative w-full min-w-0">
-            <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
               type="text"
-              className="input-field pl-10 pr-14 py-2.5 text-xs rounded-xl cursor-text"
-              placeholder="Quick Search (ISBN, title, barcode...)"
+              className="input-field pl-10 pr-14 py-2 text-xs rounded-xl cursor-text bg-slate-100 dark:bg-[#0d1326] border-slate-200 dark:border-[#26304a] text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30"
+              placeholder="Search Books, Members..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onClick={() => setCmdPaletteOpen(true)}
             />
             <div
               onClick={() => setCmdPaletteOpen(true)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-1 font-mono text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-1.5 py-0.5 rounded-md cursor-pointer hover:bg-slate-200 dark:hover:bg-white/10"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-1 font-mono text-[10px] font-bold text-slate-400 bg-slate-200 dark:bg-[#111a30] border border-slate-300 dark:border-[#26304a] px-1.5 py-0.5 rounded-md cursor-pointer hover:bg-slate-300 dark:hover:bg-[#151f38]"
             >
               <Command size={10} /> K
             </div>
           </div>
         </div>
 
-        {/* Right Controls */}
+        {/* Right Controls matching Reference Header */}
         <div className="flex items-center gap-3 shrink-0">
-          {/* Tenant Identity Pill */}
-          <div className="hidden lg:flex items-center gap-3 px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/90 dark:bg-white/[0.03]">
-            <span className="text-lg">{activeTenant?.logo || '🏛️'}</span>
-            <div className="text-left leading-tight">
-              <div className="text-xs font-bold text-slate-900 dark:text-white">
-                {activeTenant?.name || 'Your Library'}
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1 mt-0.5">
-                <span>subdomain:</span>
-                <code className="text-indigo-600 dark:text-cyan-400 font-bold bg-indigo-500/10 dark:bg-cyan-500/10 px-1.5 py-0.5 rounded text-[10px]">
-                  {activeTenant?.subdomain || 'demo'}
-                </code>
-              </div>
-            </div>
-            <div className="ml-1">{getTierBadge(activeTenant?.tier)}</div>
+          {/* User Profile Avatar Pill matching reference squircle style */}
+          <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-purple-500/20 bg-purple-500/10 dark:bg-purple-500/15 text-purple-600 dark:text-purple-400 shadow-sm">
+            <span className="w-6 h-6 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 text-white font-black text-[10px] flex items-center justify-center shadow-sm">
+              SA
+            </span>
+            <span className="text-xs font-extrabold text-slate-900 dark:text-white">{getRoleLabel(activeRole)}</span>
           </div>
 
-          {/* Role Badge */}
-          <div className="hidden md:flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-slate-800 dark:text-emerald-300">
-            <UserCheck size={14} className="text-emerald-500 dark:text-emerald-400 shrink-0" />
-            <span className="text-[11px] font-bold">{getRoleLabel(activeRole)}</span>
-          </div>
-
-          {/* Sleek Dark Mode Toggle Button */}
+          {/* Theme Toggle Button matching reference squircle style */}
           <button
             onClick={toggleTheme}
-            aria-label="Toggle dark and light mode"
+            aria-label="Toggle Theme"
             title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="w-9 h-9 sm:w-9.5 sm:h-9.5 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 shrink-0 transition-all duration-200 hover:bg-slate-200 dark:hover:bg-white/10 hover:scale-105 active:scale-95"
+            className="w-8.5 h-8.5 rounded-xl bg-purple-500/10 dark:bg-purple-500/15 border border-purple-500/20 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 hover:border-purple-500/30 transition-all cursor-pointer flex items-center justify-center shrink-0 shadow-sm"
           >
-            {darkMode ? <Sun size={19} className="text-amber-400" /> : <Moon size={19} className="text-indigo-600" />}
+            {darkMode ? <Sun size={16} className="text-purple-600 dark:text-cyan-400" /> : <Moon size={16} className="text-purple-600 dark:text-purple-400" />}
           </button>
 
-          {/* Notifications Button & Dropdown */}
+          {/* Notifications Button matching reference squircle style */}
           <div className="relative">
             <button
-              className="w-9 h-9 sm:w-9.5 sm:h-9.5 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 relative shrink-0 transition-all duration-200 hover:bg-slate-200 dark:hover:bg-white/10 hover:scale-105 active:scale-95"
               onClick={() => setShowNotifications(!showNotifications)}
               aria-label="Notifications"
+              className="w-8.5 h-8.5 rounded-xl bg-purple-500/10 dark:bg-purple-500/15 border border-purple-500/20 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 hover:border-purple-500/30 transition-all cursor-pointer flex items-center justify-center relative shrink-0 shadow-sm"
             >
-              <Bell size={19} />
+              <Bell size={16} className="text-purple-600 dark:text-purple-400" />
               {notifications.length > 0 && (
-                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#070b12] animate-pulse" />
+                <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-purple-600 text-white ring-2 ring-white dark:ring-[#070b12] shadow-xs">
+                  {notifications.length}
+                </span>
               )}
             </button>
 
             {showNotifications && (
-              <div className="glass-card absolute top-[125%] right-0 w-[300px] sm:w-[340px] p-4 z-50 shadow-2xl border border-slate-200 dark:border-white/10 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="glass-card absolute top-[125%] right-0 w-[300px] sm:w-[340px] p-4 z-50 shadow-2xl border border-purple-500/20 dark:border-white/10 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-white/10">
                   <div className="flex items-center gap-2">
-                    <Bell size={16} className="text-indigo-500" />
-                    <span className="font-bold text-xs text-slate-900 dark:text-white">Notifications Log</span>
+                    <Bell size={16} className="text-purple-600 dark:text-purple-400" />
+                    <span className="font-bold text-xs text-slate-900 dark:text-white">Notifications Center</span>
                   </div>
                   <span className="badge badge-basic text-[10px] font-mono">{notifications.length} Unread</span>
                 </div>
                 <div className="flex flex-col gap-2 max-h-[280px] overflow-y-auto">
                   {notifications.length === 0 ? (
                     <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                      No unread system notifications
+                      🎉 You&apos;re all caught up! No unread notifications.
                     </div>
                   ) : (
                     notifications.map((n) => (
                       <div
                         key={n.id || Math.random()}
-                        className="p-3 rounded-xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/5 text-xs transition hover:border-indigo-500/30"
+                        className="p-3 rounded-xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/5 text-xs transition hover:border-purple-500/30"
                       >
-                        <div className="flex justify-between items-center text-indigo-600 dark:text-cyan-400 font-semibold mb-1">
-                          <span>{n.user || 'System Dispatch'}</span>
-                          <span className="text-[10px] text-slate-400 font-normal">{n.sentAt || 'Just now'}</span>
+                        <div className="flex justify-between items-center text-purple-600 dark:text-cyan-400 font-semibold mb-1">
+                          <span>{n.title || n.user || 'System Alert'}</span>
+                          <span className="text-[10px] text-slate-400 font-normal">{n.createdAt ? new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Now'}</span>
                         </div>
                         <div className="text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed">
-                          {n.type} via <code className="uppercase font-mono text-[10px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 px-1 py-0.5 rounded">{n.channel}</code>
+                          {n.message || n.type}
                         </div>
                       </div>
                     ))
                   )}
                 </div>
+                <div className="pt-3 mt-3 border-t border-slate-200 dark:border-white/10 flex justify-between items-center text-xs">
+                  <button
+                    onClick={async () => {
+                      try { await api.patch('/notifications/read-all'); if (refetchNotifications) refetchNotifications(); } catch (e) {}
+                    }}
+                    className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline"
+                  >
+                    Mark All as Read
+                  </button>
+                  <button
+                    onClick={() => { setShowNotifications(false); if (onNavigate) onNavigate('notifications'); }}
+                    className="text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900"
+                  >
+                    View All →
+                  </button>
+                </div>
               </div>
             )}
           </div>
 
-          {/* Logout Button */}
+          {/* Logout Button matching reference squircle style */}
           <button
             onClick={handleLogout}
             aria-label="Logout"
             title="Sign out of workspace"
-            className="w-9 h-9 sm:w-9.5 sm:h-9.5 flex items-center justify-center rounded-xl bg-rose-500/10 dark:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 shrink-0 transition-all duration-200 hover:bg-rose-500/20 hover:scale-105 active:scale-95"
+            className="w-8.5 h-8.5 rounded-xl bg-purple-500/10 dark:bg-purple-500/15 border border-purple-500/20 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 hover:border-purple-500/30 transition-all cursor-pointer flex items-center justify-center shrink-0 shadow-sm"
           >
-            <LogOut size={19} />
+            <LogOut size={16} className="text-purple-600 dark:text-purple-400" />
           </button>
         </div>
       </header>

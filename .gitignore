@@ -20,6 +20,7 @@ out
 !.env.example
 backend/.env
 frontend/.env
+super-admin/.env
 
 # Editor directories and files
 .vscode/*

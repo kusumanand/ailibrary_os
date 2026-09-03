@@ -26,7 +26,7 @@ import {
   ChevronRight,
   Info
 } from 'lucide-react';
-import { api, getAuthToken } from '../lib/api';
+import { api, getAuthToken, downloadCsv } from '../lib/api';
 import { hasRolePermission } from '../lib/rbac-config';
 import BarcodeSheetModal from './books/BarcodeSheetModal';
 import BookCsvImportModal from './books/BookCsvImportModal';
@@ -35,10 +35,25 @@ import BookCatalogTable from './books/BookCatalogTable';
 import BookCreateModal from './books/BookCreateModal';
 import BookEditModal from './books/BookEditModal';
 import BookAddCopyModal from './books/BookAddCopyModal';
+import KpiCard from './ui/KpiCard';
 
-export default function BooksModule({ books = [], refetchBooks, activeTenant, activeRole, searchTerm = '' }) {
+export default function BooksModule({
+  books = [],
+  refetchBooks,
+  onRefresh,
+  activeTenant,
+  activeTenantTier,
+  activeRole,
+  searchTerm = '',
+  branches: propBranches = []
+}) {
   const [dashboardStats, setDashboardStats] = useState(null);
-  const [branches, setBranches] = useState([]);
+  const [branches, setBranches] = useState(propBranches || []);
+
+  const reloadBooks = async () => {
+    if (typeof refetchBooks === 'function') await refetchBooks();
+    if (typeof onRefresh === 'function') await onRefresh();
+  };
   
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState(searchTerm);
@@ -143,7 +158,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
         api.get('/shelves').catch(() => [])
       ]);
       setDashboardStats(dash);
-      setBranches(brRes || []);
+      setBranches(brRes && brRes.length > 0 ? brRes : (propBranches || []));
       setHierarchy(hRes || []);
       setAvailableShelves(sRes || []);
       if (brRes && brRes.length > 0) {
@@ -164,9 +179,10 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
   }, [searchTerm]);
 
   // Derived Filtered Books
-  const categoriesList = Array.from(new Set(books.map(b => b.category).filter(Boolean)));
+  const safeBooks = Array.isArray(books) ? books : (Array.isArray(books?.data) ? books.data : []);
+  const categoriesList = Array.from(new Set(safeBooks.map(b => b.category).filter(Boolean)));
 
-  const filteredBooks = books.filter(b => {
+  const filteredBooks = safeBooks.filter(b => {
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch = !q || 
       (b.title || '').toLowerCase().includes(q) ||
@@ -186,12 +202,12 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
     return matchesSearch && matchesCategory && matchesBranch && matchesAvailability;
   });
 
-  const totalCatalogBooks = dashboardStats?.totalBooks ?? books.length;
-  const totalPhysicalCopies = dashboardStats?.totalCopies ?? books.reduce((acc, b) => acc + (b.copies?.length || 0), 0);
-  const availableCopiesCount = dashboardStats?.availableCopies ?? books.reduce((acc, b) => acc + ((b.copies || []).filter(c => c.status === 'available').length), 0);
-  const issuedCopiesCount = dashboardStats?.issuedCopies ?? books.reduce((acc, b) => acc + ((b.copies || []).filter(c => c.status === 'issued').length), 0);
+  const totalCatalogBooks = dashboardStats?.totalBooks ?? safeBooks.length;
+  const totalPhysicalCopies = dashboardStats?.totalCopies ?? safeBooks.reduce((acc, b) => acc + (b.copies?.length || 0), 0);
+  const availableCopiesCount = dashboardStats?.availableCopies ?? safeBooks.reduce((acc, b) => acc + ((b.copies || []).filter(c => c.status === 'available').length), 0);
+  const issuedCopiesCount = dashboardStats?.issuedCopies ?? safeBooks.reduce((acc, b) => acc + ((b.copies || []).filter(c => c.status === 'issued').length), 0);
   const overdueCopiesCount = dashboardStats?.overdueCopies ?? 0;
-  const damagedCopiesCount = dashboardStats?.damagedCopies ?? books.reduce((acc, b) => acc + ((b.copies || []).filter(c => c.status === 'damaged' || c.condition === 'damaged').length), 0);
+  const damagedCopiesCount = dashboardStats?.damagedCopies ?? safeBooks.reduce((acc, b) => acc + ((b.copies || []).filter(c => c.status === 'damaged' || c.condition === 'damaged').length), 0);
 
   // Quick ISBN Auto-Fill
   const handleIsbnLookup = () => {
@@ -237,7 +253,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
         rack: newRack,
         count: parseInt(newCopyCount, 10) || 1
       });
-      await refetchBooks();
+      await reloadBooks();
       await loadDashboardData();
       setShowAddModal(false);
       setSaveSuccess('Book and physical copies added successfully!');
@@ -263,7 +279,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
         count: parseInt(addCopyCount, 10) || 1,
         customBarcodes: addCopyCustomBarcode ? [addCopyCustomBarcode.trim()] : undefined
       });
-      await refetchBooks();
+      await reloadBooks();
       await loadDashboardData();
       if (selectedBook && selectedBook.id === addCopyBookId) {
         const updated = await api.get(`/books/${addCopyBookId}`).catch(() => null);
@@ -317,7 +333,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
         price: parseFloat(editPrice) || 0,
         description: editDescription
       });
-      await refetchBooks();
+      await reloadBooks();
       setEditingBook(null);
       if (selectedBook && selectedBook.id === editingBook.id) {
         setSelectedBook({ ...selectedBook, ...updated });
@@ -339,7 +355,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
       await api.put(`/books/copies/${selectedCopyForBarcode.id}/replace-barcode`, {
         newBarcode: newBarcodeVal.trim()
       });
-      await refetchBooks();
+      await reloadBooks();
       if (selectedBook) {
         const updated = await api.get(`/books/${selectedBook.id}`).catch(() => null);
         if (updated) setSelectedBook(updated);
@@ -359,7 +375,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
     if (!confirm('Are you sure you want to archive this book? This will deactivate the book in the catalog.')) return;
     try {
       await api.delete(`/books/${bookId}`);
-      await refetchBooks();
+      await reloadBooks();
       await loadDashboardData();
       if (selectedBook?.id === bookId) setSelectedBook(null);
     } catch (err) {
@@ -416,7 +432,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
     try {
       const res = await api.post('/books/bulk-import', { rows: csvRows });
       setCsvResult(res);
-      await refetchBooks();
+      await reloadBooks();
       await loadDashboardData();
     } catch (err) {
       setCsvError(err.message || 'Bulk import failed');
@@ -428,22 +444,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
   // Export Catalog CSV
   const handleExportCatalog = async () => {
     try {
-      const token = getAuthToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/books/export/csv`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) {
-        const text = await res.text().catch(() => '');
-        throw new Error(text || `Export failed (HTTP ${res.status})`);
-      }
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `tenant_book_catalog_${Date.now()}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      await downloadCsv('/books/export/csv', `tenant_book_catalog_${Date.now()}.csv`);
     } catch (err) {
       alert(err.message || 'Failed to export book catalog CSV');
     }
@@ -521,42 +522,55 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
       </div>
 
       {/* Catalog Metric Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Books</p>
-          <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">{totalCatalogBooks}</p>
-          <span className="text-[10px] text-purple-600 dark:text-purple-400 font-medium">Catalog Titles</span>
-        </div>
-
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Physical Copies</p>
-          <p className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">{totalPhysicalCopies}</p>
-          <span className="text-[10px] text-slate-500 dark:text-slate-400">Total Items</span>
-        </div>
-
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Available</p>
-          <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">{availableCopiesCount}</p>
-          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Ready to Issue</span>
-        </div>
-
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">On Loan</p>
-          <p className="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">{issuedCopiesCount}</p>
-          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">Active Loans</span>
-        </div>
-
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Overdue</p>
-          <p className="text-xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">{overdueCopiesCount}</p>
-          <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium">Needs Attention</span>
-        </div>
-
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Damaged / Lost</p>
-          <p className="text-xl font-extrabold text-slate-600 dark:text-slate-400 mt-1">{damagedCopiesCount}</p>
-          <span className="text-[10px] text-slate-500 font-medium">In Maintenance</span>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <KpiCard
+          label="Total Books"
+          value={totalCatalogBooks}
+          subtitle="Catalog Titles"
+          icon={BookOpen}
+          color="text-purple-500"
+        />
+        <KpiCard
+          label="Physical Copies"
+          value={totalPhysicalCopies}
+          subtitle="Total Items"
+          icon={Layers}
+          color="text-indigo-500"
+        />
+        <KpiCard
+          label="Available"
+          value={availableCopiesCount}
+          subtitle="Ready to Issue"
+          badge="In Stock"
+          badgeColor="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
+          icon={CheckCircle2}
+          color="text-emerald-500"
+        />
+        <KpiCard
+          label="On Loan"
+          value={issuedCopiesCount}
+          subtitle="Active Loans"
+          trend="Issued"
+          icon={RefreshCw}
+          color="text-amber-500"
+        />
+        <KpiCard
+          label="Overdue"
+          value={overdueCopiesCount}
+          subtitle="Needs Attention"
+          highlight={Boolean(overdueCopiesCount > 0)}
+          badge={overdueCopiesCount > 0 ? 'Urgent' : 'Clear'}
+          badgeColor={overdueCopiesCount > 0 ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20' : 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'}
+          icon={AlertTriangle}
+          color="text-rose-500"
+        />
+        <KpiCard
+          label="Damaged / Lost"
+          value={damagedCopiesCount}
+          subtitle="In Maintenance"
+          icon={Archive}
+          color="text-slate-400"
+        />
       </div>
 
       {/* Search & Filter Toolbar */}
@@ -681,7 +695,7 @@ export default function BooksModule({ books = [], refetchBooks, activeTenant, ac
         }}
         onIsbnLookup={handleIsbnLookup}
         isSaving={isSaving}
-        error={addError}
+        error={saveError}
         onSubmit={handleCreateBook}
       />
 

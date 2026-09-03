@@ -282,6 +282,73 @@ class MembersController {
       res.status(500).json({ error: 'Internal server error during bulk import' });
     }
   }
+
+  async sendMemberCommunication(req, res) {
+    const { channel, subject, message, type, priority } = req.body;
+    if (!message || !message.trim()) {
+      return res.status(400).json({ error: 'Message content is required' });
+    }
+
+    try {
+      const result = await membersService.sendMemberCommunication({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        memberId: req.params.id,
+        channel: channel || 'email',
+        subject: subject?.trim(),
+        message: message.trim(),
+        type,
+        priority,
+        ipAddress: req.ip
+      });
+
+      if (result.error === 'MEMBER_NOT_FOUND') {
+        return res.status(404).json({ error: 'Member not found' });
+      }
+
+      res.status(200).json(result);
+    } catch (err) {
+      console.error('Send member communication error:', err);
+      res.status(500).json({ error: 'Internal server error dispatching member communication' });
+    }
+  }
+
+  async sendBroadcastCommunication(req, res) {
+    const { targetGroup, planId, branchId, channel, subject, message } = req.body;
+    if (!message || !message.trim()) {
+      return res.status(400).json({ error: 'Message content is required' });
+    }
+
+    try {
+      const result = await membersService.sendBroadcastCommunication({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        targetGroup: targetGroup || 'all',
+        planId: planId || null,
+        branchId: branchId || null,
+        channel: channel || 'email',
+        subject: subject?.trim(),
+        message: message.trim(),
+        ipAddress: req.ip
+      });
+
+      res.status(200).json(result);
+    } catch (err) {
+      console.error('Send broadcast communication error:', err);
+      res.status(500).json({ error: 'Internal server error dispatching broadcast communication' });
+    }
+  }
+
+  async getMemberCommunications(req, res) {
+    try {
+      const history = await membersService.getMemberCommunications(req.tenantId, req.params.id || null);
+      res.json(history);
+    } catch (err) {
+      console.error('Get member communications error:', err);
+      res.status(500).json({ error: 'Internal server error fetching communication logs' });
+    }
+  }
 }
 
 module.exports = new MembersController();
+

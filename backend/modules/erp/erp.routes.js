@@ -1,7 +1,7 @@
 const express = require('express');
 const { authenticate, requireTenant, requirePermission, requireFeature } = require('../../middleware/rbac');
 const controller = require('./erp.controller');
-const budgetsRouter = require('../../routes/erp/budgets.routes');
+const budgetsRouter = require('./budgets.routes');
 
 const router = express.Router();
 

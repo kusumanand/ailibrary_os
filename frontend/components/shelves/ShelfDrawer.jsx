@@ -37,7 +37,7 @@ export default function ShelfDrawer({ selectedShelf, onClose, onStartMoveCopy })
               {selectedShelf.occupancyPercent}%)
             </p>
           </div>
-          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-white dark:bg-purple-900 px-3 py-1.5 rounded-lg border border-purple-200">
+          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/40">
             {selectedShelf.availableSpace} Open Spaces
           </span>
         </div>

@@ -50,7 +50,7 @@ export default function UpgradePlanCard({ featureName, requiredPlan, activeTenan
 
         <p className="text-slate-500 dark:text-slate-400 text-sm mb-6 leading-relaxed">
           <span className="text-slate-900 dark:text-white font-bold">{featureName || 'This feature'}</span> requires the{' '}
-          <span className="text-amber-600 dark:text-amber-400 font-extrabold">{requiredPlan}</span> tier. Upgrade your subscription to unlock enterprise-grade automation, advanced workflows, and real-time analytics.
+          <span className="text-amber-600 dark:text-amber-400 font-extrabold">{requiredPlan}</span> plan. Upgrade your plan to unlock advanced tools and real-time reports.
         </p>
 
         {/* Feature comparison highlights */}

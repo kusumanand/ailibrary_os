@@ -144,64 +144,22 @@ class MembersService {
   }
 
   async replaceCard({ tenantId, userId, memberId, reason, ipAddress }) {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-
-      const oldUser = await client.query(
-        `SELECT card_number, card_barcode FROM users WHERE id = $1 AND tenant_id = $2 AND role = 'member'`,
-        [memberId, tenantId]
-      );
-
-      if (oldUser.rows.length === 0) {
-        await client.query('ROLLBACK');
-        return null;
-      }
-
-      const oldCard = oldUser.rows[0];
-
-      if (oldCard.card_number) {
-        await client.query(
-          `INSERT INTO member_card_history (tenant_id, member_id, card_number, card_barcode, reason)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [tenantId, memberId, oldCard.card_number, oldCard.card_barcode || oldCard.card_number, reason || 'Replacement']
-        );
-      }
-
-      const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-      const newCardNumber = `LC-${randomSuffix}`;
-      const newCardBarcode = `MEM-${randomSuffix}`;
-
-      const updateRes = await client.query(
-        `UPDATE users
-         SET card_number = $1, card_barcode = $2, card_status = 'active', card_issued_at = CURRENT_TIMESTAMP
-         WHERE id = $3 AND tenant_id = $4
-         RETURNING id, full_name AS "name", card_number AS "cardNumber", card_barcode AS "cardBarcode", card_status AS "cardStatus"`,
-        [newCardNumber, newCardBarcode, memberId, tenantId]
-      );
-
-      await client.query('COMMIT');
-
-      await logAction({
-        tenantId,
-        userId,
-        action: 'MEMBER_CARD_REPLACE',
-        resourceType: 'users',
-        resourceId: memberId,
-        details: { oldCardNumber: oldCard.card_number, newCardNumber },
-        ipAddress
-      });
-
-      return updateRes.rows[0];
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+    // Delegate card replacement to repository for SRP compliance.
+    const result = await membersRepository.replaceCard({ tenantId, userId, memberId, reason, ipAddress });
+    await logAction({
+      tenantId,
+      userId,
+      action: 'MEMBER_CARD_REPLACE',
+      resourceType: 'users',
+      resourceId: memberId,
+      details: { reason },
+      ipAddress
+    });
+    return result;
   }
 
   async addNote({ tenantId, userId, memberId, note }) {
+    // Repository handles note insertion.
     return membersRepository.addNote(tenantId, memberId, userId, note);
   }
 
@@ -216,121 +174,190 @@ class MembersService {
   }
 
   async topupWallet({ tenantId, userId, memberId, amount, ipAddress }) {
-    const depositAmount = parseFloat(amount);
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const memberCheck = await client.query(
-        `SELECT id, full_name, wallet_balance FROM users WHERE id = $1 AND tenant_id = $2 AND role = 'member' FOR UPDATE`,
-        [memberId, tenantId]
-      );
-      if (memberCheck.rows.length === 0) {
-        await client.query('ROLLBACK');
-        return { error: 'NOT_FOUND' };
-      }
-
-      const updateRes = await client.query(
-        `UPDATE users
-         SET wallet_balance = COALESCE(wallet_balance, 0) + $1
-         WHERE id = $2 AND tenant_id = $3
-         RETURNING id, full_name AS "name", wallet_balance AS "walletBalance", wallet_balance`,
-        [depositAmount, memberId, tenantId]
-      );
-
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS wallet_transactions (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          tenant_id UUID NOT NULL,
-          user_id UUID NOT NULL,
-          amount NUMERIC(10,2) NOT NULL,
-          type VARCHAR(50) DEFAULT 'deposit',
-          description TEXT,
-          created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-        )
-      `);
-
-      await client.query(
-        `INSERT INTO wallet_transactions (tenant_id, user_id, amount, type, description)
-         VALUES ($1, $2, $3, 'deposit', $4)`,
-        [tenantId, memberId, depositAmount, `Wallet top-up of ₹${depositAmount.toFixed(2)}`]
-      );
-
-      await client.query('COMMIT');
-
-      await logAction({
-        tenantId,
-        userId,
-        action: 'MEMBER_WALLET_TOPUP',
-        resourceType: 'users',
-        resourceId: memberId,
-        details: { amount: depositAmount },
-        ipAddress
-      });
-
-      return {
-        data: {
-          success: true,
-          message: `Successfully added ₹${depositAmount.toFixed(2)} to member wallet.`,
-          wallet_balance: updateRes.rows[0].wallet_balance,
-          walletBalance: updateRes.rows[0].walletBalance,
-          member: updateRes.rows[0]
-        }
-      };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+    // Delegate to repository for DB operations, preserving SRP.
+    const result = await membersRepository.topupWallet({ tenantId, userId, memberId, amount, ipAddress });
+    await logAction({
+      tenantId,
+      userId,
+      action: 'MEMBER_WALLET_TOPUP',
+      resourceType: 'users',
+      resourceId: memberId,
+      details: { amount },
+      ipAddress
+    });
+    return result;
   }
 
   async bulkImportMembers({ tenantId, members }) {
-    const client = await pool.connect();
-    let importedCount = 0;
-    let failedCount = 0;
-    const errors = [];
+    // Delegate bulk import to repository for SRP compliance.
+    return membersRepository.bulkImportMembers({ tenantId, members });
+  }
 
-    try {
-      await client.query('BEGIN');
+  async sendMemberCommunication({ tenantId, userId, memberId, channel = 'email', subject, message, type = 'info', priority = 'normal', ipAddress }) {
+    const member = await membersRepository.getMemberContact(tenantId, memberId);
+    if (!member) {
+      return { error: 'MEMBER_NOT_FOUND', message: 'Member record not found' };
+    }
 
-      for (let i = 0; i < members.length; i++) {
-        const m = members[i];
-        if (!m.name || !m.email) {
-          failedCount++;
-          errors.push({ row: i + 1, email: m.email || 'N/A', reason: 'Name and Email are required fields' });
-          continue;
-        }
+    const { EmailProvider, SMSProvider, WhatsAppProvider, InAppProvider } = require('../../services/communicationProviders');
+    const emailProvider = new EmailProvider();
+    const smsProvider = new SMSProvider();
+    const whatsappProvider = new WhatsAppProvider();
+    const inAppProvider = new InAppProvider();
 
-        try {
-          const passwordHash = await bcrypt.hash('Member@12345', 10);
-          const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const results = {};
 
-          await client.query(
-            `INSERT INTO users (tenant_id, branch_id, email, password_hash, full_name, phone_number, role, card_number, card_barcode)
-             VALUES ($1, $2, $3, $4, $5, $6, 'member', $7, $8)`,
-            [tenantId, m.branchId || null, m.email.trim().toLowerCase(), passwordHash, m.name.trim(), m.phone || null, `LC-${randomSuffix}`, `MEM-${randomSuffix}`]
-          );
+    // 1. Email Dispatch
+    if (channel === 'email' || channel === 'all') {
+      if (member.email) {
+        results.email = await emailProvider.send({
+          recipient: member.email,
+          subject: subject || 'Notice from Library Administration',
+          body: message,
+          metadata: { memberId, tenantId }
+        });
+      } else {
+        results.email = { success: false, error: 'Member does not have an email address on file' };
+      }
+    }
 
-          importedCount++;
-        } catch (rowErr) {
-          failedCount++;
-          errors.push({ row: i + 1, email: m.email, reason: rowErr.code === '23505' ? 'Email already registered' : rowErr.message });
-        }
+    // 2. SMS Dispatch
+    if (channel === 'sms' || channel === 'all') {
+      if (member.phone) {
+        results.sms = await smsProvider.send({
+          recipient: member.phone,
+          body: message,
+          metadata: { memberId, tenantId }
+        });
+      } else {
+        results.sms = { success: false, error: 'Member does not have a phone number on file' };
+      }
+    }
+
+    // 3. WhatsApp Dispatch
+    if (channel === 'whatsapp') {
+      if (member.phone) {
+        results.whatsapp = await whatsappProvider.send({
+          recipient: member.phone,
+          body: message,
+          metadata: { memberId, tenantId }
+        });
+      } else {
+        results.whatsapp = { success: false, error: 'Member does not have a valid mobile number for WhatsApp' };
+      }
+    }
+
+    // 4. In-App Notification Delivery
+    results.inApp = await inAppProvider.send({
+      tenantId,
+      userId: memberId,
+      title: subject || 'Library Notice',
+      message,
+      category: 'member_communication',
+      priority
+    });
+
+    // Log to DB
+    await membersRepository.logMemberCommunication(tenantId, {
+      memberId,
+      senderId: userId,
+      channel,
+      subject,
+      message,
+      status: 'delivered',
+      providerMessageId: results.email?.providerMessageId || results.sms?.providerMessageId || results.inApp?.providerMessageId
+    });
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'MEMBER_COMMUNICATION_DISPATCH',
+      resourceType: 'users',
+      resourceId: memberId,
+      details: { channel, subject, memberName: member.name },
+      ipAddress
+    });
+
+    return {
+      success: true,
+      member: { id: member.id, name: member.name, email: member.email, phone: member.phone },
+      channel,
+      dispatchedAt: new Date(),
+      deliveryStatus: results
+    };
+  }
+
+  async sendBroadcastCommunication({ tenantId, userId, targetGroup = 'all', planId = null, branchId = null, channel = 'email', subject, message, ipAddress }) {
+    const recipients = await membersRepository.getFilteredMembersForBroadcast(tenantId, { targetGroup, planId, branchId });
+    if (recipients.length === 0) {
+      return { totalRecipients: 0, sentCount: 0, message: 'No members match the selected criteria' };
+    }
+
+    const { EmailProvider, SMSProvider, InAppProvider } = require('../../services/communicationProviders');
+    const emailProvider = new EmailProvider();
+    const smsProvider = new SMSProvider();
+    const inAppProvider = new InAppProvider();
+
+    let sentCount = 0;
+    for (const m of recipients) {
+      if ((channel === 'email' || channel === 'all') && m.email) {
+        await emailProvider.send({
+          recipient: m.email,
+          subject: subject || 'Library Announcement',
+          body: message
+        });
       }
 
-      await client.query('COMMIT');
+      if ((channel === 'sms' || channel === 'all') && m.phone) {
+        await smsProvider.send({
+          recipient: m.phone,
+          body: message
+        });
+      }
 
-      return {
-        summary: { total: members.length, importedCount, failedCount },
-        errors
-      };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
+      await inAppProvider.send({
+        tenantId,
+        userId: m.id,
+        title: subject || 'Library Announcement',
+        message,
+        category: 'member_communication'
+      });
+
+      await membersRepository.logMemberCommunication(tenantId, {
+        memberId: m.id,
+        senderId: userId,
+        channel,
+        subject,
+        message,
+        status: 'delivered'
+      });
+
+      sentCount++;
     }
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'MEMBER_BROADCAST_COMMUNICATION',
+      resourceType: 'notifications',
+      resourceId: null,
+      details: { targetGroup, channel, count: sentCount, subject },
+      ipAddress
+    });
+
+    return {
+      success: true,
+      totalRecipients: recipients.length,
+      sentCount,
+      channel,
+      dispatchedAt: new Date()
+    };
+  }
+
+  async getMemberCommunications(tenantId, memberId = null) {
+    return membersRepository.getMemberCommunicationHistory(tenantId, memberId);
   }
 }
 
 module.exports = new MembersService();
+

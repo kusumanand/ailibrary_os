@@ -32,7 +32,6 @@ export const INITIAL_TENANTS = [
 ];
 
 export const DEMO_ACCOUNTS = [
-  { label: 'Super Admin', role: 'super_admin', email: 'super_admin@demo-library.com', password: 'Demo@12345' },
   { label: 'Tenant Admin', role: 'tenant_admin', email: 'admin.standard@demo-library.com', password: 'Demo@12345' },
   { label: 'Librarian', role: 'librarian', email: 'librarian@demo-library.com', password: 'Demo@12345' },
   { label: 'Assistant Librarian', role: 'assistant_librarian', email: 'assistant@demo-library.com', password: 'Demo@12345' },
@@ -41,7 +40,6 @@ export const DEMO_ACCOUNTS = [
 ];
 
 export const USER_ROLES = [
-  { id: 'super_admin', label: 'Super Admin', desc: 'Platform Owner - Global SaaS Management' },
   { id: 'tenant_admin', label: 'Tenant Admin', desc: 'Library Owner - Full Tenant Control' },
   { id: 'librarian', label: 'Librarian', desc: 'Manage Catalog, Issue/Return & ERP' },
   { id: 'assistant_librarian', label: 'Assistant Librarian', desc: 'Daily Circulation & Member Desk' },

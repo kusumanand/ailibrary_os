@@ -30,7 +30,7 @@ import {
   Check,
   Sparkles
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, downloadCsv } from '../lib/api';
 import StaffMetricsCards from './staff/StaffMetricsCards';
 import StaffDirectoryTable from './staff/StaffDirectoryTable';
 import StaffInvitationsTable from './staff/StaffInvitationsTable';
@@ -287,8 +287,12 @@ export default function StaffModule({ currentUserId }) {
   };
 
   // Export Staff CSV Trigger
-  const handleExportCsv = () => {
-    window.open(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/staff/export/csv`, '_blank');
+  const handleExportCsv = async () => {
+    try {
+      await downloadCsv('/staff/export/csv', `staff_directory_${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (err) {
+      alert(err.message || 'Failed to export staff CSV');
+    }
   };
 
   // Role Permissions Editor Helpers & Computed Values

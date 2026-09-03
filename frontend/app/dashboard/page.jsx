@@ -18,7 +18,12 @@ import SubscriptionModule from '../../components/SubscriptionModule';
 import SecurityAudit from '../../components/SecurityAudit';
 import UpgradePlanCard from '../../components/UpgradePlanCard';
 import DashboardModule from '../../components/DashboardModule';
+import ResearchWorkspace from '../../components/ResearchWorkspace';
+import CommunityModule from '../../components/CommunityModule';
 import SettingsModule from '../../components/SettingsModule';
+import GuestManagement from '../../components/GuestManagement';
+import ShelvesModule from '../../components/ShelvesModule';
+import MemberPortal from '../../components/MemberPortal';
 
 import { api, getStoredUser, clearAuth } from '../../lib/api';
 import { checkTabAccess } from '../../lib/rbac-config';
@@ -27,13 +32,27 @@ import { ShieldAlert } from 'lucide-react';
 const TAB_CONFIGS = {
   dashboard: { label: 'Dashboard', permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' },
   books: { label: 'Book Catalog & Barcodes', permission: 'BOOK_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
+  shelves: { label: 'Shelves & Inventory', permission: 'BRANCH_VIEW', feature: 'SINGLE_BRANCH' },
   members: { label: 'Member Management', permission: 'MEMBER_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_management: { label: 'Guest & Visitor Desk', permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_dashboard: { label: 'Guest Dashboard', permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_all: { label: 'All Guests', permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_requests: { label: 'Guest Requests', permission: 'GUEST_REQUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_visits: { label: 'Guest Visits', permission: 'GUEST_VISIT_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_enquiries: { label: 'Guest Enquiries', permission: 'GUEST_ENQUIRY_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_events: { label: 'Events & Registrations', permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_activity: { label: 'Guest Activity', permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guest_reports: { label: 'Guest Reports', permission: 'GUEST_REPORT_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  guests: { label: 'Guest & Visitor Desk', permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
+  'guest-management': { label: 'Guest & Visitor Desk', permission: 'GUEST_VIEW', feature: 'MEMBER_MANAGEMENT' },
   staff: { label: 'Staff Management', permission: 'STAFF_VIEW', feature: 'CORE_BOOK_MANAGEMENT' },
   circulation: { label: 'Issue & Return Kiosk', permission: 'CIRCULATION_VIEW', feature: 'CIRCULATION' },
   notifications: { label: 'Notification Engine', permission: 'REPORT_VIEW', feature: 'EMAIL_NOTIFICATIONS' },
   branches: { label: 'Multi-Branch Network', permission: 'BRANCH_VIEW', feature: 'MULTI_BRANCH' },
   erp: { label: 'ERP & Procurement', permission: 'VENDOR_VIEW', feature: 'ERP' },
   digital_library: { label: 'DRM Digital Library', permission: 'DIGITAL_LIBRARY_VIEW', feature: 'DIGITAL_LIBRARY' },
+  research: { label: 'Research & Citations', permission: 'RESEARCH_WORKSPACE_VIEW', feature: 'BASIC_REPORTS' },
+  community: { label: 'Community & Support', permission: 'COMMUNITY_VIEW', feature: 'BASIC_REPORTS' },
   ai_engine: { label: 'AI Analytics Engine', permission: 'AI_INSIGHTS_VIEW', feature: 'AI_ENGINE' },
   analytics: { label: 'Reporting & Analytics', permission: 'REPORT_VIEW', feature: 'BASIC_REPORTS' },
   subscriptions: { label: 'Subscription & Billing', permission: 'SUBSCRIPTION_VIEW', feature: 'SINGLE_BRANCH' },
@@ -62,7 +81,10 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   const refetchBooks = async () => setBooks(await api.get('/books').catch(() => []));
-  const refetchMembers = async () => setMembers(await api.get('/members').catch(() => []));
+  const refetchMembers = async () => {
+    const res = await api.get('/members').catch(() => []);
+    setMembers(Array.isArray(res) ? res : (res?.data || []));
+  };
   const refetchCirculation = async () => setCirculation(await api.get('/circulation').catch(() => []));
   const refetchNotifications = async () => setNotifications(await api.get('/notifications').catch(() => []));
   const refetchPurchaseOrders = async () => setPurchaseOrders(await api.get('/erp/purchase-orders').catch(() => []));
@@ -77,6 +99,11 @@ export default function DashboardPage() {
       return;
     }
     setUser(storedUser);
+    if (storedUser.role === 'super_admin') {
+      clearAuth();
+      router.push('/login?message=Super+Admin+accounts+must+use+the+dedicated+portal+on+port+3001');
+      return;
+    }
     if (storedUser.role === 'guest') {
       router.push('/public-library');
       return;
@@ -104,13 +131,15 @@ export default function DashboardPage() {
           fetchSafe('/staff'),
           fetchSafe('/branches')
         ]);
-        setBooks(booksData);
-        setMembers(membersData);
-        setCirculation(circulationData);
-        setNotifications(notificationsData);
-        setVendors(vendorsData);
-        setPurchaseOrders(poData);
-        setAuditLogs(auditData);
+        setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
+        setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
+        setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
+        setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
+        setVendors(Array.isArray(vendorsData) ? vendorsData : (vendorsData?.data || []));
+        setPurchaseOrders(Array.isArray(poData) ? poData : (poData?.data || []));
+        setAuditLogs(Array.isArray(auditData) ? auditData : (auditData?.data || []));
+        setStaff(Array.isArray(staffData) ? staffData : (staffData?.data || []));
+        setBranches(Array.isArray(branchesData) ? branchesData : (branchesData?.data || []));
         setStaff(staffData);
         setBranches(branchesData);
       } catch (err) {
@@ -134,7 +163,20 @@ export default function DashboardPage() {
   }
 
   const tabConfig = TAB_CONFIGS[activeTab] || TAB_CONFIGS.books;
-  const access = checkTabAccess(activeRole, activeTenant.tier, tabConfig.permission, tabConfig.feature);
+  const getRequiredPermission = () => {
+    if ((activeRole || '').toLowerCase() === 'member') {
+      if (activeTab === 'dashboard' || activeTab === 'members') return 'MY_PROFILE';
+      if (activeTab === 'circulation') return 'MY_BORROWED_BOOKS';
+      if (activeTab === 'books') return 'BOOK_VIEW';
+      if (activeTab === 'digital_library') return 'DIGITAL_LIBRARY_VIEW';
+      if (activeTab === 'research') return 'RESEARCH_WORKSPACE_VIEW';
+      if (activeTab === 'community') return 'COMMUNITY_VIEW';
+      if (activeTab === 'ai_engine') return 'AI_RECOMMENDATIONS';
+      if (activeTab === 'notifications') return 'MY_PROFILE';
+    }
+    return tabConfig.permission;
+  };
+  const access = checkTabAccess(activeRole, activeTenant.tier, getRequiredPermission(), tabConfig.feature);
 
   const handlePlanUpgraded = (newTier) => {
     setActiveTenant(prev => ({ ...prev, tier: newTier }));
@@ -174,12 +216,41 @@ export default function DashboardPage() {
       );
     }
 
+    // If member role is active and viewing dashboard or members tab, render MemberPortal
+    if (activeRole === 'member' && (activeTab === 'dashboard' || activeTab === 'members')) {
+      return <MemberPortal activeTenant={activeTenant} user={user} onNavigate={setActiveTab} />;
+    }
+
     // 3. Render Authorized Module Component
     switch (activeTab) {
+      case 'dashboard':
+        return <DashboardModule user={user} activeTenant={activeTenant} onNavigate={setActiveTab} />;
       case 'books':
         return <BooksModule books={books} refetchBooks={refetchBooks} activeTenant={activeTenant} activeRole={activeRole} searchTerm={searchTerm} />;
       case 'members':
         return <MembersModule members={members} refetchMembers={refetchMembers} activeTenant={activeTenant} activeRole={activeRole} />;
+      case 'guest_management':
+      case 'guest_dashboard':
+        return <GuestManagement user={user} activeTenant={activeTenant} initialTab="dashboard" />;
+      case 'guest_all':
+      case 'guests':
+      case 'guest-management':
+        return <GuestManagement user={user} activeTenant={activeTenant} initialTab="all" />;
+      case 'guest_requests':
+      case 'guest-requests':
+        return <GuestManagement user={user} activeTenant={activeTenant} initialTab="requests" />;
+      case 'guest_visits':
+      case 'guest-visits':
+        return <GuestManagement user={user} activeTenant={activeTenant} initialTab="visits" />;
+      case 'guest_enquiries':
+      case 'guest-enquiries':
+        return <GuestManagement user={user} activeTenant={activeTenant} initialTab="enquiries" />;
+      case 'guest_events':
+        return <GuestManagement user={user} activeTenant={activeTenant} initialTab="events" />;
+      case 'guest_activity':
+        return <GuestManagement user={user} activeTenant={activeTenant} initialTab="activity" />;
+      case 'guest_reports':
+        return <GuestManagement user={user} activeTenant={activeTenant} initialTab="reports" />;
       case 'staff':
         return <StaffModule staff={staff} refetchStaff={refetchStaff} activeTenant={activeTenant} currentUserId={user?.id} activeRole={activeRole} />;
       case 'circulation':
@@ -202,12 +273,19 @@ export default function DashboardPage() {
             members={members}
             activeTenant={activeTenant}
             activeRole={activeRole}
+            onNavigate={setActiveTab}
           />
         );
       case 'branches':
         return <BranchesModule branches={branches} refetchBranches={refetchBranches} activeTenant={activeTenant} activeRole={activeRole} />;
+      case 'shelves':
+        return <ShelvesModule activeTenant={activeTenant} activeRole={activeRole} />;
       case 'digital_library':
         return <DigitalLibrary activeTenant={activeTenant} books={books} user={user} activeRole={activeRole} />;
+      case 'research':
+        return <ResearchWorkspace activeTenant={activeTenant} activeRole={activeRole} />;
+      case 'community':
+        return <CommunityModule books={books} user={user} />;
       case 'ai_engine':
         return <AIEngineModule activeTenant={activeTenant} activeRole={activeRole} />;
       case 'erp':
@@ -218,6 +296,7 @@ export default function DashboardPage() {
             purchaseOrders={purchaseOrders}
             refetchPurchaseOrders={refetchPurchaseOrders}
             activeRole={activeRole}
+            onNavigate={setActiveTab}
           />
         );
       case 'analytics':
@@ -234,17 +313,19 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-main)]">
+    <div className="h-screen max-h-screen overflow-hidden flex flex-col bg-[var(--bg-main)]">
       <Header
         activeTenant={activeTenant}
         activeRole={activeRole}
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
         notifications={notifications}
+        refetchNotifications={refetchNotifications}
         onToggleMobileNav={() => setMobileNavOpen(!mobileNavOpen)}
+        onNavigate={setActiveTab}
       />
 
-      <div className="flex flex-1 min-w-0">
+      <div className="flex flex-1 min-w-0 overflow-hidden">
         <Navigation 
           activeTab={activeTab} 
           setActiveTab={setActiveTab} 
@@ -254,7 +335,7 @@ export default function DashboardPage() {
           onCloseMobileNav={() => setMobileNavOpen(false)}
         />
 
-        <main className="flex-1 p-4 md:p-7 max-w-[1400px] w-full min-w-0">
+        <main className="flex-1 h-full overflow-y-auto p-4 md:p-7 max-w-[1400px] w-full min-w-0 custom-scrollbar">
           {renderActiveModule()}
         </main>
       </div>

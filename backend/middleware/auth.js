@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const pool = require('../db/pool');
+const { SUBSCRIPTION_FEATURE_FLAGS } = require('../config/featureFlags');
 
 const insecureSecret = (value) => !value || value.length < 32 || /^change_me/i.test(value);
 if (process.env.NODE_ENV === 'production' && (insecureSecret(process.env.JWT_SECRET) || insecureSecret(process.env.REFRESH_SECRET))) {
@@ -8,42 +9,6 @@ if (process.env.NODE_ENV === 'production' && (insecureSecret(process.env.JWT_SEC
 }
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(48).toString('hex');
 const REFRESH_SECRET = process.env.REFRESH_SECRET || crypto.randomBytes(48).toString('hex');
-
-const SUBSCRIPTION_FEATURE_FLAGS = {
-  basic: {
-    max_branches: 1,
-    multi_branch: false,
-    rfid: false,
-    drm: false,
-    ai_engine: false,
-    erp: false,
-    notifications: ['email'],
-    "2fa": false,
-    white_label: false
-  },
-  standard: {
-    max_branches: 5,
-    multi_branch: true,
-    rfid: false,
-    drm: false,
-    ai_engine: false,
-    erp: true,
-    notifications: ['email', 'sms', 'whatsapp'],
-    "2fa": false,
-    white_label: false
-  },
-  premium: {
-    max_branches: 999,
-    multi_branch: true,
-    rfid: true,
-    drm: true,
-    ai_engine: true,
-    erp: true,
-    notifications: ['email', 'sms', 'whatsapp', 'push'],
-    "2fa": true,
-    white_label: true
-  }
-};
 
 function generateTokens(user) {
   const payload = {
@@ -94,15 +59,15 @@ async function rotateRefreshToken(oldRefreshToken, newRefreshToken) {
 
 function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  const token = (authHeader && authHeader.split(' ')[1]) || req.query.token;
 
   if (!token) {
-    return res.status(401).json({ error: 'Access token required' });
+    return res.status(401).json({ error: 'Please log in to continue.' });
   }
 
   jwt.verify(token, JWT_SECRET, (err, decoded) => {
     if (err) {
-      return res.status(401).json({ code: 'INVALID_TOKEN', error: 'Invalid or expired token' });
+      return res.status(401).json({ code: 'INVALID_TOKEN', error: 'Your session has expired. Please log in again.' });
     }
     req.user = decoded;
     next();
@@ -111,32 +76,31 @@ function authenticateToken(req, res, next) {
 
 function enforceTenantIsolation(req, res, next) {
   const headerTenant = req.headers['x-tenant-id'];
+  const isSuperAdmin = req.user && req.user.role === 'super_admin';
 
   // Super admin operates at platform level (no tenant). They may pass an
   // explicit x-tenant-id header to scope a query to a specific tenant.
-  if (req.user && req.user.role === 'super_admin') {
+  if (isSuperAdmin) {
     req.tenantId = headerTenant || null;
     return next();
   }
 
   if (req.user && req.user.tenantId) {
     if (headerTenant && headerTenant !== req.user.tenantId) {
-      return res.status(403).json({ error: 'Tenant access violation: Cross-tenant operation forbidden' });
+      return res.status(403).json({ error: 'You do not have permission to access another library\'s data.' });
     }
     req.tenantId = req.user.tenantId;
-  } else if (headerTenant) {
-    req.tenantId = headerTenant;
-  } else {
-    return res.status(400).json({ error: 'Missing tenant identification header' });
+    return next();
   }
-  next();
+
+  return res.status(403).json({ error: 'Library workspace ID is missing. Please log in again.' });
 }
 
 function authorizeRoles(...allowedRoles) {
   return (req, res, next) => {
     if (!req.user || !allowedRoles.includes(req.user.role)) {
       return res.status(403).json({ 
-        error: 'Forbidden: Insufficient privileges for action',
+        error: 'You do not have permission to perform this action.',
         requiredRoles: allowedRoles,
         userRole: req.user ? req.user.role : 'none'
       });

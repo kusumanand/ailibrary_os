@@ -15,7 +15,8 @@ export default function MemberProfileDrawer({
   newNote,
   setNewNote,
   isNoteAdding,
-  onAddNote
+  onAddNote,
+  onOpenCommModal
 }) {
   if (!member) return null;
 
@@ -64,13 +65,21 @@ export default function MemberProfileDrawer({
                 <div><span className="text-slate-400 font-semibold">Card Status:</span> <p className="font-bold text-emerald-600 capitalize">{member.cardStatus || 'active'}</p></div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
                 <button
                   onClick={() => onRenew(member.id)}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500"
                 >
                   Renew Membership (+12 Months)
                 </button>
+                {onOpenCommModal && (
+                  <button
+                    onClick={() => { onClose(); onOpenCommModal(member); }}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm"
+                  >
+                    Send Email / SMS
+                  </button>
+                )}
                 <button
                   onClick={() => onViewPass(member)}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
@@ -80,6 +89,7 @@ export default function MemberProfileDrawer({
               </div>
             </div>
           )}
+
 
           {profileTab === 'loans' && (
             <div className="space-y-3">

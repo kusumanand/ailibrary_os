@@ -1,5 +1,6 @@
 import React from 'react';
-import { ShoppingBag, Plus, Download } from 'lucide-react';
+import { ShoppingBag, Plus, Download, Building2, DollarSign, Clock, CheckCircle2, AlertTriangle } from 'lucide-react';
+import KpiCard from '../ui/KpiCard';
 
 /**
  * ErpMetricsCards
@@ -20,16 +21,18 @@ export default function ErpMetricsCards({
   setActiveTab,
   tabs = []
 }) {
+  const pendingReqCount = dashboard?.pendingRequests || acquisitions.filter((a) => a.status === 'submitted').length;
+
   return (
     <div className="space-y-4">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#111a30] p-5 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#111a30] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-[#1e293b] shadow-xs">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-            <ShoppingBag className="text-purple-600 dark:text-purple-400" size={24} />
+            <ShoppingBag className="text-purple-600 dark:text-purple-400" size={22} />
             ERP & Procurement Engine
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Publisher directory, acquisition requests, purchase orders, fiscal budget commitment, and goods receiving intake
           </p>
         </div>
@@ -37,57 +40,66 @@ export default function ErpMetricsCards({
         <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
           <button
             onClick={onOpenPoModal}
-            className="h-9 px-4 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center gap-2 whitespace-nowrap"
+            className="btn btn-primary text-xs rounded-lg flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Plus size={15} /> Create Purchase Order
+            <Plus size={14} /> Create Purchase Order
           </button>
           <button
             onClick={onExportCsv}
-            className="h-9 px-3.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-all flex items-center gap-2 whitespace-nowrap"
+            className="btn btn-secondary text-xs rounded-lg flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Download size={14} /> Export CSV
+            <Download size={13} /> Export CSV
           </button>
         </div>
       </div>
 
       {/* Financial Metric Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Publishers</p>
-          <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">
-            {dashboard?.activePublishers || publishers.length}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">Total POs</p>
-          <p className="text-xl font-extrabold text-purple-600 mt-1">
-            {dashboard?.totalPOs || purchaseOrders.length}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Fiscal Budget</p>
-          <p className="text-xl font-extrabold text-emerald-600 mt-1">
-            {formatCurrency(totalApprovedBudget || dashboard?.allocatedBudget || 1000000)}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">Committed POs</p>
-          <p className="text-xl font-extrabold text-indigo-600 mt-1">
-            {formatCurrency(totalCommittedAmount || dashboard?.committedBudget || 0)}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-cyan-600 uppercase tracking-wider">Available Funds</p>
-          <p className="text-xl font-extrabold text-cyan-600 mt-1">
-            {formatCurrency(totalAvailableAmount || dashboard?.remainingBudget || 1000000)}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">Pending Reqs</p>
-          <p className="text-xl font-extrabold text-amber-600 mt-1">
-            {dashboard?.pendingRequests || acquisitions.filter((a) => a.status === 'submitted').length}
-          </p>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <KpiCard
+          label="Publishers"
+          value={dashboard?.activePublishers || publishers.length}
+          subtitle="Registered vendors"
+          icon={Building2}
+          color="text-indigo-500"
+        />
+        <KpiCard
+          label="Total POs"
+          value={dashboard?.totalPOs || purchaseOrders.length}
+          subtitle="Orders generated"
+          icon={ShoppingBag}
+          color="text-purple-500"
+        />
+        <KpiCard
+          label="Fiscal Budget"
+          value={formatCurrency(totalApprovedBudget || dashboard?.allocatedBudget || 1000000)}
+          subtitle="Annual allocation"
+          icon={DollarSign}
+          color="text-emerald-500"
+        />
+        <KpiCard
+          label="Committed POs"
+          value={formatCurrency(totalCommittedAmount || dashboard?.committedBudget || 0)}
+          subtitle="Committed funds"
+          icon={Clock}
+          color="text-indigo-500"
+        />
+        <KpiCard
+          label="Available Funds"
+          value={formatCurrency(totalAvailableAmount || dashboard?.remainingBudget || 1000000)}
+          subtitle="Remaining balance"
+          icon={CheckCircle2}
+          color="text-cyan-500"
+        />
+        <KpiCard
+          label="Pending Reqs"
+          value={pendingReqCount}
+          subtitle="Awaiting review"
+          highlight={Boolean(pendingReqCount > 0)}
+          badge={pendingReqCount > 0 ? `${pendingReqCount} Pending` : 'Clear'}
+          badgeColor={pendingReqCount > 0 ? 'text-amber-600 dark:text-amber-400 bg-amber-500/10' : 'text-slate-500 bg-slate-100 dark:bg-slate-800'}
+          icon={AlertTriangle}
+          color="text-amber-500"
+        />
       </div>
 
       {/* Sub-Navigation Bar */}

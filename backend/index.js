@@ -45,8 +45,26 @@ app.use(requestIdMiddleware);
 app.use(structuredLogger);
 app.use(helmet());
 
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
-app.use(cors({ origin: FRONTEND_URL, credentials: true }));
+const rawAllowed = [
+  process.env.FRONTEND_URL,
+  process.env.SUPER_ADMIN_URL,
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:3001'
+];
+const allowedOrigins = rawAllowed.flatMap(url => (url ? url.split(',').map(s => s.trim()) : [])).filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin) || allowedOrigins.some(o => origin.startsWith(o))) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+  },
+  credentials: true
+}));
 
 app.use(express.json());
 

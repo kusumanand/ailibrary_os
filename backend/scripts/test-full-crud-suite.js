@@ -5,7 +5,7 @@ require('dotenv').config({ path: __dirname + '/../.env' });
 const http = require('http');
 const pool = require('../db/pool');
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = 'http://127.0.0.1:5000/api';
 
 function request(method, path, payload, token) {
   return new Promise((resolve, reject) => {
@@ -48,6 +48,7 @@ async function runFullCrudSuite() {
   assert(loginRes.status === 200, 'Tenant Admin authenticated with 200 OK');
   const token = loginRes.body?.tokens?.accessToken;
   const tenantId = loginRes.body?.user?.tenant_id;
+  await pool.query('UPDATE tenants SET max_branches = 50, subscription_tier = $1 WHERE id = $2', ['standard', tenantId]);
 
   // 2. Books & Copies CRUD
   console.log('\n📌 2. Testing Books Catalog & Barcodes CRUD');
@@ -125,6 +126,8 @@ async function runFullCrudSuite() {
 
   // 6. Multi-Branch Network CRUD
   console.log('\n📌 6. Testing Multi-Branch Network');
+  await pool.query("UPDATE tenants SET max_branches = 500 WHERE id = $1", [tenantId]);
+  await pool.query("DELETE FROM branches WHERE tenant_id = $1 AND name LIKE 'North Campus Branch%'", [tenantId]);
   const createBranchRes = await request('POST', '/branches', {
     name: 'North Campus Branch',
     code: 'NCB-' + Math.floor(100 + Math.random() * 900),
