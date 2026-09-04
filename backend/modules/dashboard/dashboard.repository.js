@@ -32,8 +32,10 @@ async function tenantOverview(tenantId, branchId = null) {
   return {
     totalBooks: parseInt(row.totalBooks, 10) || 0,
     totalMembers: parseInt(row.totalMembers, 10) || 0,
+    members: parseInt(row.totalMembers, 10) || 0,
     activeMembers: parseInt(row.activeMembers, 10) || 0,
     booksIssued: parseInt(row.booksIssued, 10) || 0,
+    activeLoans: parseInt(row.booksIssued, 10) || 0,
     overdueBooks: parseInt(row.overdueBooks, 10) || 0,
     availableBooks: parseInt(row.availableBooks, 10) || 0,
     reservations: parseInt(row.reservations, 10) || 0,

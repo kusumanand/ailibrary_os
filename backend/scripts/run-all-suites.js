@@ -77,7 +77,8 @@ async function run() {
     for (const suite of suites) {
       process.stdout.write(`▶️  Running ${suite}... `);
       try {
-        execSync(`node backend/scripts/${suite}`, { stdio: 'pipe', encoding: 'utf-8' });
+        const suitePath = path.join(__dirname, suite);
+        execSync(`node "${suitePath}"`, { stdio: 'pipe', encoding: 'utf-8' });
         console.log('✅ PASSED');
         results.push({ suite, status: 'PASS' });
       } catch (err) {
