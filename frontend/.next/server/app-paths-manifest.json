@@ -1,22 +1,5 @@
 {
-  "/_not-found/page": "app/_not-found/page.js",
-  "/assistant-librarian/[...slug]/page": "app/assistant-librarian/[...slug]/page.js",
-  "/forgot-password/page": "app/forgot-password/page.js",
-  "/dashboard/page": "app/dashboard/page.js",
-  "/librarian/[...slug]/page": "app/librarian/[...slug]/page.js",
-  "/kiosk/page": "app/kiosk/page.js",
-  "/assistant-librarian/page": "app/assistant-librarian/page.js",
-  "/librarian/page": "app/librarian/page.js",
-  "/page": "app/page.js",
-  "/public-library/page": "app/public-library/page.js",
   "/login/page": "app/login/page.js",
-  "/register/failed/page": "app/register/failed/page.js",
-  "/register/page": "app/register/page.js",
-  "/register/plan/page": "app/register/plan/page.js",
-  "/register/payment/page": "app/register/payment/page.js",
-  "/register/success/page": "app/register/success/page.js",
-  "/signup/page": "app/signup/page.js",
-  "/reset-password/page": "app/reset-password/page.js",
-  "/tenant/[...slug]/page": "app/tenant/[...slug]/page.js",
-  "/tenant/page": "app/tenant/page.js"
+  "/dashboard/page": "app/dashboard/page.js",
+  "/page": "app/page.js"
 }

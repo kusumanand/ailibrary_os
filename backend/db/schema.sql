@@ -413,7 +413,7 @@ CREATE TABLE audit_logs (
 
 -- Multi-tenant indexes
 CREATE INDEX idx_books_tenant ON books(tenant_id);
-CREATE INDEX idx_book_copies_tenant_barcode ON book_copies(tenant_id, barcode);
+CREATE INDEX IF NOT EXISTS idx_book_copies_tenant_barcode ON book_copies(tenant_id, barcode);
 CREATE INDEX idx_circulation_tenant_member ON circulation_records(tenant_id, member_id);
 CREATE INDEX idx_circulation_due ON circulation_records(due_date, status);
 CREATE INDEX idx_audit_tenant_time ON audit_logs(tenant_id, timestamp DESC);
