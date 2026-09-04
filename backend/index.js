@@ -39,6 +39,7 @@ const requestIdMiddleware = require('./middleware/requestId');
 const structuredLogger = require('./middleware/logger');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 
 app.use(requestIdMiddleware);
