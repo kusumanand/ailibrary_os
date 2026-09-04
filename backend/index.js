@@ -53,17 +53,39 @@ const rawAllowed = [
   'http://127.0.0.1:3000',
   'http://127.0.0.1:3001'
 ];
-const allowedOrigins = rawAllowed.flatMap(url => (url ? url.split(',').map(s => s.trim()) : [])).filter(Boolean);
+
+const allowedOrigins = rawAllowed
+  .flatMap(url => (url ? url.split(',').map(s => s.trim()) : []))
+  .filter(Boolean);
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin) || allowedOrigins.some(o => origin.startsWith(o))) {
+    // Allow server-to-server requests / health checks
+    if (!origin) {
       return callback(null, true);
     }
-    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+
+    // Exact configured origins
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    // Allow this project's Vercel deployments
+    if (
+      /^https:\/\/ailibrary-os-frontend(?:-[a-z0-9]+-[a-z0-9]+)?\.vercel\.app$/i.test(origin)
+    ) {
+      return callback(null, true);
+    }
+
+    console.warn(`CORS blocked origin: ${origin}`);
+
+    // Do not throw an error for rejected origins.
+    // Simply tell CORS middleware that this origin is not allowed.
+    return callback(null, false);
   },
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
 app.use(express.json());
