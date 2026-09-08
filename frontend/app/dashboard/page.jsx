@@ -25,6 +25,7 @@ import GuestManagement from '../../components/GuestManagement';
 import ShelvesModule from '../../components/ShelvesModule';
 import MemberPortal from '../../components/MemberPortal';
 
+import { useBranch } from '../../context/BranchContext';
 import { api, getStoredUser, clearAuth } from '../../lib/api';
 import { checkTabAccess } from '../../lib/rbac-config';
 import { ShieldAlert } from 'lucide-react';
@@ -62,6 +63,7 @@ const TAB_CONFIGS = {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { activeBranchId, setBranchesList } = useBranch();
   const [user, setUser] = useState(null);
   const [activeTenant, setActiveTenant] = useState(null);
   const [activeRole, setActiveRole] = useState('tenant_admin');
@@ -139,9 +141,9 @@ export default function DashboardPage() {
         setPurchaseOrders(Array.isArray(poData) ? poData : (poData?.data || []));
         setAuditLogs(Array.isArray(auditData) ? auditData : (auditData?.data || []));
         setStaff(Array.isArray(staffData) ? staffData : (staffData?.data || []));
-        setBranches(Array.isArray(branchesData) ? branchesData : (branchesData?.data || []));
-        setStaff(staffData);
-        setBranches(branchesData);
+        const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
+        setBranches(bList);
+        if (typeof setBranchesList === 'function') setBranchesList(bList);
       } catch (err) {
         if (err.status === 401) {
           clearAuth();
@@ -152,7 +154,7 @@ export default function DashboardPage() {
         setIsLoading(false);
       }
     })();
-  }, [router]);
+  }, [router, activeBranchId]);
 
   if (!activeTenant || isLoading) {
     return (

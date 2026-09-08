@@ -55,8 +55,8 @@ class ReservationsService {
     return { data: reservation, status: 201 };
   }
 
-  async listReservations(tenantId, memberId = null) {
-    return reservationsRepository.listReservations(tenantId, memberId);
+  async listReservations(tenantId, memberId = null, branchId = null) {
+    return reservationsRepository.listReservations(tenantId, memberId, branchId);
   }
 
   async updateReservation(id, tenantId, userId, userRole, action, ip) {

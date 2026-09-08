@@ -126,6 +126,7 @@ const INITIAL_FORM = {
 };
 
 export default function SettingsModule({ activeTenant }) {
+  const { activeBranchId } = useBranch();
   const [activeTab, setActiveTab] = useState('overview');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -183,7 +184,7 @@ export default function SettingsModule({ activeTenant }) {
 
   useEffect(() => {
     loadAllSettings();
-  }, []);
+  }, [activeBranchId]);
 
   const handleFormChange = (updates) => {
     setForm((prev) => ({ ...prev, ...updates }));

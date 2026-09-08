@@ -29,10 +29,10 @@ export default function StaffRolePermissionsModal({
   if (!editingRolePermissions) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl bg-white dark:bg-[#111a30] rounded-3xl border border-slate-200 dark:border-[#1e293b] shadow-2xl flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto">
+      <div className="w-full max-w-4xl bg-white dark:bg-[#111a30] rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-[#1e293b] shadow-2xl flex flex-col max-h-[90vh] my-auto overflow-hidden">
         {/* Header */}
-        <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#0b1329]/50 rounded-t-3xl">
+        <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#0b1329]/50 shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-2xl bg-purple-100 dark:bg-purple-950/70 text-purple-600 dark:text-purple-400">
               <ShieldCheck size={22} />
@@ -52,8 +52,9 @@ export default function StaffRolePermissionsModal({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-2"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X size={20} />
           </button>
@@ -67,7 +68,7 @@ export default function StaffRolePermissionsModal({
         )}
 
         {/* Filter / Search Bar & Domain Tabs */}
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3 bg-white dark:bg-[#111a30]">
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3 bg-white dark:bg-[#111a30] shrink-0">
           <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div className="relative w-full sm:w-80">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -107,7 +108,7 @@ export default function StaffRolePermissionsModal({
           </div>
 
           {/* Domain Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs custom-scrollbar">
             {domainsList.map((domain) => {
               const countInDomain = (domainPermsMap[domain] || []).filter(p => roleSelectedPerms.has(p.id)).length;
               const totalInDomain = (domainPermsMap[domain] || []).length;
@@ -136,7 +137,7 @@ export default function StaffRolePermissionsModal({
         </div>
 
         {/* Permissions List / Groups */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-6">
+        <div className="p-5 overflow-y-auto flex-1 custom-scrollbar min-h-0 space-y-6">
           {filteredDomains.length === 0 ? (
             <div className="py-12 text-center text-slate-400 text-xs">
               No permissions match the filter criteria.
@@ -206,7 +207,7 @@ export default function StaffRolePermissionsModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0b1329]/50 rounded-b-3xl flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0b1329]/50 shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <button
               type="button"

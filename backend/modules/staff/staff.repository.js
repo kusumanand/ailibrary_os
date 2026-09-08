@@ -6,7 +6,12 @@ const { ALLOWED_STAFF_ROLES, ROLE_PERMISSIONS_MAP } = require('./staff.constants
  * Single Responsibility: Pure database queries for staff directory, permissions, invitations, and activity.
  */
 class StaffRepository {
-  async getDashboardMetrics(tenantId) {
+  async getDashboardMetrics(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+    const bFilter = bId ? `AND u.branch_id = '${bId}'` : '';
+    const siFilter = bId ? `AND si.branch_id = '${bId}'` : '';
+
     const statsRes = await pool.query(
       `SELECT
          COUNT(*) FILTER (WHERE u.role = ANY($2)) AS "totalStaff",
@@ -14,9 +19,9 @@ class StaffRepository {
          COUNT(*) FILTER (WHERE u.role = ANY($2) AND u.is_active = false) AS "suspendedStaff",
          COUNT(*) FILTER (WHERE u.role = 'librarian' AND u.is_active = true) AS "librariansCount",
          COUNT(*) FILTER (WHERE u.role = 'assistant_librarian' AND u.is_active = true) AS "assistantsCount",
-         (SELECT COUNT(*) FROM staff_invitations si WHERE si.tenant_id = $1 AND si.status = 'pending') AS "pendingInvitations"
+         (SELECT COUNT(*) FROM staff_invitations si WHERE si.tenant_id = $1 AND si.status = 'pending' ${siFilter}) AS "pendingInvitations"
        FROM users u
-       WHERE u.tenant_id = $1`,
+       WHERE u.tenant_id = $1 ${bFilter}`,
       [tenantId, ALLOWED_STAFF_ROLES]
     );
     return statsRes.rows[0];
@@ -54,14 +59,16 @@ class StaffRepository {
     }
   }
 
-  async getInvitations(tenantId) {
+  async getInvitations(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bFilter = isUuid ? `AND si.branch_id = '${branchId}'` : '';
     const result = await pool.query(
       `SELECT si.id, si.email, si.full_name AS "name", si.role, si.status, si.token, si.expires_at AS "expiresAt", si.created_at AS "createdAt",
               br.name AS "branchName", u.full_name AS "invitedByName"
        FROM staff_invitations si
        LEFT JOIN branches br ON br.id = si.branch_id
        LEFT JOIN users u ON u.id = si.invited_by
-       WHERE si.tenant_id = $1
+       WHERE si.tenant_id = $1 ${bFilter}
        ORDER BY si.created_at DESC`,
       [tenantId]
     );
@@ -97,14 +104,16 @@ class StaffRepository {
     return result.rows[0] || null;
   }
 
-  async getActivity(tenantId) {
+  async getActivity(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bFilter = isUuid ? `AND (al.branch_id = '${branchId}' OR u.branch_id = '${branchId}')` : '';
     const result = await pool.query(
       `SELECT al.id, al.action, al.resource_type AS "resourceType", al.resource_id AS "resourceId",
               al.details, al.timestamp, al.ip_address AS "ipAddress",
               u.full_name AS "staffName", u.email AS "staffEmail", u.role AS "staffRole"
        FROM audit_logs al
        JOIN users u ON u.id = al.user_id
-       WHERE al.tenant_id = $1 AND u.role = ANY($2)
+       WHERE al.tenant_id = $1 AND u.role = ANY($2) ${bFilter}
        ORDER BY al.timestamp DESC
        LIMIT 50`,
       [tenantId, ALLOWED_STAFF_ROLES]
@@ -142,7 +151,7 @@ class StaffRepository {
     }
 
     if (branchFilter) {
-      whereConditions.push(`u.branch_id = $${paramIndex}`);
+      whereConditions.push(`(u.branch_id = $${paramIndex} OR EXISTS (SELECT 1 FROM user_branch_access uba WHERE uba.user_id = u.id AND uba.branch_id = $${paramIndex}))`);
       queryParams.push(branchFilter);
       paramIndex++;
     }

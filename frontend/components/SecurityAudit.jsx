@@ -24,6 +24,7 @@ import {
   LogOut
 } from 'lucide-react';
 import { api, downloadCsv } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 
 const SEC_TABS = [
   { id: 'dashboard', label: 'Security Dashboard', icon: ShieldCheck },
@@ -49,6 +50,7 @@ const MODULES = [
 ];
 
 export default function SecurityAudit({ activeTenant }) {
+  const { activeBranchId } = useBranch();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedModule, setSelectedModule] = useState('all');
   const [selectedSeverity, setSelectedSeverity] = useState('all');
@@ -85,7 +87,7 @@ export default function SecurityAudit({ activeTenant }) {
 
   useEffect(() => {
     loadSecurityData();
-  }, [activeTab, selectedModule, selectedSeverity, searchQuery]);
+  }, [activeTab, selectedModule, selectedSeverity, searchQuery, activeBranchId]);
 
   const handleRevokeSession = async (id) => {
     try {
@@ -341,13 +343,13 @@ export default function SecurityAudit({ activeTenant }) {
 
       {/* Log Detail Modal */}
       {selectedLog && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <div className="w-full max-w-lg bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#111a30] rounded-2xl shadow-2xl border border-slate-200 dark:border-[#1e293b] overflow-hidden">
+            <div className="px-6 py-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-800 shrink-0">
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Audit Event Details</h3>
-              <button onClick={() => setSelectedLog(null)} className="text-slate-400"><X size={18} /></button>
+              <button onClick={() => setSelectedLog(null)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition"><X size={18} /></button>
             </div>
-            <div className="space-y-2 text-xs">
+            <div className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-slate-500">Event Action:</span>
                 <span className="font-bold text-purple-600 font-mono">{selectedLog.action}</span>
@@ -358,11 +360,11 @@ export default function SecurityAudit({ activeTenant }) {
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-slate-500">Timestamp:</span>
-                <span className="font-mono">{new Date(selectedLog.time).toLocaleString()}</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300">{new Date(selectedLog.time).toLocaleString()}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-slate-500">IP Address:</span>
-                <span className="font-mono">{selectedLog.ip || '127.0.0.1'}</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300">{selectedLog.ip || '127.0.0.1'}</span>
               </div>
               <div>
                 <span className="text-slate-500 block mb-1">Audit Details Payload:</span>
@@ -371,8 +373,8 @@ export default function SecurityAudit({ activeTenant }) {
                 </pre>
               </div>
             </div>
-            <div className="flex justify-end pt-2">
-              <button onClick={() => setSelectedLog(null)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100">Close</button>
+            <div className="px-6 py-4 flex justify-end border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]/60 shrink-0">
+              <button onClick={() => setSelectedLog(null)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Close</button>
             </div>
           </div>
         </div>

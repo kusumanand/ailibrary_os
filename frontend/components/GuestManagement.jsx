@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 import GuestMetricsCards from './guests/GuestMetricsCards';
 import GuestDirectoryTable from './guests/GuestDirectoryTable';
 import GuestVisitsTable from './guests/GuestVisitsTable';
@@ -48,6 +49,7 @@ import {
 } from 'lucide-react';
 
 export default function GuestManagement({ user, activeTenant, branches = [], initialTab }) {
+  const { activeBranchId } = useBranch();
   const normRole = (user?.role || 'tenant_admin').toLowerCase();
   const isAdmin = normRole === 'tenant_admin' || normRole === 'super_admin';
   const isLibrarian = normRole === 'librarian';
@@ -133,7 +135,7 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, typeFilter]);
+  }, [search, statusFilter, typeFilter, activeBranchId]);
 
   useEffect(() => {
     loadData();
@@ -217,7 +219,11 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.post('/guests', form);
+      const payload = {
+        ...form,
+        branchId: form.branchId || activeBranchId || null
+      };
+      await api.post('/guests', payload);
       setShowAddModal(false);
       setActionSuccess('Guest registered successfully!');
       setTimeout(() => setActionSuccess(''), 3000);
@@ -232,7 +238,7 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
         identificationType: 'government_id',
         identificationNumber: '',
         validHours: '24',
-        branchId: ''
+        branchId: activeBranchId || ''
       });
       await loadData();
     } catch (err) {
@@ -556,6 +562,8 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
         isOpen={showAddModal}
         form={form}
         setForm={setForm}
+        branches={branches}
+        activeBranchId={activeBranchId}
         submitting={submitting}
         onClose={() => setShowAddModal(false)}
         onSubmit={handleAddGuest}

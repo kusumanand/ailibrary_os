@@ -99,9 +99,12 @@ class BranchesController {
 
   async listBranches(req, res) {
     const search = (req.query.search || req.query.q || '').trim();
+    const userRole = req.user?.role;
+    const isBranchScopedStaff = ['librarian', 'assistant_librarian'].includes(userRole);
+    const branchId = isBranchScopedStaff ? req.branchId : (req.query.branchId || null);
 
     try {
-      const branches = await branchesService.listBranches(req.tenantId, search);
+      const branches = await branchesService.listBranches(req.tenantId, search, branchId);
       res.json(branches);
     } catch (err) {
       console.error('List branches error:', err);

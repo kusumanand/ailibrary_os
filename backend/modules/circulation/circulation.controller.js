@@ -37,7 +37,8 @@ class CirculationController {
 
   async listCirculation(req, res) {
     try {
-      const rows = await circulationService.listCirculation(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const rows = await circulationService.listCirculation(req.tenantId, branchId);
       res.json(rows);
     } catch (err) {
       console.error('List circulation error:', err);
@@ -47,7 +48,8 @@ class CirculationController {
 
   async getOverdue(req, res) {
     try {
-      const rows = await circulationService.getOverdue(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const rows = await circulationService.getOverdue(req.tenantId, branchId);
       res.json(rows);
     } catch (err) {
       console.error('Get overdue circulation error:', err);

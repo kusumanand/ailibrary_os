@@ -7,7 +7,7 @@ const pool = require('../../db/pool');
 class AuthRepository {
   async findUserForLogin(email) {
     const result = await pool.query(
-      `SELECT u.id, u.tenant_id, u.email, u.password_hash, u.full_name, u.role, u.is_active, u.account_status,
+      `SELECT u.id, u.tenant_id, u.branch_id, u.email, u.password_hash, u.full_name, u.role, u.is_active, u.account_status,
               t.subscription_tier, t.name AS tenant_name, t.subdomain
        FROM users u
        LEFT JOIN tenants t ON t.id = u.tenant_id
@@ -75,7 +75,7 @@ class AuthRepository {
 
   async findActiveUserById(userId) {
     const result = await pool.query(
-      `SELECT u.id, u.tenant_id, u.email, u.password_hash, u.full_name, u.role,
+      `SELECT u.id, u.tenant_id, u.branch_id, u.email, u.password_hash, u.full_name, u.role,
               t.subscription_tier, t.name AS tenant_name, t.subdomain
        FROM users u
        LEFT JOIN tenants t ON t.id = u.tenant_id

@@ -6,8 +6,8 @@ const { logAction } = require('../../utils/audit');
  * Domain business logic, audit telemetry, and workflow coordination.
  */
 class GuestService {
-  async getMetrics(tenantId) {
-    return guestRepo.getMetrics(tenantId);
+  async getMetrics(tenantId, branchId = null) {
+    return guestRepo.getMetrics(tenantId, branchId);
   }
 
   async listVisitors({ tenantId, search, status, guestType, effectiveBranchId, page = 1, limit = 50 }) {
@@ -279,8 +279,8 @@ class GuestService {
   }
 
   // --- Sub-Domain Services: Visits ---
-  async listVisits(tenantId) {
-    return guestRepo.listAllVisits(tenantId);
+  async listVisits(tenantId, branchId = null) {
+    return guestRepo.listAllVisits(tenantId, branchId);
   }
 
   async recordVisit(tenantId, staffId, payload) {
@@ -302,8 +302,8 @@ class GuestService {
   }
 
   // --- Sub-Domain Services: Requests ---
-  async listRequests(tenantId) {
-    return guestRepo.listAllRequests(tenantId);
+  async listRequests(tenantId, branchId = null) {
+    return guestRepo.listAllRequests(tenantId, branchId);
   }
 
   async createRequest(tenantId, payload) {
@@ -335,8 +335,8 @@ class GuestService {
   }
 
   // --- Sub-Domain Services: Enquiries ---
-  async listEnquiries(tenantId) {
-    return guestRepo.listAllEnquiries(tenantId);
+  async listEnquiries(tenantId, branchId = null) {
+    return guestRepo.listAllEnquiries(tenantId, branchId);
   }
 
   async createEnquiry(tenantId, payload) {

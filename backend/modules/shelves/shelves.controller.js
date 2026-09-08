@@ -8,7 +8,9 @@ const { shelfCreateSchema, shelfUpdateSchema, moveCopySchema } = require('./shel
 class ShelvesController {
   async listShelves(req, res) {
     try {
-      const shelves = await shelvesService.listShelves(req.tenantId, req.query);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const shelves = await shelvesService.listShelves(req.tenantId, { ...req.query, branchId });
       res.json(shelves);
     } catch (err) {
       console.error('List shelves error:', err);
@@ -18,7 +20,9 @@ class ShelvesController {
 
   async getHierarchy(req, res) {
     try {
-      const hierarchy = await shelvesService.getHierarchy(req.tenantId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const hierarchy = await shelvesService.getHierarchy(req.tenantId, branchId);
       res.json(hierarchy);
     } catch (err) {
       console.error('Get shelf hierarchy error:', err);
@@ -37,10 +41,15 @@ class ShelvesController {
     }
 
     try {
+      const shelfData = { ...parsed.data };
+      if (!shelfData.branchId && req.branchId) {
+        shelfData.branchId = req.branchId;
+      }
+
       const result = await shelvesService.createShelf({
         tenantId: req.tenantId,
         userId: req.user.userId,
-        data: parsed.data,
+        data: shelfData,
         ipAddress: req.ip
       });
 

@@ -5,7 +5,11 @@ const pool = require('../../db/pool');
  * Single Responsibility: Pure SQL database interactions for ERP & Procurement Engine.
  */
 class ErpRepository {
-  async getDashboardMetrics(tenantId) {
+  async getDashboardMetrics(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+    const bFilter = bId ? `AND branch_id = '${bId}'` : '';
+
     const pubRes = await pool.query(
       `SELECT
          COUNT(*) AS "totalPublishers",
@@ -23,14 +27,14 @@ class ErpRepository {
          COUNT(*) FILTER (WHERE status = 'received' OR status = 'fully_received') AS "receivedPos",
          COALESCE(SUM(total_amount), 0) AS "committedPoTotal"
        FROM purchase_orders
-       WHERE tenant_id = $1`,
+       WHERE tenant_id = $1 ${bFilter}`,
       [tenantId]
     );
 
     const acqRes = await pool.query(
       `SELECT COUNT(*) AS "pendingRequests"
        FROM acquisition_requests
-       WHERE tenant_id = $1 AND status = 'submitted'`,
+       WHERE tenant_id = $1 AND status = 'submitted' ${bFilter}`,
       [tenantId]
     );
 
@@ -40,7 +44,7 @@ class ErpRepository {
          COALESCE(SUM(committed_amount), 0.00) AS "committedBudget",
          COALESCE(SUM(spent_amount), 0.00) AS "spentBudget"
        FROM fiscal_budgets
-       WHERE tenant_id = $1`,
+       WHERE tenant_id = $1 ${bFilter}`,
       [tenantId]
     );
 
@@ -93,16 +97,23 @@ class ErpRepository {
     return result.rows[0];
   }
 
-  async listAcquisitions(tenantId) {
+  async listAcquisitions(tenantId, branchId = null) {
+    let whereClause = `WHERE ar.tenant_id = $1`;
+    const params = [tenantId];
+    if (branchId) {
+      params.push(branchId);
+      whereClause += ` AND ar.branch_id = $2`;
+    }
+
     const result = await pool.query(
       `SELECT ar.id, ar.title, ar.author, ar.isbn, ar.publisher, ar.quantity,
               ar.estimated_unit_cost AS "estimatedUnitCost", ar.priority, ar.status,
               ar.reason, u.full_name AS "requestedBy", ar.created_at AS "createdAt"
        FROM acquisition_requests ar
        LEFT JOIN users u ON u.id = ar.requested_by
-       WHERE ar.tenant_id = $1
+       ${whereClause}
        ORDER BY ar.created_at DESC`,
-      [tenantId]
+      params
     );
     return result.rows.map(r => ({
       ...r,
@@ -133,7 +144,14 @@ class ErpRepository {
     return result.rows[0] || null;
   }
 
-  async listPurchaseOrders(tenantId) {
+  async listPurchaseOrders(tenantId, branchId = null) {
+    let whereClause = `WHERE po.tenant_id = $1`;
+    const params = [tenantId];
+    if (branchId) {
+      params.push(branchId);
+      whereClause += ` AND po.branch_id = $2`;
+    }
+
     const result = await pool.query(
       `SELECT po.id, po.po_number AS "poNumber", COALESCE(p.name, v.name, 'Default Vendor') AS vendor,
               po.items_description AS items, po.total_amount AS amount,
@@ -144,9 +162,9 @@ class ErpRepository {
        LEFT JOIN erp_publishers p ON p.id = po.vendor_id
        LEFT JOIN erp_vendors v ON v.id = po.vendor_id
        LEFT JOIN fiscal_budgets fb ON fb.id = po.budget_id
-       WHERE po.tenant_id = $1
+       ${whereClause}
        ORDER BY po.created_at DESC`,
-      [tenantId]
+      params
     );
     return result.rows.map(r => ({ ...r, amount: parseFloat(r.amount) || 0 }));
   }

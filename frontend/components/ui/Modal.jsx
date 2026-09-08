@@ -21,13 +21,13 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto animate-fade-in">
       <div
-        className={`w-full ${maxWidth} bg-white dark:bg-[#131b31] border border-slate-300 dark:border-[#2e3c59] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}
+        className={`w-full ${maxWidth} bg-white dark:bg-[#131b31] border border-slate-300 dark:border-[#2e3c59] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] sm:max-h-[85vh]`}
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-wide">{title}</h3>
             <button
               type="button"
@@ -39,7 +39,7 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
             </button>
           </div>
         )}
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0">{children}</div>
       </div>
     </div>
   );

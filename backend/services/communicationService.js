@@ -43,7 +43,7 @@ class CommunicationService {
       return { success: false, error: 'tenantId is required' };
     }
 
-    // Run asynchronously without blocking caller
+    // Run dispatch
     const dispatchPromise = this._processEventDispatch({
       eventName,
       tenantId,
@@ -58,12 +58,17 @@ class CommunicationService {
       channels
     });
 
-    // In background, ensure errors are caught and logged
+    // In background or sync execution
+    if (payload.sync) {
+      const results = await dispatchPromise;
+      return { queued: true, eventName, eventId, results };
+    }
+
     dispatchPromise.catch(err => {
       console.error(`CommunicationService event '${eventName}' dispatch error:`, err.message);
     });
 
-    return { queued: true, eventName, eventId };
+    return { queued: true, eventName, eventId, promise: dispatchPromise };
   }
 
   async _processEventDispatch({

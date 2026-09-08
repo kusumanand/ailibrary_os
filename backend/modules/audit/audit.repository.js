@@ -5,11 +5,15 @@ const pool = require('../../db/pool');
  * Single Responsibility: Database operations for audit logs, sessions, and security settings.
  */
 class AuditRepository {
-  async getDashboardKpis(tenantId) {
+  async getDashboardKpis(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+    const bFilter = bId ? `AND branch_id = '${bId}'` : '';
+
     const todayRes = await pool.query(
       `SELECT COUNT(*) AS "eventsToday"
        FROM audit_logs
-       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL))
+       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL)) ${bFilter}
          AND timestamp >= CURRENT_DATE`,
       [tenantId]
     );
@@ -17,7 +21,7 @@ class AuditRepository {
     const critRes = await pool.query(
       `SELECT COUNT(*) AS "criticalEvents"
        FROM audit_logs
-       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL))
+       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL)) ${bFilter}
          AND (severity = 'CRITICAL' OR severity = 'HIGH')`,
       [tenantId]
     );
@@ -25,7 +29,7 @@ class AuditRepository {
     const failedRes = await pool.query(
       `SELECT COUNT(*) AS "failedLogins"
        FROM audit_logs
-       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL))
+       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL)) ${bFilter}
          AND (action = 'LOGIN_FAILED' OR status = 'failed' OR status = 'denied')`,
       [tenantId]
     );
@@ -33,7 +37,7 @@ class AuditRepository {
     const loginRes = await pool.query(
       `SELECT COUNT(*) AS "successfulLogins"
        FROM audit_logs
-       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL))
+       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL)) ${bFilter}
          AND action = 'LOGIN_SUCCESS'`,
       [tenantId]
     );
@@ -49,7 +53,7 @@ class AuditRepository {
     const permRes = await pool.query(
       `SELECT COUNT(*) AS "permissionChanges"
        FROM audit_logs
-       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL))
+       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL)) ${bFilter}
          AND (action ILIKE '%ROLE%' OR action ILIKE '%PERMISSION%')`,
       [tenantId]
     );
@@ -57,7 +61,7 @@ class AuditRepository {
     const dataRes = await pool.query(
       `SELECT COUNT(*) AS "dataChanges"
        FROM audit_logs
-       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL))
+       WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL)) ${bFilter}
          AND (action ILIKE '%CREATE%' OR action ILIKE '%UPDATE%' OR action ILIKE '%DELETE%')`,
       [tenantId]
     );
@@ -73,10 +77,16 @@ class AuditRepository {
     };
   }
 
-  async findLogs({ tenantId, isPlatformWide, tab, modFilter, severity, search }) {
+  async findLogs({ tenantId, isPlatformWide, tab, modFilter, severity, search, branchId }) {
     let whereClause = isPlatformWide ? 'WHERE 1=1' : 'WHERE (al.tenant_id = $1 OR ($1 IS NULL AND al.tenant_id IS NULL))';
     const queryParams = isPlatformWide ? [] : [tenantId];
     let paramIndex = isPlatformWide ? 1 : 2;
+
+    if (branchId) {
+      whereClause += ` AND al.branch_id = $${paramIndex}`;
+      queryParams.push(branchId);
+      paramIndex++;
+    }
 
     if (tab === 'logins') {
       whereClause += ` AND (al.action ILIKE '%LOGIN%' OR al.action ILIKE '%LOGOUT%')`;

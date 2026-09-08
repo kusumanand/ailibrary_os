@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../lib/api';
 import { hasRolePermission } from '../lib/rbac-config';
+import { useBranch } from '../context/BranchContext';
 import ShelfMetricsCards from './shelves/ShelfMetricsCards';
 import ShelfFilterToolbar from './shelves/ShelfFilterToolbar';
 import ShelfTable from './shelves/ShelfTable';
@@ -14,6 +15,7 @@ import ShelfMoveCopyModal from './shelves/ShelfMoveCopyModal';
  * Single Responsibility: Coordinator orchestrating shelves data fetching, filters, dialog triggers, and relational actions.
  */
 export default function ShelvesModule({ activeTenant, activeRole }) {
+  const { activeBranchId } = useBranch();
   const [shelves, setShelves] = useState([]);
   const [branches, setBranches] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,14 +60,19 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
     setIsLoading(true);
     setErrorMessage('');
     try {
+      const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
       const [sData, bData] = await Promise.all([
-        api.get('/shelves').catch(() => []),
+        api.get(`/shelves${branchParam}`).catch(() => []),
         api.get('/branches').catch(() => [])
       ]);
       setShelves(sData || []);
       setBranches(bData || []);
-      if (bData && bData.length > 0 && !formBranchId) {
+      if (activeBranchId) {
+        setFormBranchId(activeBranchId);
+        setSelectedBranch(activeBranchId);
+      } else if (bData && bData.length > 0 && !formBranchId) {
         setFormBranchId(bData[0].id);
+        setSelectedBranch('');
       }
     } catch (err) {
       console.error('Failed to load shelves:', err);
@@ -77,9 +84,10 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [activeBranchId]);
 
   // Filtered Shelves
+  const effectiveBranch = selectedBranch || activeBranchId;
   const filteredShelves = shelves.filter((s) => {
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch =
@@ -91,7 +99,7 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
       (s.rackNumber || '').toLowerCase().includes(q) ||
       (s.branchName || '').toLowerCase().includes(q);
 
-    const matchesBranch = !selectedBranch || s.branchId === selectedBranch;
+    const matchesBranch = !effectiveBranch || s.branchId === effectiveBranch;
 
     let matchesQuick = true;
     if (quickFilter === 'active') matchesQuick = s.status === 'active';
@@ -136,7 +144,7 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
     setIsSaving(true);
     try {
       await api.post('/shelves', {
-        branchId: formBranchId,
+        branchId: formBranchId || activeBranchId || null,
         floor: formFloor,
         section: formSection,
         rackNumber: formRackNumber,

@@ -1,4 +1,5 @@
 import './globals.css';
+import { BranchProvider } from '../context/BranchContext';
 
 export const metadata = {
   title: 'AI Powered Multi-Tenant Library Operating System',
@@ -27,7 +28,11 @@ export default function RootLayout({ children }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <BranchProvider>
+          {children}
+        </BranchProvider>
+      </body>
     </html>
   );
 }

@@ -24,6 +24,7 @@ import SettingsModule from '../../../components/SettingsModule';
 import GuestManagement from '../../../components/GuestManagement';
 import ShelvesModule from '../../../components/ShelvesModule';
 
+import { useBranch } from '../../../context/BranchContext';
 import { api, getStoredUser, clearAuth } from '../../../lib/api';
 import { checkTabAccess } from '../../../lib/rbac-config';
 import { ShieldAlert } from 'lucide-react';
@@ -83,6 +84,7 @@ const TAB_CONFIGS = {
 export default function LibrarianDynamicRoutePage() {
   const router = useRouter();
   const params = useParams();
+  const { activeBranchId, setBranchesList } = useBranch();
 
   const slugArray = Array.isArray(params?.slug) ? params.slug : (params?.slug ? [params.slug] : ['dashboard']);
   const primarySlug = slugArray[0] || 'dashboard';
@@ -153,7 +155,9 @@ export default function LibrarianDynamicRoutePage() {
         setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
         setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
         setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
-        setBranches(Array.isArray(branchesData) ? branchesData : (branchesData?.data || []));
+        const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
+        setBranches(bList);
+        if (typeof setBranchesList === 'function') setBranchesList(bList);
       } catch (err) {
         if (err.status === 401) {
           clearAuth();
@@ -164,7 +168,7 @@ export default function LibrarianDynamicRoutePage() {
         setIsLoading(false);
       }
     })();
-  }, [router]);
+  }, [router, activeBranchId]);
 
   if (!activeTenant || isLoading) {
     return (

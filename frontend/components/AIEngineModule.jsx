@@ -16,8 +16,10 @@ import {
   Award
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 
 export default function AIEngineModule({ activeTenant }) {
+  const { activeBranchId } = useBranch();
   const isPremium = activeTenant?.tier === 'premium';
   const [summary, setSummary] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -53,7 +55,7 @@ export default function AIEngineModule({ activeTenant }) {
         setIsLoading(false);
       }
     })();
-  }, [isPremium]);
+  }, [isPremium, activeBranchId]);
 
   const handleSendChat = async (e) => {
     if (e) e.preventDefault();

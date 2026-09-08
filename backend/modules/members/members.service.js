@@ -9,8 +9,8 @@ const { logAction } = require('../../utils/audit');
  * Single Responsibility: Business logic, card/barcode generation, password hashing, wallet transactions, and audit logging.
  */
 class MembersService {
-  async getDashboardMetrics(tenantId) {
-    return membersRepository.getDashboardMetrics(tenantId);
+  async getDashboardMetrics(tenantId, branchId = null) {
+    return membersRepository.getDashboardMetrics(tenantId, branchId);
   }
 
   async getMyProfile(tenantId, userId) {

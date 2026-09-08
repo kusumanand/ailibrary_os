@@ -14,6 +14,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 import ActiveLoansTable from './circulation/ActiveLoansTable';
 import OverdueLoansTable from './circulation/OverdueLoansTable';
 import HoldReservationsTable from './circulation/HoldReservationsTable';
@@ -23,6 +24,7 @@ import ThermalReceiptModal from './circulation/ThermalReceiptModal';
 import KpiCard from './ui/KpiCard';
 
 export default function CirculationModule({ circulation = [], refetchCirculation, refetchBooks, books = [], members = [], activeTenant, initialSubTab = 'active' }) {
+  const { activeBranchId } = useBranch();
   const memberList = Array.isArray(members) ? members : (members?.data || []);
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
@@ -57,10 +59,11 @@ export default function CirculationModule({ circulation = [], refetchCirculation
   };
 
   React.useEffect(() => {
+    if (typeof refetchCirculation === 'function') refetchCirculation();
     if (activeSubTab === 'reservations') {
       fetchReservations();
     }
-  }, [activeSubTab]);
+  }, [activeBranchId, activeSubTab]);
 
   const calculateSmartDueDate = (days) => {
     let date = new Date();

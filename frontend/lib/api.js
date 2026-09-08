@@ -48,14 +48,32 @@ function handleAuthFailure(reason = 'Your session has expired. Please log in aga
   }
 }
 
+let currentActiveBranchId = '';
+
+export function setActiveBranchHeader(branchId) {
+  currentActiveBranchId = branchId || '';
+}
+
+export function getActiveBranchHeader() {
+  if (currentActiveBranchId) return currentActiveBranchId;
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('ailibrary_active_branch') || '';
+  }
+  return '';
+}
+
 async function request(path, options = {}, retry = true) {
   const token = getAuthToken();
+  const activeBranchId = getActiveBranchHeader();
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (activeBranchId && activeBranchId !== 'all') {
+    headers['X-Branch-Id'] = activeBranchId;
   }
 
   const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });

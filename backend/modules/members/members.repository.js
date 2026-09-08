@@ -8,7 +8,12 @@ const { logAction } = require('../../utils/audit');
  * Single Responsibility: Pure database queries for the members domain.
  */
 class MembersRepository {
-  async getDashboardMetrics(tenantId) {
+  async getDashboardMetrics(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+    const bFilterU = bId ? `AND (u.branch_id = '${bId}' OR EXISTS (SELECT 1 FROM user_branch_access uba WHERE uba.user_id = u.id AND uba.branch_id = '${bId}'))` : '';
+    const bFilterCr = bId ? `AND cr.branch_id = '${bId}'` : '';
+
     const statsRes = await pool.query(
       `SELECT
          COUNT(*) AS "totalMembers",
@@ -17,9 +22,9 @@ class MembersRepository {
          COUNT(*) FILTER (WHERE u.membership_expiry BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '15 days')) AS "expiringSoon",
          COUNT(*) FILTER (WHERE u.card_status IN ('blocked', 'suspended')) AS "suspendedMembers",
          COUNT(*) FILTER (WHERE u.created_at >= DATE_TRUNC('month', CURRENT_DATE)) AS "newThisMonth",
-         (SELECT COUNT(DISTINCT cr.member_id) FROM circulation_records cr WHERE cr.tenant_id = $1 AND cr.fine_amount > 0 AND cr.status != 'returned') AS "membersWithFines"
+         (SELECT COUNT(DISTINCT cr.member_id) FROM circulation_records cr WHERE cr.tenant_id = $1 AND cr.fine_amount > 0 AND cr.status != 'returned' ${bFilterCr}) AS "membersWithFines"
        FROM users u
-       WHERE u.tenant_id = $1 AND u.role = 'member'`,
+       WHERE u.tenant_id = $1 AND u.role = 'member' ${bFilterU}`,
       [tenantId]
     );
 

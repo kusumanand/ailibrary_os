@@ -22,9 +22,9 @@ export default function MemberProfileDrawer({
 
   return (
     <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex justify-end">
-      <div className="w-full max-w-2xl bg-white dark:bg-[#111a30] h-full shadow-2xl overflow-y-auto flex flex-col border-l border-slate-200 dark:border-[#1e293b]">
+      <div className="w-full max-w-2xl bg-white dark:bg-[#111a30] h-full shadow-2xl flex flex-col border-l border-slate-200 dark:border-[#1e293b] overflow-hidden">
         {/* Drawer Header */}
-        <div className="p-5 border-b border-slate-200 dark:border-[#1e293b] flex items-center justify-between bg-slate-50 dark:bg-[#0b1329]">
+        <div className="p-5 border-b border-slate-200 dark:border-[#1e293b] flex items-center justify-between bg-slate-50 dark:bg-[#0b1329] shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-bold text-lg">
               {member.name.charAt(0).toUpperCase()}
@@ -34,18 +34,18 @@ export default function MemberProfileDrawer({
               <p className="text-xs text-slate-500 font-mono">{member.cardBarcode || member.cardNumber}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white">
+          <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
             <X size={20} />
           </button>
         </div>
 
         {/* Sub-Tabs Header */}
-        <div className="flex items-center gap-1 p-2 bg-slate-100 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold">
+        <div className="flex items-center gap-1 p-2 bg-slate-100 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0 overflow-x-auto">
           {['overview', 'loans', 'history', 'notes', 'cards'].map(tab => (
             <button
               key={tab}
               onClick={() => setProfileTab(tab)}
-              className={`px-3 py-1.5 rounded-lg capitalize transition-colors ${profileTab === tab ? 'bg-white dark:bg-purple-600 text-purple-700 dark:text-white shadow-xs font-bold' : 'text-slate-600 dark:text-slate-400'}`}
+              className={`px-3 py-1.5 rounded-lg capitalize transition-colors shrink-0 ${profileTab === tab ? 'bg-white dark:bg-purple-600 text-purple-700 dark:text-white shadow-xs font-bold' : 'text-slate-600 dark:text-slate-400'}`}
             >
               {tab}
             </button>
@@ -53,7 +53,7 @@ export default function MemberProfileDrawer({
         </div>
 
         {/* Sub-Tab Content */}
-        <div className="p-6 space-y-6 flex-1">
+        <div className="p-5 sm:p-6 space-y-6 flex-1 overflow-y-auto custom-scrollbar min-h-0">
           {profileTab === 'overview' && (
             <div className="space-y-6 text-xs">
               <div className="grid grid-cols-2 gap-4 bg-slate-50 dark:bg-[#0b1329] p-4 rounded-xl border border-slate-200 dark:border-slate-800">

@@ -66,13 +66,15 @@ class ShelvesRepository {
     return result.rows;
   }
 
-  async getShelvesForHierarchy(tenantId) {
+  async getShelvesForHierarchy(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bFilter = isUuid ? `AND s.branch_id = '${branchId}'` : '';
     const result = await pool.query(
       `SELECT s.id, s.branch_id AS "branchId", s.floor, s.section, s.rack_number AS "rackNumber",
               s.name, s.code, s.capacity, s.status,
               (SELECT COUNT(*) FROM book_copies bc WHERE bc.shelf_id = s.id AND bc.tenant_id = $1) AS "occupied"
        FROM shelves s
-       WHERE s.tenant_id = $1 AND s.status != 'inactive'
+       WHERE s.tenant_id = $1 AND s.status != 'inactive' ${bFilter}
        ORDER BY s.floor, s.section, s.rack_number, s.name ASC`,
       [tenantId]
     );

@@ -44,12 +44,21 @@ class ReservationsRepository {
     return result.rows[0]?.title || null;
   }
 
-  async listReservations(tenantId, memberId = null) {
+  async listReservations(tenantId, memberId = null, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+
     const params = [tenantId];
     let memberFilter = '';
     if (memberId) {
       params.push(memberId);
-      memberFilter = 'AND r.member_id = $2';
+      memberFilter = `AND r.member_id = $${params.length}`;
+    }
+
+    let branchFilter = '';
+    if (bId) {
+      params.push(bId);
+      branchFilter = `AND EXISTS (SELECT 1 FROM book_copies bc WHERE bc.book_id = r.book_id AND bc.branch_id = $${params.length})`;
     }
 
     const result = await pool.query(
@@ -59,7 +68,7 @@ class ReservationsRepository {
        FROM reservations r
        JOIN books b ON b.id = r.book_id
        JOIN users u ON u.id = r.member_id
-       WHERE r.tenant_id = $1 ${memberFilter}
+       WHERE r.tenant_id = $1 ${memberFilter} ${branchFilter}
        ORDER BY r.created_at DESC`,
       params
     );

@@ -16,6 +16,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { digitalApi } from '../services/digitalApi';
+import { useBranch } from '../context/BranchContext';
 import DrmReaderModal from './digital/DrmReaderModal';
 import UploadDigitalBookModal from './digital/UploadDigitalBookModal';
 import AddLicenseModal from './digital/AddLicenseModal';
@@ -26,6 +27,7 @@ import KpiCard from './ui/KpiCard';
  * Single Responsibility: Orchestrates digital assets catalog view, license inventory table, and DRM session activation.
  */
 export default function DigitalLibrary({ activeTenant, books = [], user }) {
+  const { activeBranchId } = useBranch();
   const [activeTab, setActiveTab] = useState('catalog');
 
   const [stats, setStats] = useState({
@@ -107,7 +109,7 @@ export default function DigitalLibrary({ activeTenant, books = [], user }) {
     loadStats();
     loadDigitalBooks();
     loadLicenses();
-  }, [searchQuery]);
+  }, [searchQuery, activeBranchId]);
 
   // Handle Starting a DRM Reader Session
   const handleStartReaderSession = async (digitalBook) => {

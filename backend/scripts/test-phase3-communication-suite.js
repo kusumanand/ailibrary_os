@@ -95,6 +95,7 @@ async function runPhase3CommunicationSuite() {
     recipientEmail: 'member@demo-library.com',
     recipientPhone: '+919876543210',
     eventId: paymentEventId,
+    sync: true,
     variables: {
       user_name: 'Jane Doe',
       plan_name: 'Scholar Plus',
@@ -105,9 +106,6 @@ async function runPhase3CommunicationSuite() {
       expiry_date: '2026-12-31'
     }
   });
-
-  // Allow async dispatch queue a brief moment
-  await new Promise(r => setTimeout(r, 400));
 
   // Check delivery logs in database
   const payLogs = await pool.query(
@@ -137,6 +135,7 @@ async function runPhase3CommunicationSuite() {
     recipientEmail: 'member@demo-library.com',
     eventId: issueEventId,
     category: 'circulation',
+    sync: true,
     variables: {
       user_name: 'Jane Doe',
       book_title: 'Introduction to Algorithms',
@@ -144,7 +143,6 @@ async function runPhase3CommunicationSuite() {
       due_date: '2026-09-15'
     }
   });
-  await new Promise(r => setTimeout(r, 300));
 
   const issueLogs = await pool.query(
     `SELECT channel, status, message_body FROM communication_logs WHERE event_id = $1`,
@@ -160,12 +158,12 @@ async function runPhase3CommunicationSuite() {
     userId: memberId,
     eventId: returnEventId,
     category: 'circulation',
+    sync: true,
     variables: {
       user_name: 'Jane Doe',
       book_title: 'Introduction to Algorithms'
     }
   });
-  await new Promise(r => setTimeout(r, 300));
   const returnLogs = await pool.query(`SELECT status FROM communication_logs WHERE event_id = $1`, [returnEventId]);
   assert(returnLogs.rows.length > 0 && returnLogs.rows[0].status === 'sent', 'BOOK_RETURNED event processed successfully');
 
@@ -178,6 +176,7 @@ async function runPhase3CommunicationSuite() {
     userId: memberId,
     recipientEmail: 'member@demo-library.com',
     eventId: paymentEventId, // DUPLICATE ID
+    sync: true,
     variables: { amount: '499.00' }
   });
   await new Promise(r => setTimeout(r, 300));

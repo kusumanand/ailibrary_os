@@ -31,7 +31,9 @@ import {
   Mail
 } from 'lucide-react';
 
+import { checkTabAccess } from '../lib/rbac-config';
 import { api, downloadCsv } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 import MemberMetricsCards from './members/MemberMetricsCards';
 import MemberTable from './members/MemberTable';
 import MemberProfileDrawer from './members/MemberProfileDrawer';
@@ -45,6 +47,7 @@ import MemberCommModal from './members/MemberCommModal';
 
 
 export default function MembersModule({ activeTenant }) {
+  const { activeBranchId } = useBranch();
   const [activeSection, setActiveSection] = useState('directory'); // 'directory' | 'communication'
   const [showCommModal, setShowCommModal] = useState(null);
   const [stats, setStats] = useState({
@@ -102,14 +105,21 @@ export default function MembersModule({ activeTenant }) {
   // Fetch Dashboard Stats & Options
   const loadOptionsAndStats = async () => {
     try {
+      const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
       const [statsData, plansData, branchesData] = await Promise.all([
-        api.get('/members/dashboard').catch(() => null),
+        api.get(`/members/dashboard${branchParam}`).catch(() => null),
         api.get('/membership-plans').catch(() => []),
         api.get('/branches').catch(() => [])
       ]);
       if (statsData) setStats(statsData);
       if (Array.isArray(plansData)) setPlans(plansData);
       if (Array.isArray(branchesData)) setBranches(branchesData);
+      if (activeBranchId) {
+        setFormData(prev => ({ ...prev, branchId: activeBranchId }));
+        setBranchFilter(activeBranchId);
+      } else {
+        setBranchFilter('');
+      }
     } catch (err) {
       console.error('Failed loading member options:', err);
     }
@@ -123,6 +133,8 @@ export default function MembersModule({ activeTenant }) {
       let statusParam = statusFilter;
       if (quickFilter !== 'all') statusParam = quickFilter;
 
+      const effectiveBranch = branchFilter || activeBranchId;
+
       const queryParams = new URLSearchParams({
         page: page.toString(),
         limit: pagination.limit.toString()
@@ -130,7 +142,7 @@ export default function MembersModule({ activeTenant }) {
       if (searchQuery) queryParams.append('search', searchQuery);
       if (statusParam) queryParams.append('status', statusParam);
       if (planFilter) queryParams.append('planId', planFilter);
-      if (branchFilter) queryParams.append('branchId', branchFilter);
+      if (effectiveBranch) queryParams.append('branchId', effectiveBranch);
 
       const res = await api.get(`/members?${queryParams.toString()}`);
       if (res && Array.isArray(res.data)) {
@@ -148,14 +160,14 @@ export default function MembersModule({ activeTenant }) {
 
   useEffect(() => {
     loadOptionsAndStats();
-  }, []);
+  }, [activeBranchId]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       loadMembers(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery, statusFilter, planFilter, branchFilter, quickFilter]);
+  }, [searchQuery, statusFilter, planFilter, branchFilter, quickFilter, activeBranchId]);
 
   // Handle Fetch Member Single Profile
   const handleOpenProfile = async (memberId) => {
@@ -174,7 +186,11 @@ export default function MembersModule({ activeTenant }) {
     setFormError('');
     setIsSubmitting(true);
     try {
-      await api.post('/members', formData);
+      const payload = {
+        ...formData,
+        branchId: formData.branchId || activeBranchId || null
+      };
+      await api.post('/members', payload);
       setShowAddModal(false);
       setFormData({
         name: '', email: '', password: '', phone: '', membershipPlanId: '', branchId: '',

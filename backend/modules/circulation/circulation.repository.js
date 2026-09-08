@@ -49,7 +49,14 @@ class CirculationRepository {
     return result.rows;
   }
 
-  async listCirculation(tenantId) {
+  async listCirculation(tenantId, branchId = null) {
+    let whereClause = `WHERE cr.tenant_id = $1`;
+    const params = [tenantId];
+    if (branchId) {
+      params.push(branchId);
+      whereClause += ` AND cr.branch_id = $2`;
+    }
+
     const result = await pool.query(
       `SELECT
          cr.id, b.title AS "bookTitle", bc.barcode, u.full_name AS "memberName",
@@ -70,14 +77,21 @@ class CirculationRepository {
        JOIN books b ON b.id = bc.book_id
        JOIN users u ON u.id = cr.member_id
        LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
-       WHERE cr.tenant_id = $1
+       ${whereClause}
        ORDER BY cr.issued_at DESC`,
-      [tenantId]
+      params
     );
     return result.rows;
   }
 
-  async getOverdue(tenantId) {
+  async getOverdue(tenantId, branchId = null) {
+    let whereClause = `WHERE cr.tenant_id = $1 AND cr.status = 'issued' AND cr.due_date < CURRENT_DATE`;
+    const params = [tenantId];
+    if (branchId) {
+      params.push(branchId);
+      whereClause += ` AND cr.branch_id = $2`;
+    }
+
     const result = await pool.query(
       `SELECT
          cr.id, b.title AS "bookTitle", b.author AS "bookAuthor", bc.barcode,
@@ -92,9 +106,9 @@ class CirculationRepository {
        JOIN books b ON b.id = bc.book_id
        JOIN users u ON u.id = cr.member_id
        LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
-       WHERE cr.tenant_id = $1 AND cr.status = 'issued' AND cr.due_date < CURRENT_DATE
+       ${whereClause}
        ORDER BY cr.due_date ASC`,
-      [tenantId]
+      params
     );
     return result.rows;
   }

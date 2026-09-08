@@ -13,14 +13,15 @@ const REFRESH_SECRET = process.env.REFRESH_SECRET || crypto.randomBytes(48).toSt
 function generateTokens(user) {
   const payload = {
     userId: user.id,
-    tenantId: user.tenant_id,
+    tenantId: user.tenant_id || user.tenantId,
+    branchId: user.branch_id || user.branchId || null,
     role: user.role,
     email: user.email,
-    tier: user.subscription_tier || 'basic'
+    tier: user.subscription_tier || user.tier || 'basic'
   };
 
   const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '15m' });
-  const refreshToken = jwt.sign({ userId: user.id, tenantId: user.tenant_id }, REFRESH_SECRET, { expiresIn: '7d' });
+  const refreshToken = jwt.sign({ userId: user.id, tenantId: user.tenant_id || user.tenantId }, REFRESH_SECRET, { expiresIn: '7d' });
 
   return { accessToken, refreshToken };
 }
@@ -70,13 +71,33 @@ function authenticateToken(req, res, next) {
       return res.status(401).json({ code: 'INVALID_TOKEN', error: 'Your session has expired. Please log in again.' });
     }
     req.user = decoded;
+    req.branchId = decoded.branchId || decoded.branch_id || null;
     next();
   });
 }
 
 function enforceTenantIsolation(req, res, next) {
-  const headerTenant = req.headers['x-tenant-id'];
-  const isSuperAdmin = req.user && req.user.role === 'super_admin';
+  const headerTenant = req.headers?.['x-tenant-id'];
+  const rawBranch = req.headers?.['x-branch-id'] || req.query?.branchId || (req.body && req.body.branchId);
+  const parsedBranch = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined' && rawBranch !== 'null') ? rawBranch : null;
+
+  const userRole = req.user?.role;
+  const isSuperAdmin = userRole === 'super_admin';
+  const isBranchScopedStaff = ['librarian', 'assistant_librarian'].includes(userRole);
+
+  // Librarian & Assistant Librarian branch lockdown
+  if (isBranchScopedStaff) {
+    const assignedBranchId = req.user?.branchId || req.user?.branch_id || null;
+    if (parsedBranch && assignedBranchId && parsedBranch !== assignedBranchId) {
+      return res.status(403).json({
+        code: 'FORBIDDEN_BRANCH_ACCESS',
+        error: 'You do not have permission to access branches other than your assigned branch.'
+      });
+    }
+    req.branchId = assignedBranchId;
+  } else {
+    req.branchId = parsedBranch;
+  }
 
   // Super admin operates at platform level (no tenant). They may pass an
   // explicit x-tenant-id header to scope a query to a specific tenant.
@@ -85,11 +106,12 @@ function enforceTenantIsolation(req, res, next) {
     return next();
   }
 
-  if (req.user && req.user.tenantId) {
-    if (headerTenant && headerTenant !== req.user.tenantId) {
+  if (req.user && (req.user.tenantId || req.user.tenant_id)) {
+    const userTenantId = req.user.tenantId || req.user.tenant_id;
+    if (headerTenant && headerTenant !== userTenantId) {
       return res.status(403).json({ error: 'You do not have permission to access another library\'s data.' });
     }
-    req.tenantId = req.user.tenantId;
+    req.tenantId = userTenantId;
     return next();
   }
 

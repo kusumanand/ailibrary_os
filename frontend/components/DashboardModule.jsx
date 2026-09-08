@@ -1,6 +1,7 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 import {
   RefreshCw,
   BookOpen,
@@ -58,9 +59,9 @@ function getGreeting() {
 }
 
 export default function DashboardModule({ user, activeTenant, onNavigate, setActiveTab }) {
+  const { branches: ctxBranches, activeBranchId, setActiveBranchId, isBranchLocked } = useBranch();
   const [data, setData] = useState(null);
   const [range, setRange] = useState('30d');
-  const [selectedBranch, setSelectedBranch] = useState('all');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -90,14 +91,14 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
     setLoading(true);
     setError('');
     try {
-      const branchParam = selectedBranch !== 'all' ? `&branchId=${selectedBranch}` : '';
+      const branchParam = activeBranchId && activeBranchId !== 'all' ? `&branchId=${activeBranchId}` : '';
       setData(await api.get(`/dashboard?range=${range}${branchParam}`));
     } catch {
       setError('Unable to load dashboard intelligence.');
     } finally {
       setLoading(false);
     }
-  }, [range, selectedBranch]);
+  }, [range, activeBranchId]);
 
   useEffect(() => {
     load();
@@ -214,17 +215,23 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
         {/* Global Controls - Sleek Horizontal Toolbar */}
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0 bg-slate-100/80 dark:bg-white/5 p-1.5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-inner">
           {/* Branch Filter */}
-          {d.branches && d.branches.length > 0 && (
-            <select
-              value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-              className="h-8 text-xs py-1 px-3 rounded-xl bg-white dark:bg-[#0b1120] text-slate-800 dark:text-slate-200 font-bold border border-slate-200 dark:border-slate-700 shadow-sm outline-none cursor-pointer"
-            >
-              <option value="all">🏢 All Branches</option>
-              {d.branches.map((b) => (
-                <option key={b.id} value={b.id}>🏢 {b.name}</option>
-              ))}
-            </select>
+          {(ctxBranches?.length > 0 || d.branches?.length > 0) && (
+            isBranchLocked || ['librarian', 'assistant_librarian'].includes(data?.role || user?.role) ? (
+              <div className="h-8 text-xs py-1 px-3 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold border border-purple-500/20 shadow-xs flex items-center gap-1">
+                <span>🏢 {(ctxBranches || d.branches || []).find(b => b.id === activeBranchId)?.name || 'Assigned Branch'}</span>
+              </div>
+            ) : (
+              <select
+                value={activeBranchId || 'all'}
+                onChange={(e) => setActiveBranchId(e.target.value === 'all' ? '' : e.target.value)}
+                className="h-8 text-xs py-1 px-3 rounded-xl bg-white dark:bg-[#0b1120] text-slate-800 dark:text-slate-200 font-bold border border-slate-200 dark:border-slate-700 shadow-sm outline-none cursor-pointer"
+              >
+                <option value="all">🏢 All Branches Context</option>
+                {(ctxBranches?.length > 0 ? ctxBranches : d.branches).map((b) => (
+                  <option key={b.id} value={b.id}>🏢 {b.name}</option>
+                ))}
+              </select>
+            )
           )}
 
           {/* Date Range Selector */}

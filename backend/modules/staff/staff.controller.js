@@ -10,7 +10,8 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 class StaffController {
   async getDashboard(req, res) {
     try {
-      const data = await staffService.getDashboard(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const data = await staffService.getDashboard(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('Staff dashboard error:', err);
@@ -74,7 +75,9 @@ class StaffController {
 
   async listInvitations(req, res) {
     try {
-      const rows = await staffService.listInvitations(req.tenantId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const rows = await staffService.listInvitations(req.tenantId, branchId);
       res.json(rows);
     } catch (err) {
       console.error('List staff invitations error:', err);
@@ -99,7 +102,7 @@ class StaffController {
         name,
         email,
         role,
-        branchId,
+        branchId: branchId || req.branchId || null,
         ipAddress: req.ip
       });
       res.status(201).json(invitation);
@@ -150,7 +153,9 @@ class StaffController {
 
   async getActivity(req, res) {
     try {
-      const rows = await staffService.getActivity(req.tenantId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const rows = await staffService.getActivity(req.tenantId, branchId);
       res.json(rows);
     } catch (err) {
       console.error('Staff activity error:', err);
@@ -178,7 +183,7 @@ class StaffController {
         limit: req.query.limit,
         search: req.query.search || req.query.q,
         roleFilter: req.query.role,
-        branchFilter: req.query.branchId,
+        branchFilter: req.query.branchId || req.branchId || null,
         statusFilter: req.query.status
       });
       res.json(result);
@@ -224,7 +229,7 @@ class StaffController {
         phoneNumber,
         password,
         role,
-        branchId,
+        branchId: branchId || req.branchId || null,
         branchIds,
         ipAddress: req.ip
       });

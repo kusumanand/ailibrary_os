@@ -13,7 +13,8 @@ const {
 class BooksController {
   async getDashboard(req, res) {
     try {
-      const metrics = await booksService.getDashboardMetrics(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const metrics = await booksService.getDashboardMetrics(req.tenantId, branchId);
       res.json(metrics);
     } catch (err) {
       console.error('Book catalog dashboard error:', err);
@@ -126,7 +127,7 @@ class BooksController {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
     const search = (req.query.search || req.query.q || '').trim();
     const category = (req.query.category || '').trim();
-    const branchId = (req.query.branchId || '').trim();
+    const branchId = (req.query.branchId || req.branchId || '').trim();
 
     try {
       const catalog = await booksService.getBooksCatalog(req.tenantId, {
@@ -170,10 +171,15 @@ class BooksController {
     }
 
     try {
+      const bookData = { ...parsed.data };
+      if (!bookData.branchId && req.branchId) {
+        bookData.branchId = req.branchId;
+      }
+
       const result = await booksService.createBook({
         tenantId: req.tenantId,
         userId: req.user.userId,
-        data: parsed.data,
+        data: bookData,
         ipAddress: req.ip
       });
 
@@ -223,11 +229,16 @@ class BooksController {
     }
 
     try {
+      const copyData = { ...parsed.data };
+      if (!copyData.branchId && req.branchId) {
+        copyData.branchId = req.branchId;
+      }
+
       const result = await booksService.addCopies({
         tenantId: req.tenantId,
         userId: req.user.userId,
         bookId: req.params.id,
-        data: parsed.data,
+        data: copyData,
         ipAddress: req.ip
       });
 

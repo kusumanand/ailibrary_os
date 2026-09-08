@@ -11,23 +11,27 @@ export default function GuestAddModal({
   setForm,
   submitting,
   onClose,
-  onSubmit
+  onSubmit,
+  branches,
+  activeBranchId
 }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto">
+      <div className="w-full max-w-lg max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="px-6 py-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
           <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
             <UserPlus size={18} className="text-purple-600" /> Register Walk-in Visitor
           </h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+          <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="space-y-3 text-xs">
+        {/* Scrollable Form Body */}
+        <form id="guest-add-form" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3 text-xs">
           <div>
             <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Full Name *</label>
             <input
@@ -40,7 +44,7 @@ export default function GuestAddModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Email Address</label>
               <input
@@ -63,7 +67,7 @@ export default function GuestAddModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Visitor Type</label>
               <select
@@ -90,6 +94,22 @@ export default function GuestAddModal({
             </div>
           </div>
 
+          {branches && branches.length > 0 && (
+            <div>
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Assigned Branch</label>
+              <select
+                value={form.branchId || activeBranchId || ''}
+                onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+                className="input-field text-xs w-full font-bold"
+              >
+                <option value="">Select Branch (Defaults to Active Branch)</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Purpose of Visit *</label>
             <input
@@ -101,16 +121,17 @@ export default function GuestAddModal({
               className="input-field text-xs w-full"
             />
           </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button type="button" onClick={onClose} className="btn btn-secondary text-xs rounded-xl">
-              Cancel
-            </button>
-            <button type="submit" disabled={submitting} className="btn btn-primary text-xs rounded-xl">
-              {submitting ? 'Registering...' : 'Register Visitor'}
-            </button>
-          </div>
         </form>
+
+        {/* Fixed Footer */}
+        <div className="px-6 py-4 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070d19]/60 shrink-0">
+          <button type="button" onClick={onClose} className="btn btn-secondary text-xs rounded-xl">
+            Cancel
+          </button>
+          <button type="submit" form="guest-add-form" disabled={submitting} className="btn btn-primary text-xs rounded-xl">
+            {submitting ? 'Registering...' : 'Register Visitor'}
+          </button>
+        </div>
       </div>
     </div>
   );

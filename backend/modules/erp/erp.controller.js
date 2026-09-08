@@ -7,7 +7,8 @@ const erpService = require('./erp.service');
 class ErpController {
   async getDashboard(req, res) {
     try {
-      const data = await erpService.getDashboard(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const data = await erpService.getDashboard(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('ERP dashboard error:', err);
@@ -56,7 +57,8 @@ class ErpController {
 
   async listAcquisitions(req, res) {
     try {
-      const acquisitions = await erpService.listAcquisitions(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const acquisitions = await erpService.listAcquisitions(req.tenantId, branchId);
       res.json(acquisitions);
     } catch (err) {
       console.error('List acquisition requests error:', err);
@@ -79,7 +81,7 @@ class ErpController {
         estimatedUnitCost,
         priority,
         reason,
-        branchId
+        branchId: branchId || req.branchId
       });
       res.status(201).json(acquisition);
     } catch (err) {
@@ -107,7 +109,8 @@ class ErpController {
 
   async listPurchaseOrders(req, res) {
     try {
-      const orders = await erpService.listPurchaseOrders(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const orders = await erpService.listPurchaseOrders(req.tenantId, branchId);
       res.json(orders);
     } catch (err) {
       console.error('List purchase orders error:', err);
@@ -128,7 +131,7 @@ class ErpController {
         description,
         amount,
         totalAmount,
-        branchId,
+        branchId: branchId || req.branchId || null,
         expectedDeliveryDate,
         budgetId,
         budgetCategory

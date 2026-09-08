@@ -74,10 +74,10 @@ class ShelvesService {
     return filtered;
   }
 
-  async getHierarchy(tenantId) {
+  async getHierarchy(tenantId, branchId = null) {
     const [branches, shelves] = await Promise.all([
       shelvesRepository.getBranchesForHierarchy(tenantId),
-      shelvesRepository.getShelvesForHierarchy(tenantId)
+      shelvesRepository.getShelvesForHierarchy(tenantId, branchId)
     ]);
 
     return branches.map((branch) => {

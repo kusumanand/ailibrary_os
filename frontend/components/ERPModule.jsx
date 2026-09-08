@@ -31,6 +31,7 @@ import {
   Info
 } from 'lucide-react';
 import { api, downloadCsv } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 import BudgetAllocationTab from './erp/BudgetAllocationTab';
 import ErpMetricsCards from './erp/ErpMetricsCards';
 import ErpOverviewTab from './erp/ErpOverviewTab';
@@ -73,6 +74,7 @@ const CURRENCY_SYMBOLS = {
 };
 
 export default function ERPModule({ activeTenant, activeRole, onNavigate = () => {} }) {
+  const { activeBranchId } = useBranch();
   const [activeTab, setActiveTab] = useState('overview');
 
   const canManage = ['tenant_admin', 'super_admin', 'librarian'].includes((activeRole || '').toLowerCase());
@@ -141,13 +143,14 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
   const loadDashboard = async () => {
     setIsLoading(true);
     try {
+      const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
       const [dashRes, pubRes, acqRes, poRes, bRes, invRes, brRes] = await Promise.all([
-        api.get('/erp/dashboard').catch(() => null),
+        api.get(`/erp/dashboard${branchParam}`).catch(() => null),
         api.get('/erp/publishers').catch(() => []),
-        api.get('/erp/acquisitions').catch(() => []),
-        api.get('/erp/purchase-orders').catch(() => []),
-        api.get('/erp/budgets').catch(() => []),
-        api.get('/erp/invoices').catch(() => []),
+        api.get(`/erp/acquisitions${branchParam}`).catch(() => []),
+        api.get(`/erp/purchase-orders${branchParam}`).catch(() => []),
+        api.get(`/erp/budgets${branchParam}`).catch(() => []),
+        api.get(`/erp/invoices${branchParam}`).catch(() => []),
         api.get('/branches').catch(() => [])
       ]);
 
@@ -158,6 +161,10 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       if (Array.isArray(bRes)) setBudgets(bRes);
       if (Array.isArray(invRes)) setInvoices(invRes);
       if (Array.isArray(brRes)) setBranches(brRes);
+
+      if (activeBranchId) {
+        setBudgetForm(prev => ({ ...prev, branchId: activeBranchId, scope: 'branch' }));
+      }
     } catch (err) {
       setError(err.message || 'Failed to load ERP metrics');
     } finally {
@@ -167,7 +174,7 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
 
   useEffect(() => {
     loadDashboard();
-  }, []);
+  }, [activeBranchId]);
 
   const fetchBudgets = async () => {
     try {

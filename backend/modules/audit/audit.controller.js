@@ -8,7 +8,8 @@ const { ROLE_PERMISSIONS, normalizeRole } = require('../../middleware/rbac');
 class AuditController {
   async getDashboard(req, res) {
     try {
-      const data = await auditService.getDashboard(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const data = await auditService.getDashboard(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('Security dashboard error:', err);
@@ -22,7 +23,8 @@ class AuditController {
       return res.status(403).json({ error: 'Missing required permission: PLATFORM_AUDIT_LOGS' });
     }
 
-    const { tab, module: modFilter, severity, search } = req.query;
+    const { tab, module: modFilter, severity, search, branchId: queryBranchId } = req.query;
+    const branchId = queryBranchId || req.branchId || null;
 
     try {
       const logs = await auditService.listLogs({
@@ -31,7 +33,8 @@ class AuditController {
         tab,
         modFilter,
         severity,
-        search
+        search,
+        branchId
       });
       res.json(logs);
     } catch (err) {

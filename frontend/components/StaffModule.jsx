@@ -30,7 +30,9 @@ import {
   Check,
   Sparkles
 } from 'lucide-react';
+import { checkTabAccess } from '../lib/rbac-config';
 import { api, downloadCsv } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 import StaffMetricsCards from './staff/StaffMetricsCards';
 import StaffDirectoryTable from './staff/StaffDirectoryTable';
 import StaffInvitationsTable from './staff/StaffInvitationsTable';
@@ -48,6 +50,7 @@ const STAFF_ROLES = [
 ];
 
 export default function StaffModule({ currentUserId }) {
+  const { activeBranchId } = useBranch();
   const [activeTab, setActiveTab] = useState('directory'); // directory, invitations, roles, activity
 
   const [stats, setStats] = useState({
@@ -101,8 +104,9 @@ export default function StaffModule({ currentUserId }) {
   // Fetch Dashboard Stats & Master Lists
   const loadOptionsAndStats = async () => {
     try {
+      const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
       const [statsData, branchesData, rolesData] = await Promise.all([
-        api.get('/staff/dashboard').catch(() => null),
+        api.get(`/staff/dashboard${branchParam}`).catch(() => null),
         api.get('/branches').catch(() => []),
         api.get('/staff/roles-permissions').catch(() => ({ roles: [], allPermissions: [] }))
       ]);
@@ -110,6 +114,12 @@ export default function StaffModule({ currentUserId }) {
       if (Array.isArray(branchesData)) setBranches(branchesData);
       if (rolesData?.roles) setRolesMatrix(rolesData.roles);
       if (Array.isArray(rolesData?.allPermissions)) setAllPermissions(rolesData.allPermissions);
+      if (activeBranchId) {
+        setFormData(prev => ({ ...prev, branchId: activeBranchId, branchIds: [activeBranchId] }));
+        setBranchFilter(activeBranchId);
+      } else {
+        setBranchFilter('');
+      }
     } catch (err) {
       console.error('Failed loading staff options:', err);
     }
@@ -120,13 +130,14 @@ export default function StaffModule({ currentUserId }) {
     setIsLoading(true);
     setError('');
     try {
+      const effectiveBranch = branchFilter || activeBranchId;
       const queryParams = new URLSearchParams({
         page: page.toString(),
         limit: pagination.limit.toString()
       });
       if (searchQuery) queryParams.append('search', searchQuery);
       if (roleFilter) queryParams.append('role', roleFilter);
-      if (branchFilter) queryParams.append('branchId', branchFilter);
+      if (effectiveBranch) queryParams.append('branchId', effectiveBranch);
       if (statusFilter) queryParams.append('status', statusFilter);
 
       const res = await api.get(`/staff?${queryParams.toString()}`);
@@ -146,7 +157,8 @@ export default function StaffModule({ currentUserId }) {
   // Fetch Invitations
   const loadInvitations = async () => {
     try {
-      const res = await api.get('/staff/invitations');
+      const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
+      const res = await api.get(`/staff/invitations${branchParam}`);
       if (Array.isArray(res)) setInvitations(res);
     } catch (err) {
       console.error('Failed loading invitations:', err);
@@ -156,7 +168,8 @@ export default function StaffModule({ currentUserId }) {
   // Fetch Activity Logs
   const loadActivities = async () => {
     try {
-      const res = await api.get('/staff/activity');
+      const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
+      const res = await api.get(`/staff/activity${branchParam}`);
       if (Array.isArray(res)) setActivities(res);
     } catch (err) {
       console.error('Failed loading staff activity:', err);
@@ -165,13 +178,13 @@ export default function StaffModule({ currentUserId }) {
 
   useEffect(() => {
     loadOptionsAndStats();
-  }, []);
+  }, [activeBranchId]);
 
   useEffect(() => {
     if (activeTab === 'directory') loadStaff(1);
     if (activeTab === 'invitations') loadInvitations();
     if (activeTab === 'activity') loadActivities();
-  }, [activeTab, searchQuery, roleFilter, branchFilter, statusFilter]);
+  }, [activeTab, searchQuery, roleFilter, branchFilter, statusFilter, activeBranchId]);
 
   // Open Single Staff Profile Drawer
   const handleOpenProfile = async (staffId) => {

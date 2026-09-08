@@ -10,8 +10,8 @@ const { logAction } = require('../../utils/audit');
  * Single Responsibility: Staff domain operations, permissions matrix configuration, invitations, and audit logging.
  */
 class StaffService {
-  async getDashboard(tenantId) {
-    const row = await staffRepository.getDashboardMetrics(tenantId);
+  async getDashboard(tenantId, branchId = null) {
+    const row = await staffRepository.getDashboardMetrics(tenantId, branchId);
     return {
       totalStaff: parseInt(row.totalStaff, 10) || 0,
       activeStaff: parseInt(row.activeStaff, 10) || 0,
@@ -144,8 +144,8 @@ class StaffService {
     return { message: `Permissions for ${role} have been reset to system defaults.` };
   }
 
-  async listInvitations(tenantId) {
-    return staffRepository.getInvitations(tenantId);
+  async listInvitations(tenantId, branchId = null) {
+    return staffRepository.getInvitations(tenantId, branchId);
   }
 
   async inviteStaff({ tenantId, user, name, email, role, branchId, ipAddress }) {
@@ -186,8 +186,8 @@ class StaffService {
     return staffRepository.revokeInvitation({ tenantId, id });
   }
 
-  async getActivity(tenantId) {
-    return staffRepository.getActivity(tenantId);
+  async getActivity(tenantId, branchId = null) {
+    return staffRepository.getActivity(tenantId, branchId);
   }
 
   async exportCsv(tenantId) {

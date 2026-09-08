@@ -7,7 +7,9 @@ const guestService = require('./guests.service');
 class GuestController {
   async getMetrics(req, res, next) {
     try {
-      const metrics = await guestService.getMetrics(req.tenantId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const metrics = await guestService.getMetrics(req.tenantId, effectiveBranchId);
       res.json(metrics);
     } catch (err) {
       next(err);
@@ -17,7 +19,8 @@ class GuestController {
   async listVisitors(req, res, next) {
     try {
       const { search, status, guestType, branchId, page, limit } = req.query;
-      const effectiveBranchId = branchId || (['librarian', 'assistant_librarian'].includes(req.user?.role) ? req.branchId : null);
+      const rawBranch = branchId || req.branchId || null;
+      const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
 
       const data = await guestService.listVisitors({
         tenantId: req.tenantId,
@@ -37,7 +40,7 @@ class GuestController {
 
   async registerVisitor(req, res, next) {
     try {
-      const effectiveBranchId = req.body.branchId || (['librarian', 'assistant_librarian'].includes(req.user?.role) ? req.branchId : null);
+      const effectiveBranchId = req.body.branchId || req.branchId || null;
       const guest = await guestService.registerWalkIn(req.tenantId, req.user.userId, {
         ...req.body,
         branchId: effectiveBranchId
@@ -151,7 +154,9 @@ class GuestController {
   // Sub-routes: Visits
   async listVisits(req, res, next) {
     try {
-      const visits = await guestService.listVisits(req.tenantId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const visits = await guestService.listVisits(req.tenantId, effectiveBranchId);
       res.json({ visits });
     } catch (err) {
       next(err);
@@ -182,7 +187,9 @@ class GuestController {
   // Sub-routes: Requests
   async listRequests(req, res, next) {
     try {
-      const requests = await guestService.listRequests(req.tenantId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const requests = await guestService.listRequests(req.tenantId, effectiveBranchId);
       res.json({ requests });
     } catch (err) {
       next(err);
@@ -213,7 +220,9 @@ class GuestController {
   // Sub-routes: Enquiries
   async listEnquiries(req, res, next) {
     try {
-      const enquiries = await guestService.listEnquiries(req.tenantId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const enquiries = await guestService.listEnquiries(req.tenantId, effectiveBranchId);
       res.json({ enquiries });
     } catch (err) {
       next(err);

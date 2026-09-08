@@ -3,30 +3,34 @@ const pool = require('../../db/pool');
 const scalar = async (sql, params) => (await pool.query(sql, params)).rows[0];
 
 async function tenantOverview(tenantId, branchId = null) {
-  const branchFilter = branchId ? `AND branch_id = '${branchId}'` : '';
-  const branchFilterBc = branchId ? `AND bc.branch_id = '${branchId}'` : '';
+  const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+  const bId = isUuid ? branchId : null;
+  const bFilter = bId ? `AND branch_id = '${bId}'` : '';
+  const bFilterCr = bId ? `AND branch_id = '${bId}'` : '';
+  const bFilterU = bId ? `AND (branch_id = '${bId}' OR EXISTS (SELECT 1 FROM user_branch_access uba WHERE uba.user_id = users.id AND uba.branch_id = '${bId}'))` : '';
+  const bFilterStaff = bId ? `AND (branch_id = '${bId}' OR EXISTS (SELECT 1 FROM user_branch_access uba WHERE uba.user_id = users.id AND uba.branch_id = '${bId}'))` : '';
 
   const row = await scalar(`SELECT
-    (SELECT COUNT(*) FROM books WHERE tenant_id=$1) AS "totalBooks",
-    (SELECT COUNT(*) FROM users WHERE tenant_id=$1 AND role='member') AS "totalMembers",
-    (SELECT COUNT(*) FROM users WHERE tenant_id=$1 AND role='member' AND EXISTS (SELECT 1 FROM circulation_records cr WHERE cr.tenant_id=$1 AND cr.member_id=users.id AND cr.status IN ('issued','overdue'))) AS "activeMembers",
-    (SELECT COUNT(*) FROM book_copies WHERE tenant_id=$1 AND status='issued' ${branchFilter}) AS "booksIssued",
-    (SELECT COUNT(*) FROM circulation_records WHERE tenant_id=$1 AND status IN ('issued','overdue') AND due_date<CURRENT_DATE) AS "overdueBooks",
-    (SELECT COUNT(*) FROM book_copies WHERE tenant_id=$1 AND status='available' ${branchFilter}) AS "availableBooks",
-    (SELECT COUNT(*) FROM reservations WHERE tenant_id=$1 AND status IN ('pending','approved')) AS reservations,
-    (SELECT COALESCE(SUM(GREATEST(fine_amount-fine_paid,0)),0) FROM circulation_records WHERE tenant_id=$1) AS "outstandingFines",
-    (SELECT COALESCE(SUM(fine_paid),0) FROM circulation_records WHERE tenant_id=$1) AS "collectedFines",
-    (SELECT COUNT(*) FROM users WHERE tenant_id=$1 AND role IN ('tenant_admin','librarian','assistant_librarian')) AS "totalStaff",
+    (SELECT COUNT(*) FROM books WHERE tenant_id=$1 ${bId ? `AND EXISTS (SELECT 1 FROM book_copies bc WHERE bc.book_id = books.id AND bc.branch_id = '${bId}')` : ''}) AS "totalBooks",
+    (SELECT COUNT(*) FROM users WHERE tenant_id=$1 AND role='member' ${bFilterU}) AS "totalMembers",
+    (SELECT COUNT(*) FROM users WHERE tenant_id=$1 AND role='member' ${bFilterU} AND EXISTS (SELECT 1 FROM circulation_records cr WHERE cr.tenant_id=$1 AND cr.member_id=users.id AND cr.status IN ('issued','overdue') ${bFilterCr})) AS "activeMembers",
+    (SELECT COUNT(*) FROM book_copies WHERE tenant_id=$1 AND status='issued' ${bFilter}) AS "booksIssued",
+    (SELECT COUNT(*) FROM circulation_records WHERE tenant_id=$1 AND status IN ('issued','overdue') AND due_date<CURRENT_DATE ${bFilterCr}) AS "overdueBooks",
+    (SELECT COUNT(*) FROM book_copies WHERE tenant_id=$1 AND status='available' ${bFilter}) AS "availableBooks",
+    (SELECT COUNT(*) FROM reservations WHERE tenant_id=$1 AND status IN ('pending','approved') ${bId ? `AND EXISTS (SELECT 1 FROM book_copies bc_res WHERE bc_res.book_id = reservations.book_id AND bc_res.branch_id = '${bId}')` : ''}) AS reservations,
+    (SELECT COALESCE(SUM(GREATEST(fine_amount-fine_paid,0)),0) FROM circulation_records WHERE tenant_id=$1 ${bFilterCr}) AS "outstandingFines",
+    (SELECT COALESCE(SUM(fine_paid),0) FROM circulation_records WHERE tenant_id=$1 ${bFilterCr}) AS "collectedFines",
+    (SELECT COUNT(*) FROM users WHERE tenant_id=$1 AND role IN ('tenant_admin','librarian','assistant_librarian') ${bFilterStaff}) AS "totalStaff",
     (SELECT COUNT(*) FROM branches WHERE tenant_id=$1) AS "totalBranches",
-    (SELECT COUNT(*) FROM guest_visitors WHERE tenant_id=$1 ${branchFilter}) AS "totalGuests",
-    (SELECT COUNT(*) FROM guest_visitors WHERE tenant_id=$1 AND DATE(created_at)=CURRENT_DATE) AS "newGuestsToday",
-    (SELECT COUNT(*) FROM guest_visits WHERE tenant_id=$1 AND DATE(check_in_time)=CURRENT_DATE) AS "todayVisits",
-    (SELECT COUNT(*) FROM guest_requests WHERE tenant_id=$1 AND status IN ('new','pending','under_review')) AS "pendingGuestRequests",
-    (SELECT COUNT(*) FROM guest_enquiries WHERE tenant_id=$1 AND status IN ('new','assigned','in_progress')) AS "openGuestEnquiries",
-    (SELECT COUNT(*) FROM purchase_orders WHERE tenant_id=$1 AND status='pending_approval') AS "pendingPurchaseOrders",
-    (SELECT COALESCE(SUM(allocated_amount),0) FROM fiscal_budgets WHERE tenant_id=$1 AND is_active=true) AS "currentBudget",
-    (SELECT COALESCE(SUM(spent_amount),0) FROM fiscal_budgets WHERE tenant_id=$1 AND is_active=true) AS "budgetSpent",
-    (SELECT COUNT(*) FROM circulation_events WHERE tenant_id=$1 AND created_at::date=CURRENT_DATE) AS "todayTransactions"`, [tenantId]);
+    (SELECT COUNT(*) FROM guest_visitors WHERE tenant_id=$1 ${bFilter}) AS "totalGuests",
+    (SELECT COUNT(*) FROM guest_visitors WHERE tenant_id=$1 AND DATE(created_at)=CURRENT_DATE ${bFilter}) AS "newGuestsToday",
+    (SELECT COUNT(*) FROM guest_visits WHERE tenant_id=$1 AND DATE(check_in_time)=CURRENT_DATE ${bFilter}) AS "todayVisits",
+    (SELECT COUNT(*) FROM guest_requests WHERE tenant_id=$1 AND status IN ('new','pending','under_review') ${bFilter}) AS "pendingGuestRequests",
+    (SELECT COUNT(*) FROM guest_enquiries WHERE tenant_id=$1 AND status IN ('new','assigned','in_progress') ${bFilter}) AS "openGuestEnquiries",
+    (SELECT COUNT(*) FROM purchase_orders WHERE tenant_id=$1 AND status='pending_approval' ${bFilter}) AS "pendingPurchaseOrders",
+    (SELECT COALESCE(SUM(allocated_amount),0) FROM fiscal_budgets WHERE tenant_id=$1 AND is_active=true ${bFilter}) AS "currentBudget",
+    (SELECT COALESCE(SUM(spent_amount),0) FROM fiscal_budgets WHERE tenant_id=$1 AND is_active=true ${bFilter}) AS "budgetSpent",
+    (SELECT COUNT(*) FROM circulation_events WHERE tenant_id=$1 AND created_at::date=CURRENT_DATE ${bId ? `AND EXISTS (SELECT 1 FROM circulation_records cr_ev WHERE cr_ev.id = circulation_events.circulation_id AND cr_ev.branch_id = '${bId}')` : ''}) AS "todayTransactions"`, [tenantId]);
 
   if (!row) return {};
   return {

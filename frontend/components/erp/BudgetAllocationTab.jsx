@@ -291,58 +291,64 @@ export default function BudgetAllocationTab({
 
       {/* Modal 1: Create Budget Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-5 my-8">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto">
+          <div className="w-full max-w-3xl bg-white dark:bg-[#111a30] rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-[#1e293b] shadow-2xl flex flex-col max-h-[90vh] my-auto overflow-hidden">
+            {/* Fixed Header */}
+            <div className="flex justify-between items-center px-5 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <div>
                 <h3 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
                   <DollarSign className="text-purple-600" size={20} /> Create Fiscal Acquisition Budget
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">Setup fiscal year envelopes, currency, departmental allocations & approvals</p>
               </div>
-              <button type="button" onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            {budgetFormError && (
-              <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
-                <AlertTriangle size={15} /> {budgetFormError}
-              </div>
-            )}
+            {/* Scrollable Form Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
+              {budgetFormError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+                  <AlertTriangle size={15} /> {budgetFormError}
+                </div>
+              )}
 
-            <div className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block font-bold mb-1">Budget Name *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Budget Name *</label>
                   <input
                     type="text"
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="e.g. Library Acquisition Budget 2026-27"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] font-semibold"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold mb-1">Budget Code *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Budget Code *</label>
                   <input
                     type="text"
                     required
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value })}
                     placeholder="ACQ-2026-27"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] font-mono font-bold"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-purple-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold mb-1">Fiscal Year *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Fiscal Year *</label>
                   <select
                     value={form.fiscalYear}
                     onChange={(e) => setForm({ ...form, fiscalYear: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] font-bold"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-purple-500"
                   >
                     <option value="2026-2027">2026–2027 (1 Apr 2026 – 31 Mar 2027)</option>
                     <option value="2025-2026">2025–2026</option>
@@ -350,11 +356,11 @@ export default function BudgetAllocationTab({
                 </div>
 
                 <div>
-                  <label className="block font-bold mb-1">Currency *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Currency *</label>
                   <select
                     value={form.currency}
                     onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] font-bold"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-purple-500"
                   >
                     <option value="INR">INR (₹ Indian Rupee)</option>
                     <option value="USD">USD ($ US Dollar)</option>
@@ -362,7 +368,7 @@ export default function BudgetAllocationTab({
                 </div>
 
                 <div>
-                  <label className="block font-bold mb-1">Total Budget Envelope *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Total Budget Envelope *</label>
                   <input
                     type="number"
                     min="1"
@@ -371,7 +377,7 @@ export default function BudgetAllocationTab({
                     value={form.totalBudget}
                     onChange={(e) => setForm({ ...form, totalBudget: e.target.value })}
                     placeholder="500000.00"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] font-mono font-bold"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-purple-500"
                   />
                 </div>
               </div>
@@ -385,7 +391,7 @@ export default function BudgetAllocationTab({
                   <button
                     type="button"
                     onClick={handleAddAllocationRow}
-                    className="text-xs text-purple-600 hover:underline font-bold flex items-center gap-1"
+                    className="text-xs text-purple-600 dark:text-purple-400 hover:underline font-bold flex items-center gap-1"
                   >
                     <Plus size={14} /> Add Category
                   </button>
@@ -399,20 +405,20 @@ export default function BudgetAllocationTab({
                         placeholder="Category Name (e.g. Books, Journals)"
                         value={a.category}
                         onChange={(e) => handleAllocationChange(idx, 'category', e.target.value)}
-                        className="flex-1 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]"
+                        className="flex-1 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
                       />
                       <input
                         type="number"
                         placeholder="Amount"
                         value={a.allocatedAmount}
                         onChange={(e) => handleAllocationChange(idx, 'allocatedAmount', e.target.value)}
-                        className="w-36 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] font-mono"
+                        className="w-36 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-purple-500"
                       />
                       {form.allocations.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveAllocationRow(idx)}
-                          className="p-2 text-rose-500 hover:text-rose-700"
+                          className="p-2 text-rose-500 hover:text-rose-700 transition"
                         >
                           <Trash2 size={16} />
                         </button>
@@ -423,11 +429,12 @@ export default function BudgetAllocationTab({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            {/* Sticky Action Footer */}
+            <div className="flex items-center justify-end gap-2.5 px-5 py-4 border-t border-slate-100 dark:border-slate-800 shrink-0 bg-slate-50/50 dark:bg-[#0b1329]/50">
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
               >
                 Cancel
               </button>
@@ -435,7 +442,7 @@ export default function BudgetAllocationTab({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => handleSave('draft')}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition"
               >
                 Save Draft
               </button>
@@ -443,7 +450,7 @@ export default function BudgetAllocationTab({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => handleSave('pending_approval')}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white flex items-center gap-1.5"
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white flex items-center gap-1.5 shadow-md hover:from-purple-500 hover:to-indigo-500 transition disabled:opacity-50"
               >
                 <Send size={14} /> Submit for Approval
               </button>
@@ -454,72 +461,84 @@ export default function BudgetAllocationTab({
 
       {/* Modal 2: Budget Detail Modal */}
       {selectedBudgetDetail && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-5 my-8">
-            <div className="flex justify-between items-start border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto">
+          <div className="w-full max-w-3xl bg-white dark:bg-[#111a30] rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-[#1e293b] shadow-2xl flex flex-col max-h-[90vh] my-auto overflow-hidden">
+            {/* Fixed Header */}
+            <div className="flex justify-between items-start px-5 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">{selectedBudgetDetail.name}</h3>
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                    selectedBudgetDetail.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    selectedBudgetDetail.status === 'active' ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
                   }`}>
                     {selectedBudgetDetail.status?.replace('_', ' ')}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  Code: <span className="font-mono font-bold text-purple-600">{selectedBudgetDetail.code}</span> | FY: {selectedBudgetDetail.fiscalYear}
+                  Code: <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{selectedBudgetDetail.code}</span> | FY: {selectedBudgetDetail.fiscalYear}
                 </p>
               </div>
-              <button type="button" onClick={() => setSelectedBudgetDetail(null)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                onClick={() => setSelectedBudgetDetail(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
                 <X size={20} />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0b1329] border">
-                <p className="text-[10px] font-bold text-slate-500 uppercase">Total Budget</p>
-                <p className="text-sm font-extrabold font-mono mt-0.5">{formatCurrency(selectedBudgetDetail.totalBudget, selectedBudgetDetail.currency)}</p>
-              </div>
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0b1329] border">
-                <p className="text-[10px] font-bold text-purple-600 uppercase">Committed</p>
-                <p className="text-sm font-extrabold font-mono text-purple-600 mt-0.5">{formatCurrency(selectedBudgetDetail.committedAmount, selectedBudgetDetail.currency)}</p>
-              </div>
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0b1329] border">
-                <p className="text-[10px] font-bold text-amber-600 uppercase">Spent</p>
-                <p className="text-sm font-extrabold font-mono text-amber-600 mt-0.5">{formatCurrency(selectedBudgetDetail.spentAmount, selectedBudgetDetail.currency)}</p>
-              </div>
-              <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200">
-                <p className="text-[10px] font-bold text-emerald-600 uppercase">Available</p>
-                <p className="text-sm font-extrabold font-mono text-emerald-600 mt-0.5">{formatCurrency(selectedBudgetDetail.availableAmount, selectedBudgetDetail.currency)}</p>
+            {/* Scrollable Content Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0b1329] border border-slate-200 dark:border-slate-800">
+                  <p className="text-[10px] font-bold text-slate-500 uppercase">Total Budget</p>
+                  <p className="text-sm font-extrabold font-mono mt-0.5 text-slate-900 dark:text-white">{formatCurrency(selectedBudgetDetail.totalBudget, selectedBudgetDetail.currency)}</p>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0b1329] border border-slate-200 dark:border-slate-800">
+                  <p className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase">Committed</p>
+                  <p className="text-sm font-extrabold font-mono text-purple-600 dark:text-purple-400 mt-0.5">{formatCurrency(selectedBudgetDetail.committedAmount, selectedBudgetDetail.currency)}</p>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0b1329] border border-slate-200 dark:border-slate-800">
+                  <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">Spent</p>
+                  <p className="text-sm font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-0.5">{formatCurrency(selectedBudgetDetail.spentAmount, selectedBudgetDetail.currency)}</p>
+                </div>
+                <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40">
+                  <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Available</p>
+                  <p className="text-sm font-extrabold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">{formatCurrency(selectedBudgetDetail.availableAmount, selectedBudgetDetail.currency)}</p>
+                </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t">
+            {/* Sticky Action Footer */}
+            <div className="flex items-center justify-end gap-2.5 px-5 py-4 border-t border-slate-100 dark:border-slate-800 shrink-0 bg-slate-50/50 dark:bg-[#0b1329]/50">
               {canManage && selectedBudgetDetail.status === 'draft' && (
                 <button
+                  type="button"
                   onClick={async () => {
                     await onSubmitBudget(selectedBudgetDetail.id);
                     setSelectedBudgetDetail(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition shadow-sm"
                 >
                   Submit for Approval
                 </button>
               )}
               {canManage && selectedBudgetDetail.status === 'pending_approval' && (
                 <button
+                  type="button"
                   onClick={async () => {
                     await onApproveBudget(selectedBudgetDetail.id);
                     setSelectedBudgetDetail(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm"
                 >
                   Approve & Activate
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => setSelectedBudgetDetail(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
               >
                 Close
               </button>

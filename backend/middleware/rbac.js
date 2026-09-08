@@ -90,11 +90,30 @@ function authenticate(req, res, next) {
   });
 }
 
-// 2. Tenant Isolation Guard
+// 2. Tenant & Branch Isolation Guard
 function requireTenant(req, res, next) {
-  const headerTenant = req.headers['x-tenant-id'];
+  const headerTenant = req.headers?.['x-tenant-id'];
   const userTenantId = req.user?.tenant_id || req.user?.tenantId;
-  const isSuperAdmin = req.user && normalizeRole(req.user.role) === 'super_admin';
+  const userRole = req.user ? normalizeRole(req.user.role) : 'guest';
+  const isSuperAdmin = userRole === 'super_admin';
+  const isBranchScopedStaff = ['librarian', 'assistant_librarian'].includes(userRole);
+
+  const rawBranch = req.headers?.['x-branch-id'] || req.query?.branchId || (req.body && req.body.branchId);
+  const parsedBranch = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined' && rawBranch !== 'null') ? rawBranch : null;
+
+  // Librarian & Assistant Librarian branch lockdown
+  if (isBranchScopedStaff) {
+    const assignedBranchId = req.user?.branchId || req.user?.branch_id || null;
+    if (parsedBranch && assignedBranchId && parsedBranch !== assignedBranchId) {
+      return res.status(403).json({
+        code: 'FORBIDDEN_BRANCH_ACCESS',
+        error: 'You do not have permission to access branches other than your assigned branch.'
+      });
+    }
+    req.branchId = assignedBranchId;
+  } else {
+    req.branchId = parsedBranch;
+  }
 
   if (isSuperAdmin) {
     req.tenantId = headerTenant || userTenantId || null;

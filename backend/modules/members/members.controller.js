@@ -12,7 +12,8 @@ const {
 class MembersController {
   async getDashboard(req, res) {
     try {
-      const stats = await membersService.getDashboardMetrics(req.tenantId);
+      const branchId = req.query.branchId || req.branchId || null;
+      const stats = await membersService.getDashboardMetrics(req.tenantId, branchId);
       res.json(stats);
     } catch (err) {
       console.error('Member dashboard error:', err);
@@ -49,7 +50,7 @@ class MembersController {
     const search = (req.query.search || req.query.q || '').trim();
     const statusFilter = (req.query.status || '').trim();
     const planFilter = (req.query.planId || '').trim();
-    const branchFilter = (req.query.branchId || '').trim();
+    const branchFilter = (req.query.branchId || req.branchId || '').trim();
 
     try {
       const result = await membersService.listMembers(req.tenantId, {
@@ -88,10 +89,18 @@ class MembersController {
     }
 
     try {
+      const memberData = {
+        ...parsed.data,
+        name: parsed.data.name || parsed.data.fullName
+      };
+      if (!memberData.branchId && req.branchId) {
+        memberData.branchId = req.branchId;
+      }
+
       const created = await membersService.registerMember({
         tenantId: req.tenantId,
         userId: req.user.userId,
-        data: parsed.data,
+        data: memberData,
         ipAddress: req.ip
       });
       res.status(201).json(created);
@@ -114,11 +123,15 @@ class MembersController {
     }
 
     try {
+      const updateData = {
+        ...parsed.data,
+        name: parsed.data.name || parsed.data.fullName
+      };
       const updated = await membersService.updateMember({
         tenantId: req.tenantId,
         userId: req.user.userId,
         memberId: req.params.id,
-        data: parsed.data,
+        data: updateData,
         ipAddress: req.ip
       });
 

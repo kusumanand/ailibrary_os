@@ -128,13 +128,18 @@ class BranchesRepository {
     return result.rows;
   }
 
-  async listBranches(tenantId, search = '') {
+  async listBranches(tenantId, search = '', branchId = null) {
     let whereClause = `WHERE br.tenant_id = $1 AND br.is_active = true`;
     const queryParams = [tenantId];
 
     if (search) {
       queryParams.push(`%${search}%`);
-      whereClause += ` AND (br.name ILIKE $2 OR br.code ILIKE $2 OR br.city ILIKE $2 OR br.address ILIKE $2)`;
+      whereClause += ` AND (br.name ILIKE $${queryParams.length} OR br.code ILIKE $${queryParams.length} OR br.city ILIKE $${queryParams.length} OR br.address ILIKE $${queryParams.length})`;
+    }
+
+    if (branchId) {
+      queryParams.push(branchId);
+      whereClause += ` AND br.id = $${queryParams.length}`;
     }
 
     const result = await pool.query(

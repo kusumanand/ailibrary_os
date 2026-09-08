@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { api, getAuthToken, downloadCsv } from '../lib/api';
 import { hasRolePermission } from '../lib/rbac-config';
+import { useBranch } from '../context/BranchContext';
 import BarcodeSheetModal from './books/BarcodeSheetModal';
 import BookCsvImportModal from './books/BookCsvImportModal';
 import BookCopyDrawer from './books/BookCopyDrawer';
@@ -47,8 +48,9 @@ export default function BooksModule({
   searchTerm = '',
   branches: propBranches = []
 }) {
+  const { activeBranchId, branches: ctxBranches } = useBranch();
   const [dashboardStats, setDashboardStats] = useState(null);
-  const [branches, setBranches] = useState(propBranches || []);
+  const [branches, setBranches] = useState(ctxBranches?.length ? ctxBranches : (propBranches || []));
 
   const reloadBooks = async () => {
     if (typeof refetchBooks === 'function') await refetchBooks();
@@ -158,12 +160,18 @@ export default function BooksModule({
         api.get('/shelves').catch(() => [])
       ]);
       setDashboardStats(dash);
-      setBranches(brRes && brRes.length > 0 ? brRes : (propBranches || []));
+      const bList = brRes && brRes.length > 0 ? brRes : (propBranches || []);
+      setBranches(bList);
       setHierarchy(hRes || []);
       setAvailableShelves(sRes || []);
-      if (brRes && brRes.length > 0) {
-        setNewBranchId(brRes[0].id);
-        setAddCopyBranchId(brRes[0].id);
+      if (activeBranchId) {
+        setNewBranchId(activeBranchId);
+        setAddCopyBranchId(activeBranchId);
+        setSelectedBranch(activeBranchId);
+      } else if (bList && bList.length > 0) {
+        setNewBranchId(bList[0].id);
+        setAddCopyBranchId(bList[0].id);
+        setSelectedBranch('');
       }
     } catch (err) {
       console.error('Failed to load book dashboard metrics:', err);
@@ -172,7 +180,8 @@ export default function BooksModule({
 
   useEffect(() => {
     loadDashboardData();
-  }, []);
+    reloadBooks();
+  }, [activeBranchId]);
 
   useEffect(() => {
     setSearchQuery(searchTerm);
@@ -181,6 +190,8 @@ export default function BooksModule({
   // Derived Filtered Books
   const safeBooks = Array.isArray(books) ? books : (Array.isArray(books?.data) ? books.data : []);
   const categoriesList = Array.from(new Set(safeBooks.map(b => b.category).filter(Boolean)));
+
+  const effectiveBranch = selectedBranch || activeBranchId;
 
   const filteredBooks = safeBooks.filter(b => {
     const q = searchQuery.toLowerCase().trim();
@@ -192,7 +203,7 @@ export default function BooksModule({
       (b.copies || []).some(c => (c.barcode || '').toLowerCase().includes(q));
 
     const matchesCategory = !selectedCategory || b.category === selectedCategory;
-    const matchesBranch = !selectedBranch || (b.copies || []).some(c => c.branchId === selectedBranch);
+    const matchesBranch = !effectiveBranch || (b.copies || []).some(c => c.branchId === effectiveBranch);
 
     let matchesAvailability = true;
     if (selectedAvailability === 'available') matchesAvailability = (b.availableCopies || (b.copies || []).filter(c => c.status === 'available').length) > 0;
@@ -248,7 +259,7 @@ export default function BooksModule({
         pages: parseInt(newPages, 10) || null,
         price: parseFloat(newPrice) || 0,
         description: newDescription,
-        branchId: newBranchId || null,
+        branchId: newBranchId || activeBranchId || null,
         shelfId: newShelfId || null,
         rack: newRack,
         count: parseInt(newCopyCount, 10) || 1
@@ -272,7 +283,7 @@ export default function BooksModule({
     setIsAddCopySaving(true);
     try {
       await api.post(`/books/${addCopyBookId}/copies`, {
-        branchId: addCopyBranchId || null,
+        branchId: addCopyBranchId || activeBranchId || null,
         shelfId: addCopyShelfId || null,
         rack: addCopyRack,
         condition: addCopyCondition,
@@ -771,24 +782,24 @@ export default function BooksModule({
 
       {/* Modal 4: Replace Barcode */}
       {showReplaceBarcodeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[#111a30] border border-slate-200 dark:border-[#1e293b] rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1e293b] pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+          <div className="w-full max-w-sm max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#111a30] border border-slate-200 dark:border-[#1e293b] rounded-2xl shadow-xl overflow-hidden">
+            <div className="px-6 py-4 flex items-center justify-between border-b border-slate-100 dark:border-[#1e293b] shrink-0">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Barcode size={16} className="text-purple-600" /> Replace Barcode Tag
               </h2>
-              <button onClick={() => setShowReplaceBarcodeModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button onClick={() => setShowReplaceBarcodeModal(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
                 <X size={16} />
               </button>
             </div>
 
-            {replaceBarcodeError && (
-              <div className="p-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold">
-                {replaceBarcodeError}
-              </div>
-            )}
+            <form id="replace-barcode-form" onSubmit={handleReplaceBarcodeSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3">
+              {replaceBarcodeError && (
+                <div className="p-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold">
+                  {replaceBarcodeError}
+                </div>
+              )}
 
-            <form onSubmit={handleReplaceBarcodeSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   New Barcode Number *
@@ -796,30 +807,31 @@ export default function BooksModule({
                 <input
                   type="text"
                   required
-                  className="input-field py-2 text-xs font-mono"
+                  className="input-field py-2 text-xs font-mono w-full"
                   placeholder="BAR-NEW-881920"
                   value={newBarcodeVal}
                   onChange={(e) => setNewBarcodeVal(e.target.value)}
                 />
               </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowReplaceBarcodeModal(false)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isReplacingBarcode}
-                  className="px-4 py-1.5 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500"
-                >
-                  {isReplacingBarcode ? 'Replacing...' : 'Save Barcode'}
-                </button>
-              </div>
             </form>
+
+            <div className="px-6 py-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-[#1e293b] bg-slate-50 dark:bg-[#0b1329]/60 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowReplaceBarcodeModal(false)}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="replace-barcode-form"
+                disabled={isReplacingBarcode}
+                className="px-4 py-1.5 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition shadow-md"
+              >
+                {isReplacingBarcode ? 'Replacing...' : 'Save Barcode'}
+              </button>
+            </div>
           </div>
         </div>
       )}

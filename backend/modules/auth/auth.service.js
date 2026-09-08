@@ -43,6 +43,7 @@ class AuthService {
     const user = {
       id: dbUser.id,
       tenant_id: dbUser.tenant_id,
+      branch_id: dbUser.branch_id || null,
       email: dbUser.email,
       full_name: dbUser.full_name,
       role: dbUser.role,
@@ -103,7 +104,7 @@ class AuthService {
     });
 
     return {
-      user: { ...dbUser, subscription_tier: tier, tenant_name: tenant.name, subdomain: tenant.subdomain },
+      user: { ...dbUser, branch_id: dbUser.branch_id || branchResult?.id || null, subscription_tier: tier, tenant_name: tenant.name, subdomain: tenant.subdomain },
       tokens
     };
   }
@@ -125,6 +126,7 @@ class AuthService {
     const user = {
       id: dbUser.id,
       tenant_id: dbUser.tenant_id,
+      branch_id: dbUser.branch_id || null,
       email: dbUser.email,
       full_name: dbUser.full_name,
       role: dbUser.role,

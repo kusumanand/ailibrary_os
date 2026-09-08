@@ -10,6 +10,8 @@ router.use(authenticate, requireTenant);
 router.get('/', requirePermission('VENDOR_VIEW'), requireFeature('VENDOR_MANAGEMENT'), async (req, res) => {
   try {
     const { status, fiscalYear, branchId, search } = req.query;
+    const rawBranch = branchId || req.branchId || null;
+    const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
     let whereSql = `WHERE fb.tenant_id = $1`;
     const params = [req.tenantId];
 
@@ -21,8 +23,8 @@ router.get('/', requirePermission('VENDOR_VIEW'), requireFeature('VENDOR_MANAGEM
       params.push(fiscalYear);
       whereSql += ` AND fb.fiscal_year = $${params.length}`;
     }
-    if (branchId) {
-      params.push(branchId);
+    if (effectiveBranchId) {
+      params.push(effectiveBranchId);
       whereSql += ` AND (fb.branch_id = $${params.length} OR fb.scope = 'tenant')`;
     }
     if (search) {

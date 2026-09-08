@@ -26,6 +26,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { api, downloadCsv } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 import KpiCard from './ui/KpiCard';
 
 const DATE_RANGES = [
@@ -52,6 +53,7 @@ const NAVIGATION_TABS = [
 ];
 
 export default function AnalyticsModule({ activeTenant }) {
+  const { activeBranchId } = useBranch();
   const [activeTab, setActiveTab] = useState('overview');
   const [dateRange, setDateRange] = useState('30days');
   const [branchFilter, setBranchFilter] = useState('');
@@ -71,6 +73,12 @@ export default function AnalyticsModule({ activeTenant }) {
   const [saveForm, setSaveForm] = useState({ name: '', description: '', dataSource: 'circulation' });
   const [schedForm, setSchedForm] = useState({ reportName: '', dataSource: 'circulation', frequency: 'monthly', recipients: '' });
 
+  useEffect(() => {
+    setBranchFilter(activeBranchId || '');
+  }, [activeBranchId]);
+
+  const effectiveBranch = branchFilter || activeBranchId || '';
+
   // Load Master Options
   useEffect(() => {
     (async () => {
@@ -81,14 +89,14 @@ export default function AnalyticsModule({ activeTenant }) {
         console.error('Failed loading branches:', err);
       }
     })();
-  }, []);
+  }, [activeBranchId]);
 
   // Fetch Overview Data
   const loadOverview = async () => {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams({ dateRange });
-      if (branchFilter) queryParams.append('branchId', branchFilter);
+      if (effectiveBranch) queryParams.append('branchId', effectiveBranch);
 
       const summaryRes = await api.get(`/analytics/overview?${queryParams.toString()}`);
       if (summaryRes) setSummary(summaryRes);
@@ -106,7 +114,7 @@ export default function AnalyticsModule({ activeTenant }) {
     setIsReportLoading(true);
     try {
       let endpoint = '';
-      if (activeTab === 'circulation') endpoint = '/analytics/reports/circulation';
+      if (activeTab === 'circulation') endpoint = `/analytics/reports/circulation?${new URLSearchParams({ dateRange, ...(effectiveBranch ? { branchId: effectiveBranch } : {}) }).toString()}`;
       if (activeTab === 'inventory') endpoint = '/analytics/reports/inventory';
       if (activeTab === 'books') endpoint = '/analytics/reports/books-catalog';
       if (activeTab === 'members') endpoint = '/analytics/reports/members-directory';
@@ -142,11 +150,11 @@ export default function AnalyticsModule({ activeTenant }) {
 
   useEffect(() => {
     loadOverview();
-  }, [dateRange, branchFilter]);
+  }, [dateRange, branchFilter, activeBranchId]);
 
   useEffect(() => {
     loadActiveReport();
-  }, [activeTab, dateRange, branchFilter]);
+  }, [activeTab, dateRange, branchFilter, activeBranchId]);
 
   // Create Saved Report Submit
   const handleSaveSubmit = async (e) => {
@@ -177,7 +185,8 @@ export default function AnalyticsModule({ activeTenant }) {
   // Export CSV Trigger
   const handleExportCsv = async () => {
     try {
-      await downloadCsv(`/analytics/export/csv?report=${activeTab}`, `analytics_report_${activeTab}_${new Date().toISOString().slice(0, 10)}.csv`);
+      const bParam = effectiveBranch ? `&branchId=${effectiveBranch}` : '';
+      await downloadCsv(`/analytics/export/csv?report=${activeTab}${bParam}`, `analytics_report_${activeTab}_${new Date().toISOString().slice(0, 10)}.csv`);
     } catch (err) {
       alert(err.message || 'Failed to export analytics CSV');
     }
@@ -866,53 +875,57 @@ export default function AnalyticsModule({ activeTenant }) {
 
       {/* Save Modal */}
       {showSaveModal && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <form onSubmit={handleSaveSubmit} className="w-full max-w-md bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#111a30] rounded-2xl shadow-2xl border border-slate-200 dark:border-[#1e293b] overflow-hidden">
+            <div className="px-6 py-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-800 shrink-0">
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Save Custom Report Config</h3>
-              <button type="button" onClick={() => setShowSaveModal(false)} className="text-slate-400"><X size={18} /></button>
+              <button type="button" onClick={() => setShowSaveModal(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
+                <X size={18} />
+              </button>
             </div>
-            <div className="space-y-3 text-xs">
+            <form id="save-report-form" onSubmit={handleSaveSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3 text-xs">
               <div>
-                <label className="block font-bold mb-1">Report Name *</label>
-                <input type="text" required value={saveForm.name} onChange={(e) => setSaveForm({ ...saveForm, name: e.target.value })} placeholder="Monthly Overdue Audit" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]" />
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Report Name *</label>
+                <input type="text" required value={saveForm.name} onChange={(e) => setSaveForm({ ...saveForm, name: e.target.value })} placeholder="Monthly Overdue Audit" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white" />
               </div>
               <div>
-                <label className="block font-bold mb-1">Description</label>
-                <input type="text" value={saveForm.description} onChange={(e) => setSaveForm({ ...saveForm, description: e.target.value })} placeholder="Audit report for executive management" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]" />
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Description</label>
+                <input type="text" value={saveForm.description} onChange={(e) => setSaveForm({ ...saveForm, description: e.target.value })} placeholder="Audit report for executive management" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white" />
               </div>
+            </form>
+            <div className="px-6 py-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]/60 shrink-0">
+              <button type="button" onClick={() => setShowSaveModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Cancel</button>
+              <button type="submit" form="save-report-form" className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition shadow-md">Save Config</button>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button type="button" onClick={() => setShowSaveModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100">Cancel</button>
-              <button type="submit" className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white">Save Config</button>
-            </div>
-          </form>
+          </div>
         </div>
       )}
 
       {/* Schedule Modal */}
       {showSchedModal && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <form onSubmit={handleSchedSubmit} className="w-full max-w-md bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#111a30] rounded-2xl shadow-2xl border border-slate-200 dark:border-[#1e293b] overflow-hidden">
+            <div className="px-6 py-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-800 shrink-0">
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Schedule Automated Report</h3>
-              <button type="button" onClick={() => setShowSchedModal(false)} className="text-slate-400"><X size={18} /></button>
+              <button type="button" onClick={() => setShowSchedModal(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
+                <X size={18} />
+              </button>
             </div>
-            <div className="space-y-3 text-xs">
+            <form id="sched-report-form" onSubmit={handleSchedSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3 text-xs">
               <div>
-                <label className="block font-bold mb-1">Report Title *</label>
-                <input type="text" required value={schedForm.reportName} onChange={(e) => setSchedForm({ ...schedForm, reportName: e.target.value })} placeholder="Monthly Executive Summary" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]" />
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Report Title *</label>
+                <input type="text" required value={schedForm.reportName} onChange={(e) => setSchedForm({ ...schedForm, reportName: e.target.value })} placeholder="Monthly Executive Summary" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white" />
               </div>
               <div>
-                <label className="block font-bold mb-1">Recipients Email(s) *</label>
-                <input type="text" required value={schedForm.recipients} onChange={(e) => setSchedForm({ ...schedForm, recipients: e.target.value })} placeholder="admin@library.com" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]" />
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Recipients Email(s) *</label>
+                <input type="text" required value={schedForm.recipients} onChange={(e) => setSchedForm({ ...schedForm, recipients: e.target.value })} placeholder="admin@library.com" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white" />
               </div>
+            </form>
+            <div className="px-6 py-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]/60 shrink-0">
+              <button type="button" onClick={() => setShowSchedModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Cancel</button>
+              <button type="submit" form="sched-report-form" className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition shadow-md">Schedule</button>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button type="button" onClick={() => setShowSchedModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100">Cancel</button>
-              <button type="submit" className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white">Schedule</button>
-            </div>
-          </form>
+          </div>
         </div>
       )}
     </div>

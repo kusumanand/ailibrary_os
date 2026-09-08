@@ -8,8 +8,8 @@ const { parseRackString } = require('./books.helpers');
  * Single Responsibility: Business rules, transactions, copy creation, bulk importing, and audit logging.
  */
 class BooksService {
-  async getDashboardMetrics(tenantId) {
-    return booksRepository.getDashboardMetrics(tenantId);
+  async getDashboardMetrics(tenantId, branchId = null) {
+    return booksRepository.getDashboardMetrics(tenantId, branchId);
   }
 
   async lookupBarcode(tenantId, barcode) {

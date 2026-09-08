@@ -10,23 +10,27 @@ export default function StaffProfileDrawer({ staff, onClose }) {
 
   return (
     <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex justify-end">
-      <div className="w-full max-w-xl bg-white dark:bg-[#111a30] h-full shadow-2xl overflow-y-auto flex flex-col border-l border-slate-200 dark:border-[#1e293b]">
-        <div className="p-5 border-b border-slate-200 dark:border-[#1e293b] flex items-center justify-between bg-slate-50 dark:bg-[#0b1329]">
+      <div className="w-full max-w-xl bg-white dark:bg-[#111a30] h-full shadow-2xl flex flex-col border-l border-slate-200 dark:border-[#1e293b]">
+        <div className="p-5 border-b border-slate-200 dark:border-[#1e293b] flex items-center justify-between bg-slate-50 dark:bg-[#0b1329] shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-bold text-base">
               {staff.name.charAt(0).toUpperCase()}
             </div>
             <div>
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white">{staff.name}</h3>
-              <p className="text-xs text-slate-500 capitalize">{staff.role.replace('_', ' ')}</p>
+              <p className="text-xs text-slate-500 capitalize">{staff.role?.replace('_', ' ')}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-600">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
             <X size={20} />
           </button>
         </div>
 
-        <div className="p-6 space-y-4 text-xs flex-1">
+        <div className="p-6 space-y-4 text-xs flex-1 overflow-y-auto custom-scrollbar min-h-0">
           <div className="bg-slate-50 dark:bg-[#0b1329] p-4 rounded-xl space-y-2 border border-slate-200 dark:border-slate-800">
             <p><strong className="text-slate-400">Email:</strong> {staff.email}</p>
             <p><strong className="text-slate-400">Primary Branch:</strong> {staff.branchName || 'Main Branch'}</p>

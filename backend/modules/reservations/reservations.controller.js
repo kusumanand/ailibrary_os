@@ -55,7 +55,9 @@ class ReservationsController {
 
     try {
       const memberId = isSelfService ? req.user.userId : null;
-      const reservations = await reservationsService.listReservations(req.tenantId, memberId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const reservations = await reservationsService.listReservations(req.tenantId, memberId, branchId);
       res.json(reservations);
     } catch (err) {
       console.error('List reservations error:', err);

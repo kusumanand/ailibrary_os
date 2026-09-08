@@ -7,8 +7,8 @@ const repository = require('./erp.repository');
  * Single Responsibility: Business logic, validation, transactions, budget concurrency rules, and audit logging for ERP.
  */
 class ErpService {
-  async getDashboard(tenantId) {
-    const { pub, po, acq, budget } = await repository.getDashboardMetrics(tenantId);
+  async getDashboard(tenantId, branchId = null) {
+    const { pub, po, acq, budget } = await repository.getDashboardMetrics(tenantId, branchId);
 
     const allocated = parseFloat(budget.allocatedBudget) || 1000000.00;
     const committed = parseFloat(po.committedPoTotal) || parseFloat(budget.committedBudget) || 0.00;
@@ -83,8 +83,8 @@ class ErpService {
     }
   }
 
-  async listAcquisitions(tenantId) {
-    return repository.listAcquisitions(tenantId);
+  async listAcquisitions(tenantId, branchId = null) {
+    return repository.listAcquisitions(tenantId, branchId);
   }
 
   async createAcquisition({
@@ -131,8 +131,8 @@ class ErpService {
     return { message: 'Acquisition request approved', acquisition };
   }
 
-  async listPurchaseOrders(tenantId) {
-    return repository.listPurchaseOrders(tenantId);
+  async listPurchaseOrders(tenantId, branchId = null) {
+    return repository.listPurchaseOrders(tenantId, branchId);
   }
 
   async createPurchaseOrder({

@@ -12,9 +12,10 @@ export default function MembershipPlanModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-md bg-white dark:bg-[#111a30] border border-slate-200 dark:border-[#1e293b] rounded-2xl shadow-2xl p-6 space-y-4">
-        <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto">
+      <div className="w-full max-w-md max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#111a30] border border-slate-200 dark:border-[#1e293b] rounded-2xl shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="px-6 py-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-800 shrink-0">
           <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider">
             {editingPlan ? 'Edit Membership Plan' : 'Create Membership Plan'}
           </h3>
@@ -27,7 +28,8 @@ export default function MembershipPlanModal({
           </button>
         </div>
 
-        <form onSubmit={onSave} className="space-y-3.5 text-xs">
+        {/* Scrollable Form Body */}
+        <form id="membership-plan-form" onSubmit={onSave} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3.5 text-xs">
           <div>
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Plan Name *</label>
             <input
@@ -40,7 +42,7 @@ export default function MembershipPlanModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Max Books Allowed *</label>
               <input
@@ -68,7 +70,7 @@ export default function MembershipPlanModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Fine Per Day ($) *</label>
               <input
@@ -95,23 +97,25 @@ export default function MembershipPlanModal({
               />
             </div>
           </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold transition shadow-md"
-            >
-              {editingPlan ? 'Update Plan' : 'Create Plan'}
-            </button>
-          </div>
         </form>
+
+        {/* Fixed Footer */}
+        <div className="px-6 py-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]/60 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold transition"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="membership-plan-form"
+            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold transition shadow-md"
+          >
+            {editingPlan ? 'Update Plan' : 'Create Plan'}
+          </button>
+        </div>
       </div>
     </div>
   );

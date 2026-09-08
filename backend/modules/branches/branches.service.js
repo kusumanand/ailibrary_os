@@ -133,8 +133,8 @@ class BranchesService {
     return csvContent;
   }
 
-  async listBranches(tenantId, search) {
-    return branchesRepository.listBranches(tenantId, search);
+  async listBranches(tenantId, search, branchId = null) {
+    return branchesRepository.listBranches(tenantId, search, branchId);
   }
 
   async getBranchById(tenantId, branchId) {

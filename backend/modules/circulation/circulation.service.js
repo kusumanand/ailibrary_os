@@ -21,12 +21,12 @@ class CirculationService {
     return circulationRepository.getMyFines(tenantId, userId);
   }
 
-  async listCirculation(tenantId) {
-    return circulationRepository.listCirculation(tenantId);
+  async listCirculation(tenantId, branchId = null) {
+    return circulationRepository.listCirculation(tenantId, branchId);
   }
 
-  async getOverdue(tenantId) {
-    return circulationRepository.getOverdue(tenantId);
+  async getOverdue(tenantId, branchId = null) {
+    return circulationRepository.getOverdue(tenantId, branchId);
   }
 
   async getMemberCirculation(tenantId, memberId) {

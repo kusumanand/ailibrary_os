@@ -7,7 +7,7 @@ const analyticsService = require('./analytics.service');
 class AnalyticsController {
   async getOverview(req, res) {
     const dateRange = req.query.dateRange || '30days';
-    const branchId = req.query.branchId || null;
+    const branchId = req.branchId || req.query.branchId || null;
 
     try {
       const data = await analyticsService.getOverview(req.tenantId, branchId, dateRange);
@@ -19,7 +19,7 @@ class AnalyticsController {
   }
 
   async getCirculationReport(req, res) {
-    const branchId = req.query.branchId || null;
+    const branchId = req.branchId || req.query.branchId || null;
     const dateRange = req.query.dateRange || '30days';
 
     try {

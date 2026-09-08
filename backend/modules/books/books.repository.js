@@ -5,17 +5,22 @@ const pool = require('../../db/pool');
  * Single Responsibility: Pure database queries for the books catalog & copies.
  */
 class BooksRepository {
-  async getDashboardMetrics(tenantId) {
+  async getDashboardMetrics(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+    const bFilter = bId ? `AND branch_id = '${bId}'` : '';
+    const bFilterCr = bId ? `AND branch_id = '${bId}'` : '';
+
     const statsRes = await pool.query(
       `SELECT
-         (SELECT COUNT(*) FROM books WHERE tenant_id = $1 AND is_active = true) AS "totalBooks",
-         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1) AS "totalCopies",
-         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND status = 'available') AS "availableCopies",
-         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND status = 'issued') AS "issuedCopies",
-         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND status = 'reserved') AS "reservedCopies",
-         (SELECT COUNT(*) FROM circulation_records WHERE tenant_id = $1 AND status IN ('issued', 'overdue') AND due_date < CURRENT_DATE) AS "overdueCopies",
-         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND (status = 'lost' OR condition = 'lost')) AS "lostCopies",
-         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND (status = 'damaged' OR condition = 'damaged')) AS "damagedCopies",
+         (SELECT COUNT(*) FROM books WHERE tenant_id = $1 AND is_active = true ${bId ? `AND EXISTS (SELECT 1 FROM book_copies bc WHERE bc.book_id = books.id AND bc.branch_id = '${bId}')` : ''}) AS "totalBooks",
+         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 ${bFilter}) AS "totalCopies",
+         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND status = 'available' ${bFilter}) AS "availableCopies",
+         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND status = 'issued' ${bFilter}) AS "issuedCopies",
+         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND status = 'reserved' ${bFilter}) AS "reservedCopies",
+         (SELECT COUNT(*) FROM circulation_records WHERE tenant_id = $1 AND status IN ('issued', 'overdue') AND due_date < CURRENT_DATE ${bFilterCr}) AS "overdueCopies",
+         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND (status = 'lost' OR condition = 'lost') ${bFilter}) AS "lostCopies",
+         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1 AND (status = 'damaged' OR condition = 'damaged') ${bFilter}) AS "damagedCopies",
          (SELECT COUNT(DISTINCT category) FROM books WHERE tenant_id = $1 AND category IS NOT NULL AND is_active = true) AS "totalCategories",
          (SELECT COUNT(DISTINCT author) FROM books WHERE tenant_id = $1 AND author IS NOT NULL AND is_active = true) AS "totalAuthors",
          (SELECT COUNT(DISTINCT publisher) FROM books WHERE tenant_id = $1 AND publisher IS NOT NULL AND is_active = true) AS "totalPublishers"`,
@@ -156,8 +161,11 @@ class BooksRepository {
       whereClause += ` AND b.category = $${queryParams.length}`;
     }
 
-    if (branchId) {
-      queryParams.push(branchId);
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+
+    if (bId) {
+      queryParams.push(bId);
       whereClause += ` AND EXISTS (SELECT 1 FROM book_copies bc_b WHERE bc_b.book_id = b.id AND bc_b.branch_id = $${queryParams.length})`;
     }
 
@@ -165,17 +173,20 @@ class BooksRepository {
     const total = parseInt(countRes.rows[0].count, 10);
     const totalPages = Math.ceil(total / limit) || 1;
 
+    const bcSubFilter = bId ? `AND bc_sub.branch_id = '${bId}'` : '';
+    const bcJoinFilter = bId ? `AND bc.branch_id = '${bId}'` : '';
+
     queryParams.push(limit, offset);
     const result = await pool.query(
       `SELECT
          b.id, b.isbn, b.title, b.subtitle, b.author, b.publisher, b.publish_year AS "publishYear",
          b.edition, b.language, b.category, b.subject, b.description, b.pages, b.price,
          b.is_digital AS "isDigital", b.created_at,
-         (SELECT COUNT(*) FROM book_copies bc_t WHERE bc_t.book_id = b.id AND bc_t.tenant_id = $1) AS "totalCopies",
-         (SELECT COUNT(*) FROM book_copies bc_a WHERE bc_a.book_id = b.id AND bc_a.tenant_id = $1 AND bc_a.status = 'available') AS "availableCopies",
-         (SELECT COUNT(*) FROM book_copies bc_i WHERE bc_i.book_id = b.id AND bc_i.tenant_id = $1 AND bc_i.status = 'issued') AS "issuedCopies",
-         (SELECT COUNT(*) FROM book_copies bc_r WHERE bc_r.book_id = b.id AND bc_r.tenant_id = $1 AND bc_r.status = 'reserved') AS "reservedCopies",
-         (SELECT COUNT(*) FROM book_copies bc_d WHERE bc_d.book_id = b.id AND bc_d.tenant_id = $1 AND (bc_d.status = 'damaged' OR bc_d.condition = 'damaged')) AS "damagedCopies",
+         (SELECT COUNT(*) FROM book_copies bc_sub WHERE bc_sub.book_id = b.id AND bc_sub.tenant_id = $1 ${bcSubFilter}) AS "totalCopies",
+         (SELECT COUNT(*) FROM book_copies bc_sub WHERE bc_sub.book_id = b.id AND bc_sub.tenant_id = $1 ${bcSubFilter} AND bc_sub.status = 'available') AS "availableCopies",
+         (SELECT COUNT(*) FROM book_copies bc_sub WHERE bc_sub.book_id = b.id AND bc_sub.tenant_id = $1 ${bcSubFilter} AND bc_sub.status = 'issued') AS "issuedCopies",
+         (SELECT COUNT(*) FROM book_copies bc_sub WHERE bc_sub.book_id = b.id AND bc_sub.tenant_id = $1 ${bcSubFilter} AND bc_sub.status = 'reserved') AS "reservedCopies",
+         (SELECT COUNT(*) FROM book_copies bc_sub WHERE bc_sub.book_id = b.id AND bc_sub.tenant_id = $1 ${bcSubFilter} AND (bc_sub.status = 'damaged' OR bc_sub.condition = 'damaged')) AS "damagedCopies",
          COALESCE(
            json_agg(
              json_build_object(
@@ -195,7 +206,7 @@ class BooksRepository {
            '[]'
          ) AS copies
        FROM books b
-       LEFT JOIN book_copies bc ON bc.book_id = b.id
+       LEFT JOIN book_copies bc ON bc.book_id = b.id ${bcJoinFilter}
        LEFT JOIN rack_locations rl ON rl.id = bc.rack_location_id
        ${whereClause}
        GROUP BY b.id

@@ -6,8 +6,8 @@ const { logAction } = require('../../utils/audit');
  * Single Responsibility: Business logic, session revocation logging, security setting updates, and CSV exports.
  */
 class AuditService {
-  async getDashboard(tenantId) {
-    return auditRepository.getDashboardKpis(tenantId);
+  async getDashboard(tenantId, branchId = null) {
+    return auditRepository.getDashboardKpis(tenantId, branchId);
   }
 
   async listLogs(params) {

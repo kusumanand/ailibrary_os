@@ -28,6 +28,7 @@ import {
   X
 } from 'lucide-react';
 import { checkTabAccess, hasRolePermission } from '../lib/rbac-config';
+import { useBranch } from '../context/BranchContext';
 
 export default function Navigation({ 
   activeTab, 
@@ -37,6 +38,7 @@ export default function Navigation({
   mobileNavOpen,
   onCloseMobileNav
 }) {
+  const { activeBranch } = useBranch();
   const normRole = (activeRole || 'tenant_admin').toLowerCase();
 
   let sections = [];
@@ -235,19 +237,25 @@ export default function Navigation({
   const renderNavContent = () => (
     <>
       {/* Active Workspace Banner */}
-      <div className="px-3.5 py-3 mb-3 bg-white dark:bg-[#0d1326] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <div className="leading-tight">
-            <div className="text-xs font-black text-black dark:text-white tracking-tight">Workspace Active</div>
-            <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 capitalize mt-0.5">
-              Role: <span className="font-bold text-purple-700 dark:text-purple-400">{normRole.replace('_', ' ')}</span>
-            </div>
+      <div className="p-3 mb-3 bg-slate-50 dark:bg-[#0d1326] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl flex flex-col gap-2 shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between gap-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="text-[11px] font-extrabold text-slate-900 dark:text-white tracking-tight truncate" title={activeBranch?.name || 'All Branches Context'}>
+              🏢 {activeBranch?.name || 'All Branches Context'}
+            </span>
           </div>
+          <span className="text-[9px] font-mono font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-md border border-emerald-500/25 shrink-0 whitespace-nowrap">
+            Active
+          </span>
         </div>
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider bg-purple-500/10 text-purple-800 dark:text-purple-300 px-2.5 py-0.5 rounded-full border border-purple-500/20 shrink-0">
-          {activeTenantTier || 'basic'}
-        </span>
+
+        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-t border-slate-200/60 dark:border-slate-800/60 pt-2 mt-0.5 min-w-0">
+          <span className="truncate pr-1">Role: <strong className="text-purple-700 dark:text-purple-400 capitalize">{normRole.replace(/_/g, ' ')}</strong></span>
+          <span className="font-mono text-[9px] font-extrabold text-purple-700 dark:text-purple-300 bg-purple-500/10 px-1.5 py-0.5 rounded border border-purple-500/20 uppercase shrink-0 whitespace-nowrap">
+            {activeTenantTier || 'basic'}
+          </span>
+        </div>
       </div>
 
       {/* Navigation Sections */}

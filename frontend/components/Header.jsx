@@ -15,10 +15,12 @@ import {
   X,
   BookOpen,
   Users,
-  ShieldCheck
+  ShieldCheck,
+  GitBranch
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { logout } from '../lib/api';
+import { useBranch } from '../context/BranchContext';
 import IconButton from './IconButton';
 
 export default function Header({
@@ -32,6 +34,7 @@ export default function Header({
   onNavigate
 }) {
   const router = useRouter();
+  const { branches, activeBranchId, setActiveBranchId, isBranchLocked } = useBranch();
   const [showNotifications, setShowNotifications] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
@@ -103,21 +106,21 @@ export default function Header({
 
   return (
     <>
-      <header className="h-[72px] border-b border-slate-200/90 dark:border-[#26304a] bg-[var(--bg-header)] backdrop-blur-xl flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40 transition-colors duration-200">
+      <header className="h-[72px] border-b border-slate-200/90 dark:border-[#26304a] bg-[var(--bg-header)] backdrop-blur-xl flex items-center justify-between px-3 sm:px-6 sticky top-0 z-40 transition-colors duration-200 gap-2 sm:gap-4">
         {/* Left: Mobile Menu, Branding & Search Input */}
-        <div className="flex items-center gap-3 sm:gap-5 flex-1 max-w-[640px] min-w-0">
+        <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0 max-w-[500px]">
           <IconButton
             icon={Menu}
             onClick={onToggleMobileNav}
             label="Open mobile menu"
-            className="lg:hidden"
+            className="lg:hidden shrink-0"
           />
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-purple-500/20 shrink-0">
-              <Layers size={20} />
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-purple-500/20 shrink-0">
+              <Layers size={18} className="sm:w-5 sm:h-5" />
             </div>
-            <div className="hidden sm:block shrink-0">
+            <div className="hidden xl:block shrink-0">
               <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 leading-snug">
                 LIBRARIAN
               </div>
@@ -128,19 +131,19 @@ export default function Header({
           </div>
 
           {/* Reference Search Input */}
-          <div className="relative w-full min-w-0">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <div className="relative flex-1 min-w-0 max-w-[130px] xs:max-w-[170px] sm:max-w-[240px] md:max-w-[320px]">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
               type="text"
-              className="input-field pl-10 pr-14 py-2 text-xs rounded-xl cursor-text bg-slate-100 dark:bg-[#0d1326] border-slate-200 dark:border-[#26304a] text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30"
-              placeholder="Search Books, Members..."
+              className="input-field pl-9 pr-10 md:pr-14 py-2 text-xs rounded-xl cursor-text bg-slate-100 dark:bg-[#0d1326] border-slate-200 dark:border-[#26304a] text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30 w-full"
+              placeholder="Search..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onClick={() => setCmdPaletteOpen(true)}
             />
             <div
               onClick={() => setCmdPaletteOpen(true)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-1 font-mono text-[10px] font-bold text-slate-400 bg-slate-200 dark:bg-[#111a30] border border-slate-300 dark:border-[#26304a] px-1.5 py-0.5 rounded-md cursor-pointer hover:bg-slate-300 dark:hover:bg-[#151f38]"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden md:flex items-center gap-1 font-mono text-[10px] font-bold text-slate-400 bg-slate-200 dark:bg-[#111a30] border border-slate-300 dark:border-[#26304a] px-1.5 py-0.5 rounded-md cursor-pointer hover:bg-slate-300 dark:hover:bg-[#151f38]"
             >
               <Command size={10} /> K
             </div>
@@ -148,7 +151,31 @@ export default function Header({
         </div>
 
         {/* Right Controls matching Reference Header */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          {/* Global Branch Selector Pill */}
+          <div className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl border border-purple-500/30 bg-gradient-to-r from-purple-500/10 to-indigo-500/10 dark:bg-purple-500/20 text-slate-900 dark:text-white shadow-sm shrink-0 max-w-[130px] xs:max-w-[160px] sm:max-w-[210px] md:max-w-[240px]">
+            <GitBranch size={14} className="text-purple-600 dark:text-purple-400 shrink-0" />
+            {isBranchLocked || ['librarian', 'assistant_librarian'].includes(activeRole) ? (
+              <div className="text-xs font-black text-slate-900 dark:text-white truncate w-full flex items-center gap-1" title="Assigned Branch">
+                <span className="truncate">🏢 {branches.find(b => b.id === activeBranchId)?.name || 'Assigned Branch'}</span>
+              </div>
+            ) : (
+              <select
+                value={activeBranchId || 'all'}
+                onChange={(e) => setActiveBranchId(e.target.value === 'all' ? '' : e.target.value)}
+                className="bg-transparent text-xs font-black text-slate-900 dark:text-white border-none focus:outline-none cursor-pointer pr-1 truncate w-full"
+                aria-label="Global Branch Workspace Selector"
+              >
+                <option value="all" className="bg-slate-900 text-white font-semibold">🏢 All Branches Context</option>
+                {branches.map(b => (
+                  <option key={b.id} value={b.id} className="bg-slate-900 text-white font-semibold">
+                    🏢 {b.name} {b.code ? `(${b.code})` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
           {/* User Profile Avatar Pill matching reference squircle style */}
           <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-purple-500/20 bg-purple-500/10 dark:bg-purple-500/15 text-purple-600 dark:text-purple-400 shadow-sm">
             <span className="w-6 h-6 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 text-white font-black text-[10px] flex items-center justify-center shadow-sm">
@@ -247,9 +274,9 @@ export default function Header({
 
       {/* Command Palette Modal */}
       {cmdPaletteOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="glass-card max-w-xl w-full rounded-2xl border border-indigo-500/30 p-4 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-150">
+          <div className="glass-card max-w-xl w-full max-h-[85vh] flex flex-col rounded-2xl border border-indigo-500/30 p-4 shadow-2xl space-y-4 overflow-hidden">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10 shrink-0">
               <div className="flex items-center gap-2 text-indigo-500 font-bold text-xs">
                 <Command size={16} /> Global Command Palette
               </div>
@@ -261,19 +288,19 @@ export default function Header({
               </button>
             </div>
 
-            <div className="relative">
+            <div className="relative shrink-0">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 autoFocus
-                className="input-field pl-9 py-2.5 rounded-xl text-xs"
+                className="input-field pl-9 py-2.5 rounded-xl text-xs w-full"
                 placeholder="Search catalog books, members, barcode tags, or settings..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
 
-            <div className="space-y-1 text-xs">
+            <div className="space-y-1 text-xs overflow-y-auto custom-scrollbar flex-1 min-h-0">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2">Quick Navigation</div>
               <button
                 onClick={() => { setCmdPaletteOpen(false); router.push('/public-library'); }}

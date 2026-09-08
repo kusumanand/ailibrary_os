@@ -10,7 +10,8 @@ class DashboardController {
   async getOverview(req, res) {
     try {
       const role = req.user.role;
-      const branchId = req.query.branchId || req.user.branchId || null;
+      const rawBranch = req.query.branchId || req.branchId;
+      const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
       const range = req.query.range || '30d';
 
       if (role === 'super_admin') return res.json(await dashboardFor(req.user, range, 1, 10));

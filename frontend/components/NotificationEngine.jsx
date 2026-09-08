@@ -349,47 +349,47 @@ export default function NotificationEngine({
 
       {/* Dispatch Custom Alert Modal */}
       {showDispatchModal && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <form onSubmit={handleDispatchSubmit} className="w-full max-w-md bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#111a30] rounded-2xl shadow-2xl border border-slate-200 dark:border-[#1e293b] overflow-hidden">
+            <div className="px-6 py-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-800 shrink-0">
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Dispatch Notification Alert</h3>
-              <button type="button" onClick={() => setShowDispatchModal(false)} className="text-slate-400"><X size={18} /></button>
+              <button type="button" onClick={() => setShowDispatchModal(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition"><X size={18} /></button>
             </div>
-            <div className="space-y-3 text-xs">
+            <form id="dispatch-notification-form" onSubmit={handleDispatchSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3 text-xs">
               <div>
-                <label className="block font-bold mb-1">Target Member / User</label>
-                <select value={dispatchForm.recipientId} onChange={(e) => setDispatchForm({ ...dispatchForm, recipientId: e.target.value })} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]">
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Target Member / User</label>
+                <select value={dispatchForm.recipientId} onChange={(e) => setDispatchForm({ ...dispatchForm, recipientId: e.target.value })} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white">
                   {memberList.map(m => (
                     <option key={m.id} value={m.id}>{m.name} ({m.email})</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block font-bold mb-1">Alert Title *</label>
-                <input type="text" required value={dispatchForm.title} onChange={(e) => setDispatchForm({ ...dispatchForm, title: e.target.value })} placeholder="Reserved Book Ready" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]" />
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Alert Title *</label>
+                <input type="text" required value={dispatchForm.title} onChange={(e) => setDispatchForm({ ...dispatchForm, title: e.target.value })} placeholder="Reserved Book Ready" className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white" />
               </div>
               <div>
-                <label className="block font-bold mb-1">Message Content *</label>
-                <textarea required rows={3} value={dispatchForm.message} onChange={(e) => setDispatchForm({ ...dispatchForm, message: e.target.value })} placeholder="Your reserved copy of Atomic Habits is available for pickup." className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]" />
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Message Content *</label>
+                <textarea required rows={3} value={dispatchForm.message} onChange={(e) => setDispatchForm({ ...dispatchForm, message: e.target.value })} placeholder="Your reserved copy of Atomic Habits is available for pickup." className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white" />
               </div>
+            </form>
+            <div className="px-6 py-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]/60 shrink-0">
+              <button type="button" onClick={() => setShowDispatchModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Cancel</button>
+              <button type="submit" form="dispatch-notification-form" className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition shadow-md">Dispatch Notification</button>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button type="button" onClick={() => setShowDispatchModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100">Cancel</button>
-              <button type="submit" className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white">Dispatch Notification</button>
-            </div>
-          </form>
+          </div>
         </div>
       )}
 
       {/* Preferences Modal */}
       {showPrefModal && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#111a30] rounded-2xl shadow-2xl border border-slate-200 dark:border-[#1e293b] overflow-hidden">
+            <div className="px-6 py-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-800 shrink-0">
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Notification Gateways</h3>
-              <button type="button" onClick={() => setShowPrefModal(false)} className="text-slate-400"><X size={18} /></button>
+              <button type="button" onClick={() => setShowPrefModal(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition"><X size={18} /></button>
             </div>
-            <div className="space-y-3 text-xs">
+            <div className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3 text-xs">
               {[
                 { key: 'inAppEnabled', label: 'In-App Notifications', desc: 'Header bell badge & notification center feed' },
                 { key: 'emailEnabled', label: 'Email Gateway', desc: 'Overdue reminders, return receipts & invoices' },
@@ -410,9 +410,9 @@ export default function NotificationEngine({
                 </div>
               ))}
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button type="button" onClick={() => setShowPrefModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100">Cancel</button>
-              <button onClick={handleSavePreferences} className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white">Save Preferences</button>
+            <div className="px-6 py-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]/60 shrink-0">
+              <button type="button" onClick={() => setShowPrefModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Cancel</button>
+              <button onClick={handleSavePreferences} className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition shadow-md">Save Preferences</button>
             </div>
           </div>
         </div>
