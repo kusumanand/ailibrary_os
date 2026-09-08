@@ -45,11 +45,27 @@ class MembersRepository {
       `SELECT u.id, u.full_name AS "name", u.email, u.phone_number AS "phone", u.wallet_balance AS "walletBalance",
               u.membership_expiry AS "expiryDate", u.qr_code_id AS "qrCodeId", u.card_number AS "cardNumber",
               u.card_barcode AS "cardBarcode", u.card_status AS "cardStatus",
+              u.address, u.city, u.state, u.pincode,
               mp.name AS "membershipPlan", mp.max_books_allowed AS "allowedBooks"
        FROM users u
        LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
        WHERE u.id = $1 AND u.tenant_id = $2`,
       [userId, tenantId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async updateMyProfile(tenantId, userId, data) {
+    const result = await pool.query(
+      `UPDATE users
+       SET phone_number = COALESCE($1, phone_number),
+           address = COALESCE($2, address),
+           city = COALESCE($3, city),
+           state = COALESCE($4, state),
+           pincode = COALESCE($5, pincode)
+       WHERE id = $6 AND tenant_id = $7 AND role = 'member'
+       RETURNING id, full_name AS "name", email, phone_number AS "phone", address, city, state, pincode, wallet_balance AS "walletBalance"`,
+      [data.phone || null, data.address || null, data.city || null, data.state || null, data.pincode || null, userId, tenantId]
     );
     return result.rows[0] || null;
   }

@@ -1,0 +1,17 @@
+-- =============================================================================
+-- Migration 016: Tenant Role Permissions Table & Production Optimization Indexes
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS tenant_role_permissions (
+    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    role VARCHAR(50) NOT NULL,
+    permission_id VARCHAR(100) NOT NULL REFERENCES permissions(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (tenant_id, role, permission_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_tenant_role_perms ON tenant_role_permissions(tenant_id, role);
+CREATE INDEX IF NOT EXISTS idx_users_tenant_role_active ON users(tenant_id, role, is_active);
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient_unread ON notifications(recipient_id, is_read) WHERE is_read = false;
+CREATE INDEX IF NOT EXISTS idx_circulation_member_status ON circulation_records(tenant_id, member_id, status);
+CREATE INDEX IF NOT EXISTS idx_reservations_tenant_pending ON reservations(tenant_id, book_id, status) WHERE status = 'pending';

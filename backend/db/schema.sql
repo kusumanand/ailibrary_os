@@ -91,6 +91,15 @@ CREATE TABLE IF NOT EXISTS role_permissions (
     PRIMARY KEY (role, permission_id)
 );
 
+CREATE TABLE IF NOT EXISTS tenant_role_permissions (
+    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    role VARCHAR(50) NOT NULL,
+    permission_id VARCHAR(100) NOT NULL REFERENCES permissions(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (tenant_id, role, permission_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tenant_role_perms ON tenant_role_permissions(tenant_id, role);
+
 CREATE TABLE IF NOT EXISTS subscription_plans (
     id VARCHAR(20) PRIMARY KEY CHECK (id IN ('basic', 'standard', 'premium')),
     name VARCHAR(100) NOT NULL,

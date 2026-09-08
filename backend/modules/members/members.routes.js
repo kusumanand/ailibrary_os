@@ -16,6 +16,7 @@ function enforceMemberSelfAccess(req, res, next) {
 // 1. Dashboard & Profile
 router.get('/dashboard', requirePermission('MEMBER_VIEW'), (req, res) => membersController.getDashboard(req, res));
 router.get('/me/profile', requirePermission('MY_PROFILE'), (req, res) => membersController.getMyProfile(req, res));
+router.patch('/me/profile', requirePermission('MY_PROFILE'), (req, res) => membersController.updateMyProfile(req, res));
 router.get('/export/csv', requirePermission('MEMBER_VIEW'), (req, res) => membersController.exportCsv(req, res));
 
 // 2. Member Directory CRUD

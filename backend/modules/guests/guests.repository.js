@@ -8,27 +8,28 @@ class GuestRepository {
   async getMetrics(tenantId, branchId = null) {
     const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
     const bId = isUuid ? branchId : null;
-    const bFilter = bId ? `AND branch_id = '${bId}'` : '';
+    const bFilter = bId ? `AND branch_id = $2` : '';
+    const params = bId ? [tenantId, bId] : [tenantId];
 
     const [totalRes, insideRes, todayRes, pendingReqRes, openEnqRes, convertedRes, activePassesRes] = await Promise.all([
-      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 ${bFilter}`, [tenantId]),
-      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 AND status = 'currently_inside' ${bFilter}`, [tenantId]),
-      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 AND DATE(created_at) = CURRENT_DATE ${bFilter}`, [tenantId]),
-      pool.query(`SELECT COUNT(*)::int AS count FROM guest_requests WHERE tenant_id = $1 AND status IN ('new', 'pending', 'under_review') ${bFilter}`, [tenantId]),
-      pool.query(`SELECT COUNT(*)::int AS count FROM guest_enquiries WHERE tenant_id = $1 AND status IN ('new', 'assigned', 'in_progress') ${bFilter}`, [tenantId]),
-      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 AND membership_status = 'converted' ${bFilter}`, [tenantId]),
-      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 AND status IN ('currently_inside', 'approved', 'scheduled') AND valid_until >= NOW() ${bFilter}`, [tenantId])
+      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 ${bFilter}`, params),
+      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 AND status = 'currently_inside' ${bFilter}`, params),
+      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 AND DATE(created_at) = CURRENT_DATE ${bFilter}`, params),
+      pool.query(`SELECT COUNT(*)::int AS count FROM guest_requests WHERE tenant_id = $1 AND status IN ('new', 'pending', 'under_review') ${bFilter}`, params),
+      pool.query(`SELECT COUNT(*)::int AS count FROM guest_enquiries WHERE tenant_id = $1 AND status IN ('new', 'assigned', 'in_progress') ${bFilter}`, params),
+      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 AND membership_status = 'converted' ${bFilter}`, params),
+      pool.query(`SELECT COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 AND status IN ('currently_inside', 'approved', 'scheduled') AND valid_until >= NOW() ${bFilter}`, params)
     ]);
 
     const guestTypeDistRes = await pool.query(
       `SELECT guest_type, COUNT(*)::int AS count FROM guest_visitors WHERE tenant_id = $1 ${bFilter} GROUP BY guest_type ORDER BY count DESC`,
-      [tenantId]
+      params
     );
 
     const sourceDistRes = await pool.query(
       `SELECT COALESCE(institution, 'Walk-in / Direct') AS source, COUNT(*)::int AS count 
        FROM guest_visitors WHERE tenant_id = $1 ${bFilter} GROUP BY source ORDER BY count DESC LIMIT 5`,
-      [tenantId]
+      params
     );
 
     return {
@@ -282,7 +283,8 @@ class GuestRepository {
   // --- Sub-Domain: Visits ---
   async listAllVisits(tenantId, branchId = null) {
     const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
-    const bFilter = isUuid ? `AND v.branch_id = '${branchId}'` : '';
+    const bFilter = isUuid ? `AND v.branch_id = $2` : '';
+    const params = isUuid ? [tenantId, branchId] : [tenantId];
     const res = await pool.query(
       `SELECT v.*, g.full_name AS guest_name, g.guest_code, u.full_name AS host_staff_name
        FROM guest_visits v
@@ -290,7 +292,7 @@ class GuestRepository {
        LEFT JOIN users u ON v.host_staff_id = u.id
        WHERE v.tenant_id = $1 ${bFilter}
        ORDER BY v.check_in_time DESC LIMIT 100`,
-      [tenantId]
+      params
     );
     return res.rows;
   }
@@ -319,14 +321,15 @@ class GuestRepository {
   // --- Sub-Domain: Requests ---
   async listAllRequests(tenantId, branchId = null) {
     const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
-    const bFilter = isUuid ? `AND r.branch_id = '${branchId}'` : '';
+    const bFilter = isUuid ? `AND r.branch_id = $2` : '';
+    const params = isUuid ? [tenantId, branchId] : [tenantId];
     const res = await pool.query(
       `SELECT r.*, u.full_name AS staff_handler_name
        FROM guest_requests r
        LEFT JOIN users u ON r.handled_by = u.id
        WHERE r.tenant_id = $1 ${bFilter}
        ORDER BY r.created_at DESC LIMIT 100`,
-      [tenantId]
+      params
     );
     return res.rows;
   }
@@ -356,14 +359,15 @@ class GuestRepository {
   // --- Sub-Domain: Enquiries ---
   async listAllEnquiries(tenantId, branchId = null) {
     const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
-    const bFilter = isUuid ? `AND e.branch_id = '${branchId}'` : '';
+    const bFilter = isUuid ? `AND e.branch_id = $2` : '';
+    const params = isUuid ? [tenantId, branchId] : [tenantId];
     const res = await pool.query(
       `SELECT e.*, u.full_name AS assigned_staff_name
        FROM guest_enquiries e
        LEFT JOIN users u ON e.assigned_to = u.id
        WHERE e.tenant_id = $1 ${bFilter}
        ORDER BY e.created_at DESC LIMIT 100`,
-      [tenantId]
+      params
     );
     return res.rows;
   }

@@ -17,6 +17,23 @@ class MembersService {
     return membersRepository.getMyProfile(tenantId, userId);
   }
 
+  async updateMyProfile({ tenantId, userId, data, ipAddress }) {
+    const updated = await membersRepository.updateMyProfile(tenantId, userId, data);
+    if (!updated) return null;
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'MEMBER_PROFILE_UPDATE',
+      resourceType: 'users',
+      resourceId: userId,
+      details: { phone: data.phone },
+      ipAddress
+    });
+
+    return updated;
+  }
+
   async exportMembersCsv(tenantId) {
     const rows = await membersRepository.getExportRows(tenantId);
     let csvContent = 'ID,Full Name,Email,Phone,Card Number,Barcode,Plan,Branch,Status,Card Status,Expiry Date,Joined Date\n';

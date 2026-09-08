@@ -42,7 +42,7 @@ class AuthRepository {
       const userResult = await client.query(
         `INSERT INTO users (tenant_id, branch_id, email, password_hash, full_name, role)
          VALUES ($1, $2, $3, $4, $5, 'tenant_admin')
-         RETURNING id, tenant_id, email, full_name, role`,
+         RETURNING id, tenant_id, branch_id, email, full_name, role`,
         [tenant.id, branchResult.rows[0].id, adminEmail, passwordHash, adminName]
       );
       const dbUser = userResult.rows[0];

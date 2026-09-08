@@ -188,6 +188,11 @@ export default function DashboardPage() {
   };
 
   const renderActiveModule = () => {
+    // If member role is active and viewing dashboard or members tab, render MemberPortal
+    if (activeRole === 'member' && (activeTab === 'dashboard' || activeTab === 'members')) {
+      return <MemberPortal activeTenant={activeTenant} user={user} onNavigate={setActiveTab} />;
+    }
+
     if (activeTab === 'dashboard') {
       return <DashboardModule user={user} activeTenant={activeTenant} onNavigate={setActiveTab} />;
     }
@@ -216,11 +221,6 @@ export default function DashboardPage() {
           </div>
         </div>
       );
-    }
-
-    // If member role is active and viewing dashboard or members tab, render MemberPortal
-    if (activeRole === 'member' && (activeTab === 'dashboard' || activeTab === 'members')) {
-      return <MemberPortal activeTenant={activeTenant} user={user} onNavigate={setActiveTab} />;
     }
 
     // 3. Render Authorized Module Component

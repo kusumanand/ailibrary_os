@@ -469,7 +469,7 @@ export default function BooksModule({
         alert('No physical copies available to print barcodes');
         return;
       }
-      const data = await api.post('/barcodes/print-data', { copyIds: targetCopyIds });
+      const data = await api.post('/books/barcodes/print-data', { copyIds: targetCopyIds });
       setPrintCopies(data.labels || []);
       setShowPrintModal(true);
     } catch (err) {

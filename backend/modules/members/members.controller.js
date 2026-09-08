@@ -32,6 +32,22 @@ class MembersController {
     }
   }
 
+  async updateMyProfile(req, res) {
+    try {
+      const updated = await membersService.updateMyProfile({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        data: req.body,
+        ipAddress: req.ip
+      });
+      if (!updated) return res.status(404).json({ error: 'Profile not found' });
+      res.json({ success: true, message: 'Profile details updated successfully', profile: updated });
+    } catch (err) {
+      console.error('Update my profile error:', err);
+      res.status(500).json({ error: 'Internal server error while updating profile' });
+    }
+  }
+
   async exportCsv(req, res) {
     try {
       const csvContent = await membersService.exportMembersCsv(req.tenantId);

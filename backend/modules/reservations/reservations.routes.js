@@ -12,6 +12,7 @@ router.use(authenticate, requireTenant);
 router.post('/', (req, res) => reservationsController.createReservation(req, res));
 router.get('/', (req, res) => reservationsController.listReservations(req, res));
 router.patch('/:id', (req, res) => reservationsController.updateReservation(req, res));
+router.delete('/:id', (req, res) => reservationsController.cancelReservation(req, res));
 router.post('/:id/approve', (req, res) => reservationsController.approveReservation(req, res));
 router.post('/:id/reject', (req, res) => reservationsController.rejectReservation(req, res));
 router.post('/:id/ready', (req, res) => reservationsController.readyReservation(req, res));

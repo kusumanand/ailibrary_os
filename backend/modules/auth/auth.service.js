@@ -104,7 +104,7 @@ class AuthService {
     });
 
     return {
-      user: { ...dbUser, branch_id: dbUser.branch_id || branchResult?.id || null, subscription_tier: tier, tenant_name: tenant.name, subdomain: tenant.subdomain },
+      user: { ...dbUser, branch_id: dbUser.branch_id || null, subscription_tier: tier, tenant_name: tenant.name, subdomain: tenant.subdomain },
       tokens
     };
   }

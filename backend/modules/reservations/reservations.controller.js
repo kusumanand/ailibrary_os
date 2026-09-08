@@ -96,6 +96,27 @@ class ReservationsController {
     }
   }
 
+  async cancelReservation(req, res) {
+    try {
+      const result = await reservationsService.updateReservation(
+        req.params.id,
+        req.tenantId,
+        req.user.userId,
+        req.user.role,
+        'cancel',
+        req.ip
+      );
+
+      if (result.error) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      res.json(result.data || { success: true, message: 'Reservation cancelled successfully' });
+    } catch (err) {
+      console.error('Cancel reservation error:', err);
+      res.status(500).json({ error: 'Internal server error while cancelling reservation' });
+    }
+  }
+
   async approveReservation(req, res) {
     if (!userHasPermission(req, 'RESERVATION_MANAGE') && !userHasPermission(req, 'RESERVATION_APPROVE')) {
       return res.status(403).json({ error: 'Missing required permission: RESERVATION_MANAGE' });

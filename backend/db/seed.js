@@ -47,7 +47,6 @@ async function seed() {
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_digital.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_analytics.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_reports.sql'), 'utf8'));
-    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_erp.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_notifications.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_security.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_settings.sql'), 'utf8'));
