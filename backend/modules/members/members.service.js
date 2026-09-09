@@ -87,10 +87,16 @@ class MembersService {
   }
 
   async updateMember({ tenantId, userId, memberId, data, ipAddress }) {
+    const rawName = data.name || data.fullName;
+    const name = rawName ? rawName.trim() : null;
+    const email = data.email ? data.email.trim().toLowerCase() : null;
+    const phone = data.phone || data.phoneNumber || null;
+
     const updated = await membersRepository.updateMemberProfile(tenantId, memberId, {
       ...data,
-      name: data.name.trim(),
-      email: data.email.trim().toLowerCase()
+      name,
+      email,
+      phone
     });
 
     if (!updated) return null;

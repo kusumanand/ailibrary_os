@@ -35,13 +35,14 @@ class GuestService {
       phone,
       guestType,
       institution,
-      purposeOfVisit,
       permittedAreas,
       identificationType,
       identificationNumber,
       branchId,
       validHours
     } = payload;
+
+    const purposeOfVisit = payload.purposeOfVisit || payload.purpose;
 
     if (!fullName || !purposeOfVisit) {
       throw { statusCode: 400, message: 'Full name and purpose of visit are required.' };

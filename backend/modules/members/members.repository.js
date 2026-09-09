@@ -247,12 +247,21 @@ class MembersRepository {
   async updateMemberProfile(tenantId, memberId, data) {
     const result = await pool.query(
       `UPDATE users
-       SET full_name = $1, email = $2, phone_number = $3, membership_plan_id = $4, branch_id = $5,
-           address = $6, city = $7, state = $8, pincode = $9, date_of_birth = $10, membership_expiry = $11
+       SET full_name = COALESCE($1, full_name),
+           email = COALESCE($2, email),
+           phone_number = COALESCE($3, phone_number),
+           membership_plan_id = COALESCE($4, membership_plan_id),
+           branch_id = COALESCE($5, branch_id),
+           address = COALESCE($6, address),
+           city = COALESCE($7, city),
+           state = COALESCE($8, state),
+           pincode = COALESCE($9, pincode),
+           date_of_birth = COALESCE($10, date_of_birth),
+           membership_expiry = COALESCE($11, membership_expiry)
        WHERE id = $12 AND tenant_id = $13 AND role = 'member'
        RETURNING id, full_name AS "name", email, phone_number AS "phone", card_number AS "cardNumber", card_barcode AS "cardBarcode"`,
       [
-        data.name, data.email, data.phone || null, data.membershipPlanId || null, data.branchId || null,
+        data.name || null, data.email || null, data.phone || null, data.membershipPlanId || null, data.branchId || null,
         data.address || null, data.city || null, data.state || null, data.pincode || null, data.dateOfBirth || null,
         data.expiryDate || null, memberId, tenantId
       ]

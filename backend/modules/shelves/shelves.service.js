@@ -127,7 +127,17 @@ class ShelvesService {
   }
 
   async createShelf({ tenantId, userId, data, ipAddress }) {
-    const { branchId, code, name, capacity } = data;
+    let { branchId, code, name, capacity } = data;
+
+    if (!branchId) {
+      const bRes = await pool.query('SELECT id FROM branches WHERE tenant_id = $1 ORDER BY created_at ASC LIMIT 1', [tenantId]);
+      branchId = bRes.rows[0]?.id;
+    }
+
+    if (!code) {
+      code = `SH-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+    data = { ...data, branchId, code };
 
     const codeExists = await shelvesRepository.checkShelfCodeExists(tenantId, code);
     if (codeExists) {

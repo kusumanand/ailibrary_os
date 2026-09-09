@@ -192,6 +192,19 @@ class AuthController {
       res.status(500).json({ error: 'Internal server error updating password' });
     }
   }
+
+  async getMe(req, res) {
+    try {
+      const user = await authService.getMe(req.user.userId || req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      res.json(user);
+    } catch (err) {
+      console.error('Get me error:', err);
+      res.status(500).json({ error: 'Internal server error while fetching user profile' });
+    }
+  }
 }
 
 module.exports = new AuthController();

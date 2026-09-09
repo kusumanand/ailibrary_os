@@ -159,6 +159,18 @@ class AuthRepository {
       client.release();
     }
   }
+
+  async findUserById(userId) {
+    const result = await pool.query(
+      `SELECT u.id, u.tenant_id, u.branch_id, u.email, u.full_name, u.role, u.is_active, u.account_status,
+              t.subscription_tier, t.name AS tenant_name, t.subdomain
+       FROM users u
+       LEFT JOIN tenants t ON t.id = u.tenant_id
+       WHERE u.id = $1`,
+      [userId]
+    );
+    return result.rows[0] || null;
+  }
 }
 
 module.exports = new AuthRepository();

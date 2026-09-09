@@ -1,6 +1,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const authController = require('./auth.controller');
+const { authenticateToken } = require('../../middleware/auth');
 
 /**
  * Auth Router
@@ -36,6 +37,7 @@ const passwordResetLimiter = rateLimit({
 });
 
 router.post('/login', loginLimiter, (req, res) => authController.login(req, res));
+router.get('/me', authenticateToken, (req, res) => authController.getMe(req, res));
 router.get('/subscription/tiers', (req, res) => authController.getSubscriptionTiers(req, res));
 router.post('/register', registerLimiter, (req, res) => authController.registerTenant(req, res));
 router.post('/refresh', (req, res) => authController.refresh(req, res));

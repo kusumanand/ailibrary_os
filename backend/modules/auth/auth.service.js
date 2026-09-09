@@ -289,6 +289,22 @@ class AuthService {
   getSubscriptionTiers() {
     return SUBSCRIPTION_FEATURE_FLAGS;
   }
+
+  async getMe(userId) {
+    const user = await authRepository.findUserById(userId);
+    if (!user) return null;
+    return {
+      id: user.id,
+      tenantId: user.tenant_id,
+      branchId: user.branch_id,
+      email: user.email,
+      fullName: user.full_name,
+      role: user.role,
+      subscriptionTier: user.subscription_tier || 'basic',
+      tenantName: user.tenant_name || 'Platform Admin',
+      subdomain: user.subdomain || 'platform'
+    };
+  }
 }
 
 module.exports = new AuthService();

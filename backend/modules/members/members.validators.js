@@ -23,8 +23,9 @@ const memberCreateSchema = z.object({
 const memberUpdateSchema = z.object({
   name: z.string().max(200).optional().nullable(),
   fullName: z.string().max(200).optional().nullable(),
-  email: z.string().email().max(320),
+  email: z.string().email().max(320).optional().nullable(),
   phone: z.string().max(50).optional().nullable(),
+  phoneNumber: z.string().max(50).optional().nullable(),
   membershipPlanId: z.union([z.string().min(1), z.number().int()]).optional().nullable(),
   branchId: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
@@ -33,7 +34,7 @@ const memberUpdateSchema = z.object({
   pincode: z.string().optional().nullable(),
   dateOfBirth: z.string().optional().nullable(),
   expiryDate: z.string().optional().nullable()
-}).refine(data => data.name || data.fullName, { message: 'Name or fullName is required' });
+});
 
 const walletDepositSchema = z.object({
   amount: z.coerce.number().positive().finite()

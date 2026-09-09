@@ -23,6 +23,7 @@ import {
   Undo2
 } from 'lucide-react';
 import { settingsApi } from '../services/settingsApi';
+import { useBranch } from '../context/BranchContext';
 import SettingsOverviewTab from './settings/SettingsOverviewTab';
 import GeneralSettingsTab from './settings/GeneralSettingsTab';
 import CirculationSettingsTab from './settings/CirculationSettingsTab';
