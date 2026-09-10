@@ -422,6 +422,7 @@ export default function TenantDynamicRoutePage() {
                   books={books}
                   activeTenantTier={activeTenant.tier}
                   activeRole={activeRole}
+                  user={user}
                 />
               )}
               {activeTab === 'research' && (

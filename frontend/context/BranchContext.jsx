@@ -13,7 +13,11 @@ const BranchContext = createContext({
   isLoadingBranches: true
 });
 
-const STORAGE_KEY = 'ailibrary_active_branch';
+function getTenantBranchKey(user) {
+  const u = user || (typeof window !== 'undefined' ? getStoredUser() : null);
+  const tenantId = u?.tenant_id || u?.tenantId;
+  return tenantId ? `ailibrary_active_branch_${tenantId}` : 'ailibrary_active_branch';
+}
 
 export function BranchProvider({ children }) {
   const [branches, setBranches] = useState([]);
@@ -31,13 +35,14 @@ export function BranchProvider({ children }) {
       const user = getStoredUser();
       const isScoped = user && ['librarian', 'assistant_librarian'].includes(user.role);
       const assigned = user?.branch_id || user?.branchId || '';
+      const storageKey = getTenantBranchKey(user);
 
       if (isScoped && assigned) {
         setActiveBranchIdState(assigned);
         setActiveBranchHeader(assigned);
-        localStorage.setItem(STORAGE_KEY, assigned);
+        localStorage.setItem(storageKey, assigned);
       } else {
-        const stored = localStorage.getItem(STORAGE_KEY) || '';
+        const stored = localStorage.getItem(storageKey) || localStorage.getItem('ailibrary_active_branch') || '';
         if (stored && stored !== 'all') {
           setActiveBranchIdState(stored);
           setActiveBranchHeader(stored);
@@ -53,12 +58,13 @@ export function BranchProvider({ children }) {
     const user = getStoredUser();
     const isScoped = user && ['librarian', 'assistant_librarian'].includes(user.role);
     const assigned = user?.branch_id || user?.branchId || '';
+    const storageKey = getTenantBranchKey(user);
 
     // Prevent branch switching for branch-locked roles
     if (isScoped && assigned) {
       setActiveBranchIdState(assigned);
       setActiveBranchHeader(assigned);
-      if (typeof window !== 'undefined') localStorage.setItem(STORAGE_KEY, assigned);
+      if (typeof window !== 'undefined') localStorage.setItem(storageKey, assigned);
       return;
     }
 
@@ -67,9 +73,9 @@ export function BranchProvider({ children }) {
     setActiveBranchHeader(id);
     if (typeof window !== 'undefined') {
       if (id) {
-        localStorage.setItem(STORAGE_KEY, id);
+        localStorage.setItem(storageKey, id);
       } else {
-        localStorage.setItem(STORAGE_KEY, 'all');
+        localStorage.setItem(storageKey, 'all');
       }
     }
   }, []);
@@ -96,17 +102,14 @@ export function BranchProvider({ children }) {
 
   useEffect(() => {
     refetchBranches();
-  }, [refetchBranches]);
-
-  // Re-check when auth token becomes available
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (getAuthToken() && branches.length === 0) {
+    const handleStorage = (e) => {
+      if (e.key === 'ailibrary_auth') {
         refetchBranches();
       }
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [branches.length, refetchBranches]);
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [refetchBranches]);
 
   const activeBranch = useMemo(() => {
     if (!activeBranchId || activeBranchId === 'all') {

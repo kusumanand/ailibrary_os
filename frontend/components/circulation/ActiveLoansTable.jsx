@@ -52,9 +52,9 @@ export default function ActiveLoansTable({
                   </td>
                   <td className="whitespace-nowrap">
                     {parseFloat(item.accruedFine) > 0 ? (
-                      <span className="text-rose-500 font-extrabold text-xs">${parseFloat(item.accruedFine).toFixed(2)}</span>
+                      <span className="text-rose-500 font-extrabold text-xs">₹{parseFloat(item.accruedFine).toFixed(2)}</span>
                     ) : (
-                      <span className="text-slate-400 text-xs">$0.00</span>
+                      <span className="text-slate-400 text-xs">₹0.00</span>
                     )}
                   </td>
                   <td>

@@ -322,7 +322,7 @@ export default function PlatformDashboard() {
 
                 <div className="glass-card p-5">
                   <div className="text-xs font-bold text-slate-500 dark:text-slate-400">Platform Fine Revenue</div>
-                  <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">${(metrics?.overview?.fineRevenue || 0).toFixed(2)}</div>
+                  <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₹{(metrics?.overview?.fineRevenue || 0).toFixed(2)}</div>
                   <div className="text-[10px] text-emerald-500 mt-1 font-semibold flex items-center gap-1">
                     <DollarSign size={12} /> Collected
                   </div>
@@ -636,7 +636,7 @@ export default function PlatformDashboard() {
                         </div>
                         
                         <div className="text-2xl font-black text-slate-900 dark:text-white mb-2">
-                          ${plan.price} <span className="text-xs text-slate-400 font-normal">/ {plan.billingPeriod || 'mo'}</span>
+                          ₹{plan.price} <span className="text-xs text-slate-400 font-normal">/ {plan.billingPeriod || 'mo'}</span>
                         </div>
                         
                         <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 line-clamp-2">
@@ -810,7 +810,7 @@ export default function PlatformDashboard() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Monthly Price ($ USD)
+                        Monthly Price (₹ INR)
                       </label>
                       <input
                         type="number"
@@ -832,8 +832,8 @@ export default function PlatformDashboard() {
                         value={editingPlan.billingPeriod || 'monthly'}
                         onChange={(e) => setEditingPlan({ ...editingPlan, billingPeriod: e.target.value })}
                       >
-                        <option value="monthly">Monthly ($ / mo)</option>
-                        <option value="yearly">Yearly ($ / yr)</option>
+                        <option value="monthly">Monthly (₹ / mo)</option>
+                        <option value="yearly">Yearly (₹ / yr)</option>
                       </select>
                     </div>
 

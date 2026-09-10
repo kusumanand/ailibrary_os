@@ -83,9 +83,9 @@ export default function PlanList({
                 </div>
 
                 <div className="mt-4 flex items-baseline gap-2">
-                  <span className="text-3xl font-extrabold text-white">${monthly}</span>
+                  <span className="text-3xl font-extrabold text-white">₹{monthly}</span>
                   <span className="text-xs text-slate-400">/ month</span>
-                  <span className="text-xs text-slate-500 font-mono ml-auto">(${annual}/yr)</span>
+                  <span className="text-xs text-slate-500 font-mono ml-auto">(₹{annual}/yr)</span>
                 </div>
 
                 {/* Limits Grid */}

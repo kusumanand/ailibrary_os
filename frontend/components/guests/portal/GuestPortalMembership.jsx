@@ -33,7 +33,7 @@ export default function GuestPortalMembership({ plans = [], onNavigateSignup }) 
             <div>
               <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">{p.name}</h3>
               <div className="mt-4 flex items-baseline gap-1">
-                <span className="text-3xl font-black text-indigo-600 dark:text-indigo-400">${p.monthlyFee}</span>
+                <span className="text-3xl font-black text-indigo-600 dark:text-indigo-400">₹{p.monthlyFee}</span>
                 <span className="text-xs text-slate-500">/ month</span>
               </div>
 
@@ -48,7 +48,7 @@ export default function GuestPortalMembership({ plans = [], onNavigateSignup }) 
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-                  <span>Overdue fine rate: <strong>${p.finePerDay}/day</strong></span>
+                  <span>Overdue fine rate: <strong>₹{p.finePerDay}/day</strong></span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />

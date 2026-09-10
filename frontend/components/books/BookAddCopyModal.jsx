@@ -132,7 +132,7 @@ export default function BookAddCopyModal({
             </label>
             <input
               type="text"
-              placeholder="BAR-DEMO-991201"
+              placeholder=""
               className="input-field py-2 text-xs font-mono"
               value={customBarcode}
               onChange={(e) => setCustomBarcode(e.target.value)}

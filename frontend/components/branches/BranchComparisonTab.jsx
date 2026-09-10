@@ -20,7 +20,7 @@ export default function BranchComparisonTab({ branchList = [] }) {
               <th className="px-4 py-3">Available Copies</th>
               <th className="px-4 py-3">Active Loans</th>
               <th className="px-4 py-3">Staff Count</th>
-              <th className="px-4 py-3">Registered Patrons</th>
+              <th className="px-4 py-3">Registered Members</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

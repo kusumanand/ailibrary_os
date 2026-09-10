@@ -72,7 +72,7 @@ export default function MembershipPlanModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Fine Per Day ($) *</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Fine Per Day (₹) *</label>
               <input
                 type="number"
                 required
@@ -85,7 +85,7 @@ export default function MembershipPlanModal({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Monthly Fee ($) *</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Monthly Fee (₹) *</label>
               <input
                 type="number"
                 required

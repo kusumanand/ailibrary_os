@@ -60,11 +60,12 @@ async function runMembersSuite() {
     assert('Test 2: Member Dashboard Aggregated Metrics', statsRes.status === 200 && typeof statsRes.body?.totalMembers === 'number');
 
     // 3. Register New Member
-    const testEmail = `patron.${Date.now()}@demo.com`;
+    const testEmail = `member.${Date.now()}@demo.com`;
     const createRes = await request('POST', '/members', {
-      name: 'Rahul Sharma Test Patron',
+      name: 'Rahul Sharma Test Member',
       email: testEmail,
-      phone: '+91 9876543210',
+      password: 'TestPassword123!',
+      phone: '9876543210',
       address: '123 Academic Block',
       city: 'New Delhi',
       state: 'Delhi',
@@ -77,8 +78,9 @@ async function runMembersSuite() {
 
     // 4. Duplicate Email Rejection
     const dupRes = await request('POST', '/members', {
-      name: 'Duplicate Patron',
-      email: testEmail
+      name: 'Duplicate Member',
+      email: testEmail,
+      password: 'TestPassword123!'
     }, adminToken);
     assert('Test 4: Duplicate Member Email Rejection (409 Conflict)', dupRes.status === 409);
 
@@ -103,7 +105,7 @@ async function runMembersSuite() {
     assert('Test 9: Issue Replacement Library Card & Track Card History', replaceCardRes.status === 200 && replaceCardRes.body?.cardNumber !== cardNumber);
 
     // 10. Add Internal Staff Note
-    const noteRes = await request('POST', `/members/${memberId}/notes`, { note: 'Patron requested replacement card due to damage.' }, adminToken);
+    const noteRes = await request('POST', `/members/${memberId}/notes`, { note: 'Member requested replacement card due to damage.' }, adminToken);
     assert('Test 10: Add Internal Staff Note to Member Profile', noteRes.status === 201 && Boolean(noteRes.body?.id));
 
     // 11. Renew Membership
@@ -113,8 +115,8 @@ async function runMembersSuite() {
     // 12. Bulk CSV Member Import
     const bulkRes = await request('POST', '/members/bulk-import', {
       members: [
-        { name: 'Bulk Patron One', email: `bulk1.${Date.now()}@demo.com`, phone: '9998887771' },
-        { name: 'Bulk Patron Two', email: `bulk2.${Date.now()}@demo.com`, phone: '9998887772' }
+        { name: 'Bulk Member One', email: `bulk1.${Date.now()}@demo.com`, phone: '9998887771' },
+        { name: 'Bulk Member Two', email: `bulk2.${Date.now()}@demo.com`, phone: '9998887772' }
       ]
     }, adminToken);
     assert('Test 12: Bulk CSV Member Import Endpoint', bulkRes.status === 200 && bulkRes.body?.summary?.importedCount === 2);

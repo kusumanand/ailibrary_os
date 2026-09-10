@@ -4,7 +4,7 @@ import { CreditCard, Plus, Pencil, Trash2, Users } from 'lucide-react';
 
 /**
  * MembershipPlansTab
- * Single Responsibility: Table and controls for creating, editing, and managing patron membership plans.
+ * Single Responsibility: Table and controls for creating, editing, and managing member membership plans.
  */
 export default function MembershipPlansTab({
   plans = [],
@@ -67,10 +67,10 @@ export default function MembershipPlansTab({
                     {p.maxBorrowDays} Days
                   </td>
                   <td className="px-4 py-3.5 font-mono font-bold text-slate-900 dark:text-white">
-                    {currency === 'INR' ? '₹' : '$'}{Number(p.finePerDay || 0).toFixed(2)}
+                    {currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '₹'}{Number(p.finePerDay || 0).toFixed(2)}
                   </td>
                   <td className="px-4 py-3.5 font-mono font-bold text-slate-900 dark:text-white">
-                    {currency === 'INR' ? '₹' : '$'}{Number(p.monthlyFee || 0).toFixed(2)}
+                    {currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '₹'}{Number(p.monthlyFee || 0).toFixed(2)}
                   </td>
                   <td className="px-4 py-3.5 text-right">
                     <div className="flex items-center justify-end gap-1.5">

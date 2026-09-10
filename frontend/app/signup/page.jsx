@@ -351,9 +351,9 @@ export default function SignupPage() {
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
-                      { id: 'basic', name: 'Basic', price: '$49/mo', inr: '₹3,999/mo', branches: '1 Branch', desc: '5,000 Books' },
-                      { id: 'standard', name: 'Standard', price: '$199/mo', inr: '₹15,999/mo', branches: '5 Branches', desc: '25,000 Books', badge: 'Popular' },
-                      { id: 'premium', name: 'Premium', price: '$499/mo', inr: '₹39,999/mo', branches: 'Unlimited', desc: '100,000 Books' }
+                      { id: 'basic', name: 'Basic', price: '₹3,999/mo', branches: '1 Branch', desc: '5,000 Books' },
+                      { id: 'standard', name: 'Standard', price: '₹15,999/mo', branches: '5 Branches', desc: '25,000 Books', badge: 'Popular' },
+                      { id: 'premium', name: 'Premium', price: '₹39,999/mo', branches: 'Unlimited', desc: '100,000 Books' }
                     ].map((tier) => {
                       const isSelected = selectedTier === tier.id;
                       return (
@@ -374,7 +374,6 @@ export default function SignupPage() {
                           <div>
                             <div className="text-xs font-bold text-slate-900 dark:text-white">{tier.name}</div>
                             <div className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{tier.price}</div>
-                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">{tier.inr}</div>
                           </div>
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-2 font-medium">
                             {tier.branches}

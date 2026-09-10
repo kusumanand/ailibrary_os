@@ -309,6 +309,7 @@ export default function LibrarianDynamicRoutePage() {
                   books={books}
                   activeTenantTier={activeTenant.tier}
                   activeRole={activeRole}
+                  user={user}
                 />
               )}
               {activeTab === 'analytics' && (

@@ -72,7 +72,7 @@ export default function BranchMetricsCards({
           <p className="text-xl font-extrabold text-indigo-600 mt-1">{stats.activeLoans}</p>
         </div>
         <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-cyan-600 uppercase tracking-wider">Patrons</p>
+          <p className="text-[10px] font-bold text-cyan-600 uppercase tracking-wider">Members</p>
           <p className="text-xl font-extrabold text-cyan-600 mt-1">{stats.totalMembers}</p>
         </div>
         <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">

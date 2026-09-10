@@ -29,6 +29,7 @@ import {
 import { api, getAuthToken, downloadCsv } from '../lib/api';
 import { hasRolePermission } from '../lib/rbac-config';
 import { useBranch } from '../context/BranchContext';
+import { lookupExternalBook } from '../lib/externalBooks';
 import BarcodeSheetModal from './books/BarcodeSheetModal';
 import BookCsvImportModal from './books/BookCsvImportModal';
 import BookCopyDrawer from './books/BookCopyDrawer';
@@ -79,24 +80,27 @@ export default function BooksModule({
   const [printCopies, setPrintCopies] = useState([]);
 
   // Form States - Add Book
-  const [newIsbn, setNewIsbn] = useState('9780134685991');
+  const [newIsbn, setNewIsbn] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newSubtitle, setNewSubtitle] = useState('');
   const [newAuthor, setNewAuthor] = useState('');
   const [newPublisher, setNewPublisher] = useState('');
-  const [newPublishYear, setNewPublishYear] = useState(new Date().getFullYear());
-  const [newEdition, setNewEdition] = useState('1st Edition');
-  const [newLanguage, setNewLanguage] = useState('English');
-  const [newCategory, setNewCategory] = useState('Computer Science');
+  const [newPublishYear, setNewPublishYear] = useState('');
+  const [newEdition, setNewEdition] = useState('');
+  const [newLanguage, setNewLanguage] = useState('');
+  const [newCategory, setNewCategory] = useState('');
   const [newSubject, setNewSubject] = useState('');
-  const [newPages, setNewPages] = useState(350);
-  const [newPrice, setNewPrice] = useState(49.99);
+  const [newPages, setNewPages] = useState('');
+  const [newPrice, setNewPrice] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newBranchId, setNewBranchId] = useState('');
-  const [newRack, setNewRack] = useState('Floor 1 / Rack A-1 / Shelf 2');
-  const [newCopyCount, setNewCopyCount] = useState(2);
+  const [newRack, setNewRack] = useState('');
+  const [newCopyCount, setNewCopyCount] = useState(1);
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isLookupLoading, setIsLookupLoading] = useState(false);
+  const [lookupFeedback, setLookupFeedback] = useState(null);
+  const [lookupResult, setLookupResult] = useState(null);
   const [saveError, setSaveError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState('');
 
@@ -220,22 +224,98 @@ export default function BooksModule({
   const overdueCopiesCount = dashboardStats?.overdueCopies ?? 0;
   const damagedCopiesCount = dashboardStats?.damagedCopies ?? safeBooks.reduce((acc, b) => acc + ((b.copies || []).filter(c => c.status === 'damaged' || c.condition === 'damaged').length), 0);
 
-  // Quick ISBN Auto-Fill
-  const handleIsbnLookup = () => {
-    if (!newIsbn.trim()) return;
-    setIsSaving(true);
-    setTimeout(() => {
-      setNewTitle('Clean Code: A Handbook of Agile Software Craftsmanship');
-      setNewAuthor('Robert C. Martin');
-      setNewPublisher('Prentice Hall');
-      setNewPublishYear(2008);
-      setNewCategory('Software Engineering');
-      setNewSubject('Clean Code & Refactoring');
-      setNewPages(464);
-      setNewPrice(44.99);
-      setNewDescription('Even bad code can function. But if code isn’t clean, it can bring a development organization to its knees.');
-      setIsSaving(false);
-    }, 400);
+  // Reset Form helper
+  const resetAddForm = () => {
+    setNewIsbn('');
+    setNewTitle('');
+    setNewSubtitle('');
+    setNewAuthor('');
+    setNewPublisher('');
+    setNewPublishYear('');
+    setNewEdition('');
+    setNewLanguage('');
+    setNewCategory('');
+    setNewSubject('');
+    setNewPages('');
+    setNewPrice('');
+    setNewDescription('');
+    setNewBranchId(activeBranchId || (branches[0]?.id || ''));
+    setNewShelfId('');
+    setNewRack('');
+    setNewCopyCount(1);
+    setSaveError('');
+    setIsLookupLoading(false);
+    setLookupFeedback(null);
+    setLookupResult(null);
+  };
+
+  // Pure External ISBN/Title Bibliographic Lookup (Google Books & Open Library ONLY)
+  // NEVER searches or returns existing tenant account catalog records
+  const handleIsbnLookup = async () => {
+    const query = (newIsbn || '').trim();
+    if (!query) {
+      setLookupFeedback({ type: 'error', message: 'Please enter an ISBN or title to lookup.' });
+      return;
+    }
+
+    setIsLookupLoading(true);
+    setLookupFeedback(null);
+    setLookupResult(null);
+    setSaveError('');
+
+    try {
+      const extBook = await lookupExternalBook(query);
+
+      if (extBook) {
+        setLookupResult(extBook);
+        setLookupFeedback({
+          type: 'success',
+          message: `Found external metadata via ${extBook.source}. Review below and click "Apply Details to Form".`
+        });
+      } else {
+        setLookupResult(null);
+        setLookupFeedback({
+          type: 'info',
+          message: `No external bibliographic records found for "${query}". You can fill details manually.`
+        });
+      }
+    } catch (err) {
+      console.error('External ISBN lookup error:', err);
+      setLookupFeedback({
+        type: 'error',
+        message: 'External lookup service unavailable. Please enter details manually.'
+      });
+    } finally {
+      setIsLookupLoading(false);
+    }
+  };
+
+  // Explicit user confirmation to apply external lookup metadata
+  const handleApplyLookup = (extBook) => {
+    if (!extBook) return;
+    if (extBook.isbn && !newIsbn) setNewIsbn(extBook.isbn);
+    if (extBook.title) setNewTitle(extBook.title);
+    if (extBook.subtitle) setNewSubtitle(extBook.subtitle);
+    if (extBook.author) setNewAuthor(extBook.author);
+    if (extBook.publisher) setNewPublisher(extBook.publisher);
+    if (extBook.publishYear) setNewPublishYear(extBook.publishYear);
+    if (extBook.edition) setNewEdition(extBook.edition);
+    if (extBook.language) setNewLanguage(extBook.language);
+    if (extBook.category) setNewCategory(extBook.category);
+    if (extBook.subject) setNewSubject(extBook.subject);
+    if (extBook.pages) setNewPages(extBook.pages);
+    if (extBook.description) setNewDescription(extBook.description);
+
+    setLookupResult(null);
+    setLookupFeedback({
+      type: 'success',
+      message: 'External metadata applied to form successfully!'
+    });
+  };
+
+  const handleDismissLookup = () => {
+    setLookupResult(null);
+    setLookupFeedback(null);
   };
 
   // Add Book Handler
@@ -246,26 +326,27 @@ export default function BooksModule({
     setIsSaving(true);
     try {
       await api.post('/books', {
-        isbn: newIsbn,
-        title: newTitle,
-        subtitle: newSubtitle,
-        author: newAuthor,
-        publisher: newPublisher,
+        isbn: newIsbn.trim(),
+        title: newTitle.trim(),
+        subtitle: newSubtitle.trim() || null,
+        author: newAuthor.trim(),
+        publisher: newPublisher.trim() || null,
         publishYear: parseInt(newPublishYear, 10) || null,
-        edition: newEdition,
-        language: newLanguage,
-        category: newCategory,
-        subject: newSubject,
+        edition: newEdition.trim() || null,
+        language: newLanguage.trim() || null,
+        category: newCategory.trim() || null,
+        subject: newSubject.trim() || null,
         pages: parseInt(newPages, 10) || null,
         price: parseFloat(newPrice) || 0,
-        description: newDescription,
+        description: newDescription.trim() || null,
         branchId: newBranchId || activeBranchId || null,
         shelfId: newShelfId || null,
-        rack: newRack,
+        rack: newRack || null,
         count: parseInt(newCopyCount, 10) || 1
       });
       await reloadBooks();
       await loadDashboardData();
+      resetAddForm();
       setShowAddModal(false);
       setSaveSuccess('Book and physical copies added successfully!');
     } catch (err) {
@@ -664,27 +745,34 @@ export default function BooksModule({
         canScan={canScan}
         canDelete={canDelete}
         onClearFilters={() => { setSearchQuery(''); setSelectedBranch(''); setSelectedCategory(''); setSelectedAvailability(''); }}
-        onOpenAddModal={() => setShowAddModal(true)}
+        onOpenAddModal={() => { resetAddForm(); setShowAddModal(true); }}
         onSelectBook={(b) => { setSelectedBook(b); setDetailTab('info'); }}
         onOpenAddCopy={(b) => { setAddCopyBookId(b.id); setShowAddCopyModal(true); setAddCopyError(''); }}
         onOpenPrint={handleOpenPrintModal}
         onOpenEdit={openEditModal}
         onArchive={handleArchiveBook}
-      />      {/* Modal 1: Add New Book (Extracted for strict SRP) */}
+      />
+
+      {/* Modal 1: Add New Book (Extracted for strict SRP) */}
       <BookCreateModal
         isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
+        onClose={() => { resetAddForm(); setShowAddModal(false); }}
         branches={branches}
         availableShelves={availableShelves}
         form={{
           isbn: newIsbn,
           title: newTitle,
+          subtitle: newSubtitle,
           author: newAuthor,
           publisher: newPublisher,
           category: newCategory,
           subject: newSubject,
+          edition: newEdition,
+          language: newLanguage,
           publishYear: newPublishYear,
           pages: newPages,
+          price: newPrice,
+          description: newDescription,
           copyCount: newCopyCount,
           branchId: newBranchId,
           shelfId: newShelfId,
@@ -693,12 +781,17 @@ export default function BooksModule({
         setForm={(updated) => {
           if (updated.isbn !== undefined) setNewIsbn(updated.isbn);
           if (updated.title !== undefined) setNewTitle(updated.title);
+          if (updated.subtitle !== undefined) setNewSubtitle(updated.subtitle);
           if (updated.author !== undefined) setNewAuthor(updated.author);
           if (updated.publisher !== undefined) setNewPublisher(updated.publisher);
           if (updated.category !== undefined) setNewCategory(updated.category);
           if (updated.subject !== undefined) setNewSubject(updated.subject);
+          if (updated.edition !== undefined) setNewEdition(updated.edition);
+          if (updated.language !== undefined) setNewLanguage(updated.language);
           if (updated.publishYear !== undefined) setNewPublishYear(updated.publishYear);
           if (updated.pages !== undefined) setNewPages(updated.pages);
+          if (updated.price !== undefined) setNewPrice(updated.price);
+          if (updated.description !== undefined) setNewDescription(updated.description);
           if (updated.copyCount !== undefined) setNewCopyCount(updated.copyCount);
           if (updated.branchId !== undefined) setNewBranchId(updated.branchId);
           if (updated.shelfId !== undefined) setNewShelfId(updated.shelfId);
@@ -706,6 +799,11 @@ export default function BooksModule({
         }}
         onIsbnLookup={handleIsbnLookup}
         isSaving={isSaving}
+        isLookupLoading={isLookupLoading}
+        lookupFeedback={lookupFeedback}
+        lookupResult={lookupResult}
+        onApplyLookup={handleApplyLookup}
+        onDismissLookup={handleDismissLookup}
         error={saveError}
         onSubmit={handleCreateBook}
       />

@@ -80,10 +80,10 @@ export default function EditPlanModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-              Monthly Price (USD)
+              Monthly Price (INR)
             </label>
             <div className="relative">
-              <span className="absolute left-3 top-2.5 text-slate-500 font-bold text-sm">$</span>
+              <span className="absolute left-3 top-2.5 text-slate-500 font-bold text-sm">₹</span>
               <input
                 type="number"
                 name="priceMonthly"
@@ -98,10 +98,10 @@ export default function EditPlanModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-              Annual Price (USD)
+              Annual Price (INR)
             </label>
             <div className="relative">
-              <span className="absolute left-3 top-2.5 text-slate-500 font-bold text-sm">$</span>
+              <span className="absolute left-3 top-2.5 text-slate-500 font-bold text-sm">₹</span>
               <input
                 type="number"
                 name="priceAnnual"

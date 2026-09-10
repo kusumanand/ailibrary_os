@@ -98,16 +98,20 @@ class MembersController {
   async registerMember(req, res) {
     const parsed = memberCreateSchema.safeParse(req.body);
     if (!parsed.success) {
+      const fieldErrors = parsed.error.flatten().fieldErrors;
+      const errorMsg = Object.entries(fieldErrors)
+        .map(([f, msgs]) => `${f}: ${msgs.join(', ')}`)
+        .join('; ') || 'Invalid input';
       return res.status(400).json({
-        error: 'Invalid input',
-        details: parsed.error.flatten().fieldErrors
+        error: errorMsg,
+        details: fieldErrors
       });
     }
 
     try {
       const memberData = {
         ...parsed.data,
-        name: parsed.data.name || parsed.data.fullName
+        name: (parsed.data.name || parsed.data.fullName || '').trim()
       };
       if (!memberData.branchId && req.branchId) {
         memberData.branchId = req.branchId;
@@ -132,9 +136,13 @@ class MembersController {
   async updateMember(req, res) {
     const parsed = memberUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
+      const fieldErrors = parsed.error.flatten().fieldErrors;
+      const errorMsg = Object.entries(fieldErrors)
+        .map(([f, msgs]) => `${f}: ${msgs.join(', ')}`)
+        .join('; ') || 'Invalid input';
       return res.status(400).json({
-        error: 'Invalid input',
-        details: parsed.error.flatten().fieldErrors
+        error: errorMsg,
+        details: fieldErrors
       });
     }
 

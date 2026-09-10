@@ -61,13 +61,21 @@ const allowedOrigins = rawAllowed
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow server-to-server requests / health checks
+    // Allow server-to-server requests / health checks / local tooling
     if (!origin) {
       return callback(null, true);
     }
 
     // Exact configured origins
     if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    // Allow any localhost / 127.0.0.1 port (e.g. Next.js on 3000, 3001, 3002) and local LAN IPs
+    if (
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+      /^https?:\/\/(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(origin)
+    ) {
       return callback(null, true);
     }
 
@@ -79,9 +87,6 @@ app.use(cors({
     }
 
     console.warn(`CORS blocked origin: ${origin}`);
-
-    // Do not throw an error for rejected origins.
-    // Simply tell CORS middleware that this origin is not allowed.
     return callback(null, false);
   },
   credentials: true,
@@ -246,6 +251,14 @@ function handleGracefulShutdown(signal) {
     process.exit(1);
   }, 10000).unref();
 }
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('⚠️ [CRITICAL] Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('❌ [FATAL] Uncaught Exception:', err);
+});
 
 process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));

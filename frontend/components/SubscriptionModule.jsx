@@ -11,7 +11,7 @@ export default function SubscriptionModule({ activeTenant, setActiveTenant }) {
     {
       id: 'basic',
       name: 'Basic Plan',
-      price: '$49 / mo',
+      price: '₹3,999 / mo',
       desc: 'Single branch libraries & school reading rooms',
       features: [
         { label: 'Single Branch Isolation', included: true },
@@ -27,7 +27,7 @@ export default function SubscriptionModule({ activeTenant, setActiveTenant }) {
     {
       id: 'standard',
       name: 'Standard Plan',
-      price: '$199 / mo',
+      price: '₹15,999 / mo',
       desc: 'Multi-branch public libraries & municipal networks',
       features: [
         { label: 'Up to 5 Multi-Branch Support', included: true },
@@ -43,7 +43,7 @@ export default function SubscriptionModule({ activeTenant, setActiveTenant }) {
     {
       id: 'premium',
       name: 'Premium Enterprise',
-      price: '$499 / mo',
+      price: '₹39,999 / mo',
       desc: 'University systems & large multi-branch networks',
       features: [
         { label: 'Unlimited Multi-Branch Support', included: true },

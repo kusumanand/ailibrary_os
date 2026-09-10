@@ -647,7 +647,7 @@ export default function AILibraryOSLanding() {
               </div>
               <div className="flex justify-between text-slate-700 dark:text-slate-300">
                 <span className="text-slate-500 dark:text-slate-400">Overdue Fines:</span>
-                <span className="font-bold text-emerald-700 dark:text-emerald-400">$0.00</span>
+                <span className="font-bold text-emerald-700 dark:text-emerald-400">₹0.00</span>
               </div>
               <div className="flex justify-between text-slate-700 dark:text-slate-300">
                 <span className="text-slate-500 dark:text-slate-400">Membership Valid Until:</span>

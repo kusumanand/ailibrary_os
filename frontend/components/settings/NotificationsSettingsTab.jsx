@@ -39,7 +39,7 @@ export default function NotificationsSettingsTab({ form, onChange, onSubmit, isS
           Notification Channels & Delivery Gateways
         </h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          Enable or disable automated patron communication channels across circulation events, reservations, and financial billing.
+          Enable or disable automated member communication channels across circulation events, reservations, and financial billing.
         </p>
       </div>
 

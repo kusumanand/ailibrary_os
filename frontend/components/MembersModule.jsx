@@ -187,8 +187,18 @@ export default function MembersModule({ activeTenant }) {
     setIsSubmitting(true);
     try {
       const payload = {
-        ...formData,
-        branchId: formData.branchId || activeBranchId || null
+        name: formData.name?.trim(),
+        email: formData.email?.trim().toLowerCase(),
+        phone: formData.phone?.trim() || null,
+        membershipPlanId: formData.membershipPlanId ? formData.membershipPlanId : null,
+        branchId: formData.branchId || activeBranchId || null,
+        password: formData.password?.trim() || null,
+        address: formData.address?.trim() || null,
+        city: formData.city?.trim() || null,
+        state: formData.state?.trim() || null,
+        pincode: formData.pincode?.trim() || null,
+        dateOfBirth: formData.dateOfBirth || null,
+        expiryDate: formData.expiryDate || null
       };
       await api.post('/members', payload);
       setShowAddModal(false);
@@ -212,7 +222,20 @@ export default function MembersModule({ activeTenant }) {
     setFormError('');
     setIsSubmitting(true);
     try {
-      await api.put(`/members/${showEditModal.id}`, formData);
+      const payload = {
+        name: formData.name?.trim(),
+        email: formData.email?.trim().toLowerCase(),
+        phone: formData.phone?.trim() || null,
+        membershipPlanId: formData.membershipPlanId ? formData.membershipPlanId : null,
+        branchId: formData.branchId || activeBranchId || null,
+        address: formData.address?.trim() || null,
+        city: formData.city?.trim() || null,
+        state: formData.state?.trim() || null,
+        pincode: formData.pincode?.trim() || null,
+        dateOfBirth: formData.dateOfBirth || null,
+        expiryDate: formData.expiryDate || null
+      };
+      await api.put(`/members/${showEditModal.id}`, payload);
       setShowEditModal(null);
       await loadMembers(pagination.page);
       if (profileMember?.id === showEditModal.id) {
@@ -347,7 +370,7 @@ export default function MembersModule({ activeTenant }) {
             Member Directory & Library Card Management
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Manage library patrons, digital cards, barcodes, membership renewals, borrowing status, and fines
+            Manage library members, digital cards, barcodes, membership renewals, borrowing status, and fines
           </p>
         </div>
 
@@ -388,7 +411,7 @@ export default function MembersModule({ activeTenant }) {
           }`}
         >
           <Users size={16} />
-          <span>Patron Directory & Cards</span>
+          <span>Member Directory & Cards</span>
           <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeSection === 'directory' ? 'bg-purple-700 text-white' : 'bg-slate-200 dark:bg-slate-800'}`}>
             {stats.totalMembers || members.length}
           </span>
@@ -449,7 +472,7 @@ export default function MembersModule({ activeTenant }) {
                   className="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-700 dark:text-slate-300 font-semibold"
                 >
                   <option value="">All Statuses</option>
-                  <option value="active">Active Patrons</option>
+                  <option value="active">Active Members</option>
                   <option value="inactive">Inactive</option>
                   <option value="expiring_soon">Expiring Soon (&lt;15 days)</option>
                   <option value="suspended">Suspended / Blocked</option>
@@ -561,6 +584,7 @@ export default function MembersModule({ activeTenant }) {
         setFormData={setFormData}
         formError={formError}
         plans={plans}
+        branches={branches}
         isSubmitting={isSubmitting}
         onClose={() => { setShowAddModal(false); setShowEditModal(null); }}
         onSubmit={showAddModal ? handleAddSubmit : handleEditSubmit}

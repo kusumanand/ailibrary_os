@@ -44,7 +44,7 @@ export default function PlatformMetrics({ metrics, healthStatus }) {
 
         <StatCard
           title="Monthly Recurring Revenue"
-          value={`$${Number(mrr).toLocaleString()}`}
+          value={`₹${Number(mrr).toLocaleString()}`}
           subtitle="Active subscription billing"
           icon={DollarSign}
           color="emerald"

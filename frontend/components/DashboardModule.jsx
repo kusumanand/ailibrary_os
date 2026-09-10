@@ -43,9 +43,9 @@ import KpiCard from './ui/KpiCard';
 const number = (v) => Number(v || 0).toLocaleString();
 const money = (v) => {
   const n = Number(v || 0);
-  return n.toLocaleString('en-US', {
+  return n.toLocaleString('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'INR',
     minimumFractionDigits: n % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2
   });

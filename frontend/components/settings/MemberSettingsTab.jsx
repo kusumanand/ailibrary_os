@@ -57,7 +57,7 @@ export default function MemberSettingsTab({ form, onChange, onSubmit, isSaving }
             <div>
               <p className="font-bold text-slate-900 dark:text-white">Enable Public Member Self-Registration</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Allows students and public patrons to submit membership requests via the Online Public Access Catalog (OPAC)
+                Allows students and public members to submit membership requests via the Online Public Access Catalog (OPAC)
               </p>
             </div>
             <input

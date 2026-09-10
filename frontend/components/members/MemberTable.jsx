@@ -3,7 +3,7 @@ import { Users, Info, QrCode, Pencil, ShieldAlert, CreditCard, ChevronLeft, Chev
 
 /**
  * MemberTable
- * Single Responsibility: Renders the patron directory table, badges, pagination, and row actions.
+ * Single Responsibility: Renders the member directory table, badges, pagination, and row actions.
  */
 export default function MemberTable({
   members = [],
@@ -26,7 +26,7 @@ export default function MemberTable({
     <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm overflow-hidden">
       <div className="p-4 border-b border-slate-100 dark:border-[#1e293b] flex items-center justify-between">
         <h2 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-          Patron Records ({pagination.total})
+          Member Records ({pagination.total})
         </h2>
         {isLoading && <span className="text-xs text-purple-600 animate-pulse font-semibold">Refreshing directory...</span>}
       </div>
@@ -181,7 +181,7 @@ export default function MemberTable({
       {/* Server Pagination Controls */}
       <div className="p-4 border-t border-slate-100 dark:border-[#1e293b] flex items-center justify-between">
         <span className="text-xs text-slate-500">
-          Page {pagination.page} of {pagination.totalPages} ({pagination.total} patrons)
+          Page {pagination.page} of {pagination.totalPages} ({pagination.total} members)
         </span>
         <div className="flex items-center gap-2">
           <button

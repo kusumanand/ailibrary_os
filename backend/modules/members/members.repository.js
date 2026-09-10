@@ -157,6 +157,9 @@ class MembersRepository {
   }
 
   async findMemberDetail(tenantId, memberId) {
+    const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(memberId);
+    if (!isUuid) return null;
+
     const userRes = await pool.query(
       `SELECT u.id, u.full_name AS "name", u.email, u.phone_number AS "phone",
               u.wallet_balance AS "walletBalance", u.wallet_balance,
@@ -228,6 +231,15 @@ class MembersRepository {
   }
 
   async insertMember(tenantId, data) {
+    const isBranchUuid = data.branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(data.branchId);
+    const branchId = isBranchUuid ? data.branchId : null;
+    const isPlanUuid = data.membershipPlanId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(data.membershipPlanId);
+    const isPlanInt = data.membershipPlanId && /^\d+$/.test(String(data.membershipPlanId));
+    const membershipPlanId = (isPlanUuid || isPlanInt) ? data.membershipPlanId : null;
+    const phone = (data.phone || data.phoneNumber || '').trim() || null;
+    const dateOfBirth = data.dateOfBirth && String(data.dateOfBirth).trim() ? data.dateOfBirth : null;
+    const expiryDate = data.expiryDate && String(data.expiryDate).trim() ? data.expiryDate : null;
+
     const result = await pool.query(
       `INSERT INTO users (
          tenant_id, branch_id, email, password_hash, full_name, phone_number,
@@ -236,15 +248,27 @@ class MembersRepository {
        ) VALUES ($1, $2, $3, $4, $5, $6, 'member', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING id, full_name AS "name", email, phone_number AS "phone", card_number AS "cardNumber", card_barcode AS "cardBarcode", wallet_balance AS "walletBalance", membership_expiry AS "expiryDate"`,
       [
-        tenantId, data.branchId || null, data.email, data.passwordHash, data.name, data.phone || null,
-        data.membershipPlanId || null, data.expiryDate, data.qrCodeId, data.cardNumber, data.cardBarcode,
-        data.address || null, data.city || null, data.state || null, data.pincode || null, data.dateOfBirth || null
+        tenantId, branchId, data.email, data.passwordHash, data.name, phone,
+        membershipPlanId, expiryDate, data.qrCodeId, data.cardNumber, data.cardBarcode,
+        data.address || null, data.city || null, data.state || null, data.pincode || null, dateOfBirth
       ]
     );
     return result.rows[0];
   }
 
   async updateMemberProfile(tenantId, memberId, data) {
+    const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(memberId);
+    if (!isUuid) return null;
+
+    const isBranchUuid = data.branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(data.branchId);
+    const branchId = isBranchUuid ? data.branchId : (data.branchId === '' ? null : undefined);
+    const isPlanUuid = data.membershipPlanId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(data.membershipPlanId);
+    const isPlanInt = data.membershipPlanId && /^\d+$/.test(String(data.membershipPlanId));
+    const membershipPlanId = (isPlanUuid || isPlanInt) ? data.membershipPlanId : (data.membershipPlanId === '' ? null : undefined);
+    const phone = data.phone !== undefined ? (data.phone || null) : (data.phoneNumber !== undefined ? (data.phoneNumber || null) : undefined);
+    const dateOfBirth = data.dateOfBirth !== undefined ? (data.dateOfBirth && String(data.dateOfBirth).trim() ? data.dateOfBirth : null) : undefined;
+    const expiryDate = data.expiryDate !== undefined ? (data.expiryDate && String(data.expiryDate).trim() ? data.expiryDate : null) : undefined;
+
     const result = await pool.query(
       `UPDATE users
        SET full_name = COALESCE($1, full_name),
@@ -261,15 +285,18 @@ class MembersRepository {
        WHERE id = $12 AND tenant_id = $13 AND role = 'member'
        RETURNING id, full_name AS "name", email, phone_number AS "phone", card_number AS "cardNumber", card_barcode AS "cardBarcode"`,
       [
-        data.name || null, data.email || null, data.phone || null, data.membershipPlanId || null, data.branchId || null,
-        data.address || null, data.city || null, data.state || null, data.pincode || null, data.dateOfBirth || null,
-        data.expiryDate || null, memberId, tenantId
+        data.name || null, data.email || null, phone, membershipPlanId, branchId,
+        data.address || null, data.city || null, data.state || null, data.pincode || null, dateOfBirth,
+        expiryDate, memberId, tenantId
       ]
     );
     return result.rows[0] || null;
   }
 
   async renewMembership(tenantId, memberId, expiryDate) {
+    const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(memberId);
+    if (!isUuid) return null;
+
     const result = await pool.query(
       `UPDATE users
        SET membership_expiry = $1, is_active = true, card_status = 'active'
@@ -281,6 +308,9 @@ class MembersRepository {
   }
 
   async changeMemberStatus(tenantId, memberId, { isActive, cardStatus, reason, suspendedBy }) {
+    const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(memberId);
+    if (!isUuid) return null;
+
     const result = await pool.query(
       `UPDATE users
        SET is_active = $1, card_status = $2, suspension_reason = $3, suspended_by = $4

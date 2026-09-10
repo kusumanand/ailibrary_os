@@ -295,7 +295,7 @@ export default function AnalyticsModule({ activeTenant }) {
         />
         <KpiCard
           label="Fines Collected"
-          value={`$${(summary?.finesCollected || 0).toFixed(2)}`}
+          value={`₹${(summary?.finesCollected || 0).toFixed(2)}`}
           subtitle="Revenue settlement"
           icon={DollarSign}
           color="text-cyan-500"
@@ -303,7 +303,7 @@ export default function AnalyticsModule({ activeTenant }) {
         <KpiCard
           label="Active Members"
           value={summary?.activeMembers || 0}
-          subtitle="Enrolled patrons"
+          subtitle="Enrolled members"
           icon={Users}
           color="text-amber-500"
         />
@@ -395,7 +395,7 @@ export default function AnalyticsModule({ activeTenant }) {
                     <th className="px-4 py-3">Issued Date</th>
                     <th className="px-4 py-3">Due Date</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Fine ($)</th>
+                    <th className="px-4 py-3">Fine (₹)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -410,7 +410,7 @@ export default function AnalyticsModule({ activeTenant }) {
                           {r.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono font-bold text-rose-500">${r.fineAmount?.toFixed(2)}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-rose-500">₹{r.fineAmount?.toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -698,7 +698,7 @@ export default function AnalyticsModule({ activeTenant }) {
                     <th className="px-4 py-3">Inventory Copies</th>
                     <th className="px-4 py-3">Registered Members</th>
                     <th className="px-4 py-3">Circulation Loans</th>
-                    <th className="px-4 py-3">Fines Collected ($)</th>
+                    <th className="px-4 py-3">Fines Collected (₹)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -709,7 +709,7 @@ export default function AnalyticsModule({ activeTenant }) {
                       <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">{b.totalCopies || 0}</td>
                       <td className="px-4 py-3 font-mono text-purple-600">{b.membersCount || 0}</td>
                       <td className="px-4 py-3 font-mono text-cyan-500 font-bold">{b.issuesCount || 0}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-emerald-600">${(b.finesCollected || 0).toFixed(2)}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-emerald-600">₹{(b.finesCollected || 0).toFixed(2)}</td>
                     </tr>
                   ))}
                   {(!Array.isArray(reportData) || reportData.length === 0) && (

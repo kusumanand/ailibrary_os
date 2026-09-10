@@ -16,7 +16,7 @@ export default function MemberCardModal({ member, activeTenant, onClose }) {
             {activeTenant?.name || 'AI Library OS'}
           </div>
           <div className="text-xl font-extrabold mt-2 leading-tight">{member.name}</div>
-          <div className="text-xs text-indigo-200 mt-0.5">{member.membershipPlan || 'Standard Patron Pass'}</div>
+          <div className="text-xs text-indigo-200 mt-0.5">{member.membershipPlan || 'Standard Member Pass'}</div>
 
           <div className="bg-white p-3 rounded-2xl w-[140px] h-[140px] mx-auto my-4 flex items-center justify-center shadow-lg">
             <QrCode size={110} className="text-slate-950" />

@@ -22,7 +22,7 @@ const testimonials = [
     metrics: '98% on-time return rate achieved'
   },
   {
-    quote: '“THE PREDICTIVE AI PROCUREMENT SAVED US OVER $40,000 IN DEAD STOCK.”',
+    quote: '“THE PREDICTIVE AI PROCUREMENT SAVED US OVER ₹40,000 IN DEAD STOCK.”',
     author: 'Prof. Sarah Jenkins',
     role: 'Dean of Information Science, Oakridge',
     rating: 5,
@@ -213,7 +213,7 @@ export default function PricingAndTestimonials() {
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 min-h-[32px] font-medium">{plan.subtitle}</p>
 
                     <div className="mt-6 flex items-baseline gap-1">
-                      <span className="text-4xl font-black text-slate-900 dark:text-white tracking-tight font-mono">${price}</span>
+                      <span className="text-4xl font-black text-slate-900 dark:text-white tracking-tight font-mono">₹{price}</span>
                       <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">/month</span>
                     </div>
 

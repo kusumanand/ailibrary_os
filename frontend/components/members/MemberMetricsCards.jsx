@@ -2,13 +2,13 @@ import React from 'react';
 
 /**
  * MemberMetricsCards
- * Single Responsibility: Renders patron dashboard metric cards.
+ * Single Responsibility: Renders member dashboard metric cards.
  */
 export default function MemberMetricsCards({ stats }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
       <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Patrons</p>
+        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Members</p>
         <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">{stats.totalMembers}</p>
       </div>
       <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">

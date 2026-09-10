@@ -3,7 +3,7 @@ import { Barcode } from 'lucide-react';
 
 /**
  * IssueBookKiosk
- * Single Responsibility: Renders barcode scanner and issue form for circulating books to patrons.
+ * Single Responsibility: Renders barcode scanner and issue form for circulating books to members.
  */
 export default function IssueBookKiosk({
   scanBarcode,

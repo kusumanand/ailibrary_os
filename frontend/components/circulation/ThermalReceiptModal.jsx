@@ -26,7 +26,7 @@ export default function ThermalReceiptModal({ selectedReceipt, onClose }) {
             <div className="flex justify-between"><span>Return Date:</span><strong>{selectedReceipt.returnedAt}</strong></div>
             <div className="flex justify-between pt-1 border-t border-dashed border-slate-200 dark:border-white/10">
               <span>Fine Collected:</span>
-              <strong className="text-emerald-600 dark:text-emerald-400">${selectedReceipt.finePaid.toFixed(2)}</strong>
+              <strong className="text-emerald-600 dark:text-emerald-400">₹{selectedReceipt.finePaid.toFixed(2)}</strong>
             </div>
           </div>
         </div>

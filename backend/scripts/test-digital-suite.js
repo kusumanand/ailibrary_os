@@ -1,4 +1,4 @@
-// Automated Verification Test Suite for DRM Digital Library Module
+// Exhaustive Automated Security & Production Hardening Test Suite for DRM Digital Library Module
 // Run with: node backend/scripts/test-digital-suite.js
 
 require('dotenv').config({ path: __dirname + '/../.env' });
@@ -18,11 +18,15 @@ function request(method, path, payload, token, headers = {}) {
 
     const req = http.request(`${API_BASE}${path}`, { method, headers: reqHeaders }, (res) => {
       let data = '';
-      res.on('data', c => data += c);
+      res.on('data', (c) => (data += c));
       res.on('end', () => {
         let body = null;
         if (data) {
-          try { body = JSON.parse(data); } catch (e) { body = data; }
+          try {
+            body = JSON.parse(data);
+          } catch (e) {
+            body = data;
+          }
         }
         resolve({ status: res.statusCode, body });
       });
@@ -33,8 +37,8 @@ function request(method, path, payload, token, headers = {}) {
   });
 }
 
-async function runDigitalSuite() {
-  console.log('🔒 Starting DRM Digital Library Verification Suite...\n');
+async function runHardenedDigitalSuite() {
+  console.log('🔒 Starting Exhaustive DRM Digital Reader Security & Hardening Suite...\n');
 
   let passCount = 0;
   let failCount = 0;
@@ -50,75 +54,334 @@ async function runDigitalSuite() {
   }
 
   try {
-    // 1. Tenant Admin Login (Premium Tenant with DRM Digital Feature)
-    const adminLogin = await request('POST', '/auth/login', { email: 'admin.premium@demo-library.com', password: 'Demo@12345' });
+    // 1. Tenant Admin Login (Premium Tenant)
+    const adminLogin = await request('POST', '/auth/login', {
+      email: 'admin.premium@demo-library.com',
+      password: 'Demo@12345'
+    });
     const adminToken = adminLogin.body?.tokens?.accessToken || adminLogin.body?.token;
     assert('Test 1: Tenant Admin Login (Premium DRM Plan)', adminLogin.status === 200 && Boolean(adminToken));
 
     // 2. Fetch Digital Library Dashboard Aggregated Metrics
     const statsRes = await request('GET', '/digital/dashboard', null, adminToken);
-    assert('Test 2: Digital Library Dashboard Metrics', statsRes.status === 200 && typeof statsRes.body?.totalDigitalBooks === 'number');
+    assert(
+      'Test 2: Digital Library Dashboard Metrics',
+      statsRes.status === 200 && typeof statsRes.body?.totalDigitalBooks === 'number'
+    );
 
-    // 3. Add a New Digital Publication
-    const bookTitle = `Atomic Habits DRM Test ${Date.now().toString().slice(-4)}`;
-    const createRes = await request('POST', '/digital/books', {
-      title: bookTitle,
-      author: 'James Clear',
-      category: 'Self-Help',
-      fileFormat: 'pdf',
-      maxSeats: 2,
-      leaseHours: 24,
-      allowDownload: false,
-      allowPrint: false,
-      allowCopy: false
-    }, adminToken);
+    // 3. Add a Protected Digital Publication with strict DRM rules & max 2 devices
+    const bookTitle = `Enterprise Hardened Architecture ${Date.now().toString().slice(-4)}`;
+    const createRes = await request(
+      'POST',
+      '/digital/books',
+      {
+        title: bookTitle,
+        author: 'Dr. Martin Fowler',
+        category: 'Software Engineering',
+        fileFormat: 'pdf',
+        maxSeats: 3,
+        leaseHours: 24,
+        allowDownload: false,
+        allowPrint: false,
+        allowCopy: false,
+        maxDevicesPerUser: 2
+      },
+      adminToken
+    );
     const digitalBookId = createRes.body?.id;
-    assert('Test 3: Add Digital Publication Asset with DRM Rules', createRes.status === 201 && Boolean(digitalBookId));
+    assert(
+      'Test 3: Add Digital Publication Asset with DRM Rules & Device Constraints',
+      createRes.status === 201 && Boolean(digitalBookId)
+    );
 
     // 4. Allocate Digital License Seats
-    const licRes = await request('POST', '/digital/licenses', {
+    const licRes = await request(
+      'POST',
+      '/digital/licenses',
+      {
+        digitalBookId: digitalBookId,
+        totalSeats: 3
+      },
+      adminToken
+    );
+    assert(
+      'Test 4: Allocate Digital Publication Seats License',
+      licRes.status === 201 && Boolean(licRes.body?.licenseCode)
+    );
+
+    // 5. Device Limit & Registration Verification
+    const dev1Res = await request('POST', '/digital/reader/session', {
       digitalBookId: digitalBookId,
-      totalSeats: 2
+      deviceId: 'dev_laptop_alpha',
+      deviceName: 'Admin MacBook Pro'
     }, adminToken);
-    assert('Test 4: Allocate Digital Publication Seats License', licRes.status === 201 && Boolean(licRes.body?.licenseCode));
+    assert('Test 5a: Register Device 1 & Start DRM Session', (dev1Res.status === 201 || dev1Res.status === 200) && Boolean(dev1Res.body?.session?.id));
 
-    // 5. Request DRM Token Reading Session
-    const sessionRes = await request('POST', '/digital/reader/session', {
-      digitalBookId: digitalBookId
+    const dev2Res = await request('POST', '/digital/reader/session', {
+      digitalBookId: digitalBookId,
+      deviceId: 'dev_tablet_beta',
+      deviceName: 'Admin iPad Pro'
     }, adminToken);
-    const sessionId = sessionRes.body?.session?.id;
-    const sessionToken = sessionRes.body?.session?.token;
-    assert('Test 5: Request DRM Token-Bound Reading Session', (sessionRes.status === 201 || sessionRes.status === 200) && Boolean(sessionId) && Boolean(sessionToken));
+    assert('Test 5b: Register Device 2 (Within Max Limit of 2)', (dev2Res.status === 201 || dev2Res.status === 200));
 
-    // 6. Send Session Heartbeat & Update Progress
-    const heartbeatRes = await request('POST', `/digital/reader/session/${sessionId}/heartbeat`, {
-      currentPage: 15,
-      readingPercent: 5
+    const dev3Res = await request('POST', '/digital/reader/session', {
+      digitalBookId: digitalBookId,
+      deviceId: 'dev_phone_gamma',
+      deviceName: 'Admin iPhone 15'
     }, adminToken);
-    assert('Test 6: Send Reader Progress Heartbeat', heartbeatRes.status === 200 && heartbeatRes.body?.currentPage === 15);
+    assert('Test 5c: Excessive Device Registration Rejection (429 Device Limit Reached)', dev3Res.status === 429);
 
-    // 7. Secure DRM Content Delivery Stream
+    // 6. Device Revocation
+    const revokeDevRes = await request('DELETE', '/digital/devices/dev_tablet_beta', null, adminToken);
+    assert('Test 6a: Revoke Registered Device', revokeDevRes.status === 200 && revokeDevRes.body?.revoked === true);
+
+    const dev3RetryRes = await request('POST', '/digital/reader/session', {
+      digitalBookId: digitalBookId,
+      deviceId: 'dev_phone_gamma',
+      deviceName: 'Admin iPhone 15'
+    }, adminToken);
+    assert('Test 6b: Register Device 3 After Device Revocation Slot Released', (dev3RetryRes.status === 201 || dev3RetryRes.status === 200));
+
+    const sessionId = dev3RetryRes.body?.session?.id || dev1Res.body?.session?.id;
+
+    // 7. Send Session Heartbeat & Auto-Save Progress
+    const heartbeatRes = await request(
+      'POST',
+      `/digital/reader/session/${sessionId}/heartbeat`,
+      {
+        currentPage: 28,
+        readingPercent: 9
+      },
+      adminToken
+    );
+    assert(
+      'Test 7: Send Reader Progress Heartbeat & Auto-Save Progress',
+      heartbeatRes.status === 200 && heartbeatRes.body?.currentPage === 28
+    );
+
+    // 8. Secure DRM Content Delivery Stream with Dynamic Watermark (Non-sensitive)
     const contentRes = await request('GET', `/digital/reader/session/${sessionId}/content`, null, adminToken);
-    assert('Test 7: Secure DRM Content Stream with Dynamic Watermark', contentRes.status === 200 && Boolean(contentRes.body?.watermarkText));
+    assert(
+      'Test 8: Secure DRM Content Stream with Dynamic Privacy-Preserving Watermark',
+      contentRes.status === 200 && Boolean(contentRes.body?.watermarkText) && !contentRes.body?.watermarkText.includes('undefined')
+    );
 
-    // 8. End DRM Reading Session & Release Seat
-    const endRes = await request('POST', `/digital/reader/session/${sessionId}/end`, {}, adminToken);
-    assert('Test 8: End DRM Session & Recycle License Seat', endRes.status === 200 && endRes.body?.ended === true);
+    // 9. My Digital Library Shelf API
+    const myShelfRes = await request('GET', '/digital/my-library', null, adminToken);
+    const hasBookOnShelf = Array.isArray(myShelfRes.body) && myShelfRes.body.some((b) => b.id === digitalBookId);
+    assert(
+      'Test 9: My Digital Library / Continue Reading Shelf Retrieval',
+      myShelfRes.status === 200 && hasBookOnShelf
+    );
 
-    // 9. List Digital Licenses
-    const listLicRes = await request('GET', '/digital/licenses', null, adminToken);
-    assert('Test 9: List Digital Licenses Endpoint', listLicRes.status === 200 && Array.isArray(listLicRes.body));
+    // 10. Bookmarks CRUD Persistence
+    const addBookmarkRes = await request(
+      'POST',
+      `/digital/books/${digitalBookId}/bookmarks`,
+      {
+        pageNumber: 28,
+        title: 'Key Architectural Decisions',
+        note: 'Important notes on tenant isolation'
+      },
+      adminToken
+    );
+    const bookmarkId = addBookmarkRes.body?.id;
+    assert('Test 10a: Create User Bookmark for Book', addBookmarkRes.status === 201 && Boolean(bookmarkId));
 
-    // 10. Export Digital Catalog CSV Endpoint
-    const exportRes = await request('GET', '/digital/export/csv', null, adminToken);
-    assert('Test 10: Export Digital Catalog CSV Endpoint', exportRes.status === 200 && typeof exportRes.body === 'string' && exportRes.body.includes('Title'));
+    const listBookmarksRes = await request('GET', `/digital/books/${digitalBookId}/bookmarks`, null, adminToken);
+    assert(
+      'Test 10b: List User Bookmarks',
+      listBookmarksRes.status === 200 && listBookmarksRes.body.some((bm) => bm.id === bookmarkId)
+    );
 
-    // 11. Strict Cross-Tenant Isolation Check
-    const tenantBLogin = await request('POST', '/auth/login', { email: 'admin.basic@demo-library.com', password: 'Demo@12345' });
+    const deleteBookmarkRes = await request(
+      'DELETE',
+      `/digital/books/${digitalBookId}/bookmarks/${bookmarkId}`,
+      null,
+      adminToken
+    );
+    assert('Test 10c: Delete Bookmark', deleteBookmarkRes.status === 200 && deleteBookmarkRes.body?.deleted === true);
+
+    // 11. Notes CRUD Persistence
+    const addNoteRes = await request(
+      'POST',
+      `/digital/books/${digitalBookId}/notes`,
+      {
+        pageNumber: 28,
+        noteText: 'Investigate token-bound DRM leasing for low-bandwidth networks.'
+      },
+      adminToken
+    );
+    const noteId = addNoteRes.body?.id;
+    assert('Test 11a: Create User Note on Reading Page', addNoteRes.status === 201 && Boolean(noteId));
+
+    const listNotesRes = await request('GET', `/digital/books/${digitalBookId}/notes`, null, adminToken);
+    assert(
+      'Test 11b: List User Notes',
+      listNotesRes.status === 200 && listNotesRes.body.some((n) => n.id === noteId)
+    );
+
+    const deleteNoteRes = await request('DELETE', `/digital/books/${digitalBookId}/notes/${noteId}`, null, adminToken);
+    assert('Test 11c: Delete User Note', deleteNoteRes.status === 200 && deleteNoteRes.body?.deleted === true);
+
+    // 12. Highlights CRUD Persistence
+    const addHighlightRes = await request(
+      'POST',
+      `/digital/books/${digitalBookId}/highlights`,
+      {
+        pageNumber: 28,
+        highlightedText: 'Cryptographic tenant isolation guarantees data segregation.',
+        color: 'yellow'
+      },
+      adminToken
+    );
+    const highlightId = addHighlightRes.body?.id;
+    assert('Test 12a: Create Highlight', addHighlightRes.status === 201 && Boolean(highlightId));
+
+    const listHighlightsRes = await request('GET', `/digital/books/${digitalBookId}/highlights`, null, adminToken);
+    assert(
+      'Test 12b: List User Highlights',
+      listHighlightsRes.status === 200 && listHighlightsRes.body.some((h) => h.id === highlightId)
+    );
+
+    const deleteHighlightRes = await request(
+      'DELETE',
+      `/digital/books/${digitalBookId}/highlights/${highlightId}`,
+      null,
+      adminToken
+    );
+    assert('Test 12c: Delete Highlight', deleteHighlightRes.status === 200 && deleteHighlightRes.body?.deleted === true);
+
+    // 13. In-Book Content Search
+    const searchRes = await request('GET', `/digital/books/${digitalBookId}/search?q=architecture`, null, adminToken);
+    assert(
+      'Test 13: In-Book Content Search & Section Retrieval',
+      searchRes.status === 200 && searchRes.body?.totalMatches > 0 && Array.isArray(searchRes.body?.results)
+    );
+
+    // 14. AI Reading Assistant Integration (Summarize, Explain, Quiz, Q&A)
+    const aiSummaryRes = await request(
+      'POST',
+      `/digital/reader/session/${sessionId}/ai-assist`,
+      {
+        action: 'summarize_chapter',
+        chapterNumber: 28
+      },
+      adminToken
+    );
+    assert(
+      'Test 14a: AI Reading Assistant — Summarize Chapter',
+      aiSummaryRes.status === 200 && Boolean(aiSummaryRes.body?.response)
+    );
+
+    const aiExplainRes = await request(
+      'POST',
+      `/digital/reader/session/${sessionId}/ai-assist`,
+      {
+        action: 'explain_concept',
+        selectedText: 'Cryptographic Tenant Isolation'
+      },
+      adminToken
+    );
+    assert(
+      'Test 14b: AI Reading Assistant — Explain Concept',
+      aiExplainRes.status === 200 && Boolean(aiExplainRes.body?.response)
+    );
+
+    const aiQuizRes = await request(
+      'POST',
+      `/digital/reader/session/${sessionId}/ai-assist`,
+      {
+        action: 'generate_quiz',
+        chapterNumber: 28
+      },
+      adminToken
+    );
+    assert(
+      'Test 14c: AI Reading Assistant — Generate Study Quiz',
+      aiQuizRes.status === 200 && Boolean(aiQuizRes.body?.response)
+    );
+
+    // 15. Server-Side Download Protection Gate (Must Reject with 403 when download disabled)
+    const downloadFailRes = await request('GET', `/digital/books/${digitalBookId}/download`, null, adminToken);
+    assert(
+      'Test 15: Server-Side Download Gate (403 Forbidden when allow_download=false)',
+      downloadFailRes.status === 403
+    );
+
+    // 16. Staff Active Reader Sessions Telemetry & Force Revocation
+    const activeSessionsRes = await request('GET', '/digital/reader/sessions/active', null, adminToken);
+    assert(
+      'Test 16a: Staff Telemetry — List Active Reader Sessions',
+      activeSessionsRes.status === 200 && Array.isArray(activeSessionsRes.body)
+    );
+
+    const revokeRes = await request('POST', `/digital/reader/session/${sessionId}/revoke`, {}, adminToken);
+    assert(
+      'Test 16b: Staff Telemetry — Force Revoke Reading Session & Recycle Seat',
+      revokeRes.status === 200 && revokeRes.body?.revoked === true
+    );
+
+    // 17. Verify Session Content & AI are Now Rejected (403) After Revocation
+    const revokedCheckRes = await request('GET', `/digital/reader/session/${sessionId}/content`, null, adminToken);
+    assert('Test 17a: Revoked DRM Session Content Rejection (403)', revokedCheckRes.status === 403);
+
+    const revokedAiRes = await request('POST', `/digital/reader/session/${sessionId}/ai-assist`, { action: 'summarize_chapter' }, adminToken);
+    assert('Test 17b: Revoked DRM Session AI Assist Rejection (403)', revokedAiRes.status === 403);
+
+    // 18. Strict IDOR & Input Validation Attacks
+    const malformedUUIDRes = await request('GET', '/digital/books/invalid-uuid-string-123/bookmarks', null, adminToken);
+    assert('Test 18a: Malformed UUID Rejection (400 Bad Request instead of 500)', malformedUUIDRes.status === 400);
+
+    const malformedSessionRes = await request('POST', '/digital/reader/session/not-a-uuid/heartbeat', { currentPage: 5 }, adminToken);
+    assert('Test 18b: Malformed Session UUID Rejection (400 Bad Request)', malformedSessionRes.status === 400);
+
+    // 19. Strict Cross-Tenant Isolation Security Test
+    const tenantBLogin = await request('POST', '/auth/login', {
+      email: 'admin.basic@demo-library.com',
+      password: 'Demo@12345'
+    });
     const tenantBToken = tenantBLogin.body?.tokens?.accessToken || tenantBLogin.body?.token;
 
-    const crossTenantRes = await request('GET', `/digital/reader/session/${sessionId}/content`, null, tenantBToken);
-    assert('Test 11: Strict Cross-Tenant DRM Session Isolation (403 Forbidden)', crossTenantRes.status === 403);
+    const crossTenantBookmarkRes = await request(
+      'GET',
+      `/digital/books/${digitalBookId}/bookmarks`,
+      null,
+      tenantBToken
+    );
+    assert(
+      'Test 19a: Strict Cross-Tenant Bookmark Isolation (Empty result for other tenant)',
+      crossTenantBookmarkRes.status === 200 && crossTenantBookmarkRes.body.length === 0
+    );
+
+    const crossTenantContentRes = await request(
+      'GET',
+      `/digital/reader/session/${sessionId}/content`,
+      null,
+      tenantBToken
+    );
+    assert(
+      'Test 19b: Strict Cross-Tenant DRM Content Isolation (403 Forbidden)',
+      crossTenantContentRes.status === 403
+    );
+
+    const crossTenantDownloadRes = await request(
+      'GET',
+      `/digital/books/${digitalBookId}/download`,
+      null,
+      tenantBToken
+    );
+    assert(
+      'Test 19c: Strict Cross-Tenant Download Gate (404/403 Inaccessible across tenant boundary)',
+      crossTenantDownloadRes.status === 404 || crossTenantDownloadRes.status === 403
+    );
+
+    // 20. Export Digital Catalog CSV Endpoint
+    const exportRes = await request('GET', '/digital/export/csv', null, adminToken);
+    assert(
+      'Test 20: Export Digital Catalog CSV Endpoint',
+      exportRes.status === 200 && typeof exportRes.body === 'string' && exportRes.body.includes('Title')
+    );
 
   } catch (err) {
     console.error('Test Suite Exception:', err);
@@ -130,4 +393,4 @@ async function runDigitalSuite() {
   }
 }
 
-runDigitalSuite();
+runHardenedDigitalSuite();

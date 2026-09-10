@@ -246,13 +246,13 @@ export default function CirculationModule({ circulation = [], refetchCirculation
         <KpiCard
           label="Pending Holds"
           value={reservations.length}
-          subtitle="Patron reservation queue"
+          subtitle="Member reservation queue"
           icon={Receipt}
           color="text-amber-500"
           onClick={() => setActiveSubTab('reservations')}
         />
         <KpiCard
-          label="Registered Patrons"
+          label="Registered Members"
           value={memberList.length}
           subtitle="Active eligible borrowers"
           icon={UserCheck}

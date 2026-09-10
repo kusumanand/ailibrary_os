@@ -26,6 +26,7 @@ export function saveAuth(user, tokens) {
 
 export function clearAuth() {
   localStorage.removeItem('ailibrary_auth');
+  currentActiveBranchId = '';
 }
 
 let isRefreshing = false;
@@ -57,7 +58,10 @@ export function setActiveBranchHeader(branchId) {
 export function getActiveBranchHeader() {
   if (currentActiveBranchId) return currentActiveBranchId;
   if (typeof window !== 'undefined') {
-    return localStorage.getItem('ailibrary_active_branch') || '';
+    const user = getStoredUser();
+    const tenantId = user?.tenant_id || user?.tenantId;
+    const scopedKey = tenantId ? `ailibrary_active_branch_${tenantId}` : 'ailibrary_active_branch';
+    return localStorage.getItem(scopedKey) || localStorage.getItem('ailibrary_active_branch') || '';
   }
   return '';
 }
@@ -76,7 +80,18 @@ async function request(path, options = {}, retry = true) {
     headers['X-Branch-Id'] = activeBranchId;
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  const signal = options.signal || (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined);
+  let res;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, signal });
+  } catch (err) {
+    if (err.name === 'TypeError' && (err.message.includes('fetch') || err.message.includes('NetworkError'))) {
+      const netErr = new Error('Unable to connect to the library server. Please check if the backend is running.');
+      netErr.status = 0;
+      throw netErr;
+    }
+    throw err;
+  }
   const contentType = res.headers.get('content-type') || '';
   const body = contentType.includes('application/json') ? await res.json() : null;
 
@@ -132,10 +147,25 @@ async function request(path, options = {}, retry = true) {
   }
 
   if (!res.ok) {
-    const message = body?.error || `Request failed with status ${res.status}`;
+    let message = body?.error || `Request failed with status ${res.status}`;
+    if (body?.details) {
+      if (typeof body.details === 'object' && Object.keys(body.details).length > 0) {
+        const detailMsgs = Object.entries(body.details)
+          .map(([field, errs]) => `${field}: ${Array.isArray(errs) ? errs.join(', ') : errs}`)
+          .join('; ');
+        if (detailMsgs && !message.includes(detailMsgs)) {
+          message = `${message} (${detailMsgs})`;
+        }
+      } else if (typeof body.details === 'string') {
+        if (!message.includes(body.details)) {
+          message = `${message}: ${body.details}`;
+        }
+      }
+    }
     const error = new Error(message);
     error.status = res.status;
     error.code = body?.code;
+    error.details = body?.details;
     throw error;
   }
 

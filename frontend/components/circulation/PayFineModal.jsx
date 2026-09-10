@@ -28,7 +28,7 @@ export default function PayFineModal({
         {/* Scrollable Body */}
         <div className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Payment Amount ($)</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Payment Amount (₹)</label>
             <input
               type="number"
               step="1.00"

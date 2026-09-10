@@ -46,7 +46,7 @@ export default function OverdueLoansTable({
                   </td>
                   <td>{item.memberName}</td>
                   <td className="text-rose-500 font-bold text-xs">{item.dueDate ? new Date(item.dueDate).toLocaleDateString() : ''}</td>
-                  <td className="text-rose-500 font-extrabold text-xs">${parseFloat(item.accruedFine || 0).toFixed(2)}</td>
+                  <td className="text-rose-500 font-extrabold text-xs">₹{parseFloat(item.accruedFine || 0).toFixed(2)}</td>
                   <td>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <button className="btn btn-secondary text-xs px-2.5 py-1 rounded-lg" onClick={() => onSendReminder(item)}>
