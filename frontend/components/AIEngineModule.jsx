@@ -110,7 +110,7 @@ export default function AIEngineModule({ activeTenant }) {
         <div className="w-14 h-14 rounded-2xl bg-purple-500/10 text-purple-500 flex items-center justify-center mx-auto mb-4 border border-purple-500/20">
           <BrainCircuit size={28} />
         </div>
-        <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">AI Neural Assistant Locked</h2>
+        <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">AI Assistant Locked</h2>
         <p className="text-slate-500 dark:text-slate-400 text-xs mt-2 mb-4 leading-relaxed">
           Interactive AI Q&A, natural language discovery, document summarization, and study flashcard generation require the <strong className="text-purple-600 dark:text-purple-400">Premium Plan</strong>.
         </p>
@@ -127,7 +127,7 @@ export default function AIEngineModule({ activeTenant }) {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-[#111a30] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-[#1e293b] shadow-xs">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <Sparkles size={20} className="text-purple-500" /> AI Knowledge & Intelligence Engine
+            <Sparkles size={20} className="text-purple-500" /> AI Knowledge & Assistant
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             AI catalog search, chat assistant, study flashcards & book demand stats

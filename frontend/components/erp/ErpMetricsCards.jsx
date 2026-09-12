@@ -30,10 +30,10 @@ export default function ErpMetricsCards({
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
             <ShoppingBag className="text-purple-600 dark:text-purple-400" size={22} />
-            ERP & Procurement Engine
+            ERP & Procurement
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Publisher directory, acquisition requests, purchase orders, fiscal budget commitment, and goods receiving intake
+            Publishers, acquisition requests, purchase orders, budget allocations, and receiving intake
           </p>
         </div>
 

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Receipt,
   CalendarClock,
+  Calendar,
   Sparkles,
   Plus,
   TrendingUp,
@@ -43,10 +44,9 @@ import KpiCard from './ui/KpiCard';
 const number = (v) => Number(v || 0).toLocaleString();
 const money = (v) => {
   const n = Number(v || 0);
-  return n.toLocaleString('en-IN', {
+  return n.toLocaleString('en-US', {
     style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: n % 1 === 0 ? 0 : 2,
+    currency: 'USD',
     maximumFractionDigits: 2
   });
 };
@@ -64,8 +64,35 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
   const [range, setRange] = useState('30d');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [currentDateTime, setCurrentDateTime] = useState(null);
 
-  const navigate = onNavigate || setActiveTab || (() => {});
+  useEffect(() => {
+    setCurrentDateTime(new Date());
+    const timer = setInterval(() => {
+      setCurrentDateTime(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formattedDate = currentDateTime
+    ? currentDateTime.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      })
+    : '';
+
+  const formattedTime = currentDateTime
+    ? currentDateTime.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      })
+    : '';
+
+  const navigate = onNavigate || setActiveTab || (() => { });
 
   // AI Drawer state
   const [showAiDrawer, setShowAiDrawer] = useState(false);
@@ -121,7 +148,7 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
     return (
       <div className="glass-card p-8 text-center border-rose-500/30 max-w-md mx-auto my-12">
         <AlertTriangle size={32} className="mx-auto text-rose-500 mb-3" />
-        <h3 className="text-base font-bold text-slate-900 dark:text-white">Telemetry Error</h3>
+        <h3 className="text-base font-bold text-slate-900 dark:text-white">Unable to Load Dashboard</h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">{error}</p>
         <button className="btn btn-primary text-xs" onClick={load}>
           <RefreshCw size={14} /> Retry Load
@@ -135,14 +162,25 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
     const p = data.platform || {};
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
+          <div className="space-y-1">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               Platform Governance Overview
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Multi-tenant telemetry, global server load & platform subscription health
-            </p>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
+              <span>Multi-tenant overview, platform health & subscription monitoring</span>
+              {currentDateTime && (
+                <>
+                  <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                    <Clock size={12} className="text-indigo-500 shrink-0" />
+                    <span>{formattedDate}</span>
+                    <span className="text-slate-400 dark:text-slate-500">•</span>
+                    <span>{formattedTime}</span>
+                  </span>
+                </>
+              )}
+            </div>
           </div>
           <button className="btn btn-secondary text-xs rounded-xl flex items-center gap-1.5 shrink-0 w-fit" onClick={load} disabled={loading}>
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
@@ -150,10 +188,10 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <KpiCard label="Total Tenants" value={number(p.totalTenants)} icon={Building2} color="text-indigo-400" trend="Active SaaS" />
-          <KpiCard label="Active Instances" value={number(p.activeTenants)} icon={CheckCircle2} color="text-emerald-400" trend="100% Operational" />
-          <KpiCard label="Global Platform Users" value={number(p.totalUsers)} icon={Users} color="text-purple-400" subtitle="Across all tenants" />
-          <KpiCard label="Global Catalog Books" value={number(p.totalBooks)} icon={BookOpen} color="text-cyan-400" subtitle="Aggregated inventory" />
+          <KpiCard label="Total Libraries" value={number(p.totalTenants)} icon={Building2} color="text-indigo-500" trend="Active SaaS" />
+          <KpiCard label="Active Libraries" value={number(p.activeTenants)} icon={CheckCircle2} color="text-emerald-500" trend="100% Online" />
+          <KpiCard label="Total Users" value={number(p.totalUsers)} icon={Users} color="text-purple-500" subtitle="Across all libraries" />
+          <KpiCard label="Total Books" value={number(p.totalBooks)} icon={BookOpen} color="text-cyan-500" subtitle="Combined library catalog" />
         </div>
       </div>
     );
@@ -165,14 +203,25 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
     const sum = m.summary || {};
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
+          <div className="space-y-1">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               {getGreeting()}, {user?.full_name || 'Member'}!
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Your active library loans, reservations, and reading workspace
-            </p>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
+              <span>Your active library loans, reservations, and reading workspace</span>
+              {currentDateTime && (
+                <>
+                  <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                    <Clock size={12} className="text-indigo-500 shrink-0" />
+                    <span>{formattedDate}</span>
+                    <span className="text-slate-400 dark:text-slate-500">•</span>
+                    <span>{formattedTime}</span>
+                  </span>
+                </>
+              )}
+            </div>
           </div>
           <button className="btn btn-secondary text-xs rounded-xl flex items-center gap-1.5 shrink-0 w-fit" onClick={load} disabled={loading}>
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
@@ -180,10 +229,10 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-          <KpiCard label="Active Loans" value={number(sum.borrowedBooks)} icon={BookOpen} color="text-indigo-400" subtitle="Currently in possession" />
-          <KpiCard label="Due Soon (3 Days)" value={number(sum.dueSoon)} icon={Clock} color="text-amber-400" highlight={Boolean(sum.dueSoon > 0)} subtitle="Avoid overdue fines" />
-          <KpiCard label="Pending Reservations" value={number(sum.reservations)} icon={BookMarked} color="text-purple-400" subtitle="Hold queue position" />
-          <KpiCard label="Wallet Balance" value={money(sum.walletBalance || 0)} icon={Wallet} color="text-emerald-400" subtitle="Account credit / fines" />
+          <KpiCard label="Borrowed Books" value={number(sum.borrowedBooks)} icon={BookOpen} color="text-indigo-500" subtitle="Currently in your possession" />
+          <KpiCard label="Due Soon" value={number(sum.dueSoon)} icon={Clock} color="text-amber-500" highlight={Boolean(sum.dueSoon > 0)} subtitle={sum.dueSoon > 0 ? "Return within 3 days" : "No upcoming deadlines"} />
+          <KpiCard label="Reserved Books" value={number(sum.reservations)} icon={BookMarked} color="text-purple-500" subtitle="Hold requests queued" />
+          <KpiCard label="Wallet Balance" value={money(sum.walletBalance || 0)} icon={Wallet} color="text-emerald-500" subtitle="Account credit & balances" />
         </div>
       </div>
     );
@@ -200,16 +249,26 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* 1. Header with Live Filter Controls */}
       <div className="glass-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-indigo-500/20 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {isAdmin ? 'Executive Tenant Admin Dashboard' : (isAssistant ? 'Assistant Librarian Operations Desk' : 'Librarian Operations Console')}
-            </h1>
-            <span className="badge badge-standard text-[10px] font-extrabold uppercase">{data?.role?.replace('_', ' ')}</span>
+        <div className="space-y-1">
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            {isAdmin ? 'Executive Tenant Admin Dashboard' : (isAssistant ? 'Assistant Librarian Operations Desk' : 'Librarian Operations Console')}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
+            <span>
+              {isAdmin ? 'Enterprise real-time circulation, financial, procurement, and staff intelligence' : 'Operational circulation desk, catalog search, and visitor workflow'}
+            </span>
+            {currentDateTime && (
+              <>
+                <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                  <Clock size={12} className="text-indigo-500 shrink-0" />
+                  <span>{formattedDate}</span>
+                  <span className="text-slate-400 dark:text-slate-500">•</span>
+                  <span>{formattedTime}</span>
+                </span>
+              </>
+            )}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
-            {isAdmin ? 'Enterprise real-time circulation, financial, procurement, and staff intelligence' : 'Operational circulation desk, catalog search, and visitor workflow'}
-          </p>
         </div>
 
         {/* Global Controls - Sleek Horizontal Toolbar */}
@@ -255,41 +314,43 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
       {/* 2. Tier 1: Core Operational Pulse (Top 4 Primary KPIs) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
-          label="Total Catalog Books"
+          label="Total Books"
           value={number(o.totalBooks)}
-          subtitle={`${number(o.availableBooks)} available to issue`}
-          badge={`${number(o.availableBooks)} in stock`}
-          badgeColor="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
+          subtitle={`${number(o.availableBooks)} available on shelf`}
+          badge={`${number(o.availableBooks)} Available`}
+          badgeColor="text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20"
           icon={BookOpen}
           color="text-indigo-500"
           onClick={() => navigate('books')}
         />
         <KpiCard
-          label="Active Borrowed Loans"
+          label="Borrowed Books"
           value={number(o.booksIssued)}
-          subtitle="Issued copies in circulation"
-          trend="Circulating"
+          subtitle="Currently with members"
+          trend={o.booksIssued > 0 ? "Active Loans" : undefined}
+          badge={o.booksIssued === 0 ? "0 Active" : undefined}
+          badgeColor="text-purple-700 dark:text-purple-300 bg-purple-500/10 border-purple-500/20"
           icon={RotateCcw}
           color="text-purple-500"
           onClick={() => navigate('circulation')}
         />
         <KpiCard
-          label="Overdue Returns"
+          label="Overdue Books"
           value={number(o.overdueBooks)}
-          subtitle="Requires desk triage"
+          subtitle={o.overdueBooks > 0 ? "Needs return or follow-up" : "All loans on schedule"}
           highlight={Boolean(o.overdueBooks > 0)}
-          badge={o.overdueBooks > 0 ? `${number(o.overdueBooks)} Action Required` : 'All Clear'}
-          badgeColor={o.overdueBooks > 0 ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20' : 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'}
+          badge={o.overdueBooks > 0 ? `${number(o.overdueBooks)} Action Needed` : 'All On Time'}
+          badgeColor={o.overdueBooks > 0 ? 'text-rose-700 dark:text-rose-300 bg-rose-500/15 border-rose-500/30' : 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20'}
           icon={AlertTriangle}
           color="text-rose-500"
           onClick={() => navigate('circulation')}
         />
         <KpiCard
-          label="Registered Members"
+          label="Total Members"
           value={number(o.totalMembers)}
-          subtitle={`${number(o.activeMembers)} active borrowers`}
+          subtitle={`${number(o.activeMembers)} active members`}
           badge={`${number(o.activeMembers)} Active`}
-          badgeColor="text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/20"
+          badgeColor="text-cyan-700 dark:text-cyan-300 bg-cyan-500/10 border-cyan-500/20"
           icon={Users}
           color="text-cyan-500"
           onClick={() => navigate('members')}
@@ -299,38 +360,42 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
       {/* 3. Tier 2: Operations, Finance & Procurement Health (4 Secondary KPIs) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
-          label="Outstanding Fines"
+          label="Unpaid Fines"
           value={money(o.outstandingFines)}
-          subtitle={`${money(o.collectedFines)} collected`}
+          subtitle={`${money(o.collectedFines)} collected this period`}
+          badge={Number(o.outstandingFines || 0) > 0 ? 'Action Needed' : 'All Clear'}
+          badgeColor={Number(o.outstandingFines || 0) > 0 ? 'text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/20' : 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20'}
           icon={Receipt}
-          color="text-rose-400"
+          color="text-rose-500"
           onClick={() => navigate('circulation')}
         />
         <KpiCard
-          label="Operating Budget"
+          label="Library Budget"
           value={money(o.currentBudget)}
-          subtitle={`${money(o.budgetSpent)} spent`}
+          subtitle={`${money(o.budgetSpent)} spent so far`}
+          badge="Fiscal Term"
+          badgeColor="text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20"
           icon={DollarSign}
-          color="text-emerald-400"
+          color="text-emerald-500"
           onClick={() => navigate('erp')}
         />
         <KpiCard
-          label="Pending Purchase Orders"
+          label="Purchase Orders"
           value={number(o.pendingPurchaseOrders)}
-          subtitle="Awaiting authorization"
+          subtitle={o.pendingPurchaseOrders > 0 ? "Waiting for approval" : "All orders processed"}
           badge={o.pendingPurchaseOrders > 0 ? `${number(o.pendingPurchaseOrders)} Pending` : 'Up to date'}
-          badgeColor={o.pendingPurchaseOrders > 0 ? 'text-amber-600 dark:text-amber-400 bg-amber-500/10' : 'text-slate-500 bg-slate-100 dark:bg-slate-800'}
+          badgeColor={o.pendingPurchaseOrders > 0 ? 'text-amber-700 dark:text-amber-300 bg-amber-500/15 border-amber-500/30' : 'text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700'}
           icon={ShoppingBag}
-          color="text-purple-400"
+          color="text-purple-500"
           onClick={() => navigate('erp')}
         />
         <KpiCard
-          label="Circulation Events Today"
+          label="Today's Activity"
           value={number(o.todayTransactions)}
-          subtitle="Today's desk transactions"
+          subtitle="Issues & returns processed today"
           trend="Today"
           icon={Zap}
-          color="text-indigo-400"
+          color="text-indigo-500"
           onClick={() => navigate('circulation')}
         />
       </div>

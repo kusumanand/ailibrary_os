@@ -2,11 +2,36 @@
 import React from 'react';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 
-/**
- * KpiCard Component
- * Single Responsibility: Standardized, compact, information-dense KPI metric card primitive.
- * Designed for modern SaaS dashboards with strict visual hierarchy and zero data overlap.
- */
+const ICON_THEMES = {
+  'text-indigo-500': 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
+  'text-indigo-400': 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
+  'text-purple-500': 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+  'text-purple-400': 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+  'text-rose-500': 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+  'text-rose-400': 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+  'text-emerald-500': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+  'text-emerald-400': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+  'text-cyan-500': 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20',
+  'text-cyan-400': 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20',
+  'text-amber-500': 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+  'text-amber-400': 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+};
+
+const ACCENT_GRADIENTS = {
+  'text-indigo-500': 'from-indigo-500/40 via-indigo-500/20 to-transparent',
+  'text-indigo-400': 'from-indigo-500/40 via-indigo-500/20 to-transparent',
+  'text-purple-500': 'from-purple-500/40 via-purple-500/20 to-transparent',
+  'text-purple-400': 'from-purple-500/40 via-purple-500/20 to-transparent',
+  'text-rose-500': 'from-rose-500/40 via-rose-500/20 to-transparent',
+  'text-rose-400': 'from-rose-500/40 via-rose-500/20 to-transparent',
+  'text-emerald-500': 'from-emerald-500/40 via-emerald-500/20 to-transparent',
+  'text-emerald-400': 'from-emerald-500/40 via-emerald-500/20 to-transparent',
+  'text-cyan-500': 'from-cyan-500/40 via-cyan-500/20 to-transparent',
+  'text-cyan-400': 'from-cyan-500/40 via-cyan-500/20 to-transparent',
+  'text-amber-500': 'from-amber-500/40 via-amber-500/20 to-transparent',
+  'text-amber-400': 'from-amber-500/40 via-amber-500/20 to-transparent',
+};
+
 export default function KpiCard({
   label,
   value,
@@ -18,37 +43,39 @@ export default function KpiCard({
   badge,
   badgeColor = 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700',
   highlight = false,
-  highlightColor = 'border-rose-500/50 bg-rose-50/50 dark:bg-rose-950/20 shadow-rose-500/10 ring-1 ring-rose-500/30',
+  highlightColor = 'border-rose-500/50 bg-rose-50/40 dark:bg-rose-950/20 shadow-rose-500/10 ring-1 ring-rose-500/30',
   onClick,
   className = ''
 }) {
   const isClickable = Boolean(onClick);
+  const iconTheme = ICON_THEMES[color] || 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20';
+  const topAccent = ACCENT_GRADIENTS[color] || 'from-indigo-500/40 via-indigo-500/20 to-transparent';
 
   return (
     <div
       onClick={onClick}
-      className={`kpi-card p-3.5 sm:p-4 rounded-xl flex flex-col justify-between min-w-0 transition-all duration-200 group ${
+      className={`kpi-card relative p-4 rounded-2xl flex flex-col justify-between min-w-0 transition-all duration-200 group bg-white dark:bg-[#101a36] border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.06),0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.06)] hover:shadow-lg hover:border-indigo-500/40 dark:hover:border-indigo-500/50 ${
         highlight ? highlightColor : ''
-      } ${isClickable ? 'cursor-pointer hover:-translate-y-0.5' : ''} ${className}`}
+      } ${isClickable ? 'cursor-pointer hover:-translate-y-1' : ''} ${className}`}
     >
-      {/* Subtle top ambient gradient line to frame the card and prevent background merging */}
-      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-slate-300/80 dark:via-indigo-500/40 to-transparent group-hover:via-indigo-500/70 transition-all duration-300 pointer-events-none" />
+      {/* Top ambient color accent line */}
+      <div className={`absolute top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r ${topAccent} pointer-events-none group-hover:opacity-100 transition-opacity`} />
 
       {/* Top row: Label & Icon */}
       <div className="flex items-center justify-between gap-2 relative z-10">
         <span
-          className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider truncate"
+          className="text-xs font-bold text-slate-600 dark:text-slate-300 tracking-wide truncate"
           title={label}
         >
           {label}
         </span>
         {Icon && (
           <div
-            className={`w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center ${color} shrink-0 shadow-2xs ${
-              isClickable ? 'group-hover:scale-105 transition-transform' : ''
+            className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 shadow-xs transition-transform duration-200 ${iconTheme} ${
+              isClickable ? 'group-hover:scale-110' : ''
             }`}
           >
-            <Icon size={14} className="shrink-0" />
+            <Icon size={16} className="shrink-0" />
           </div>
         )}
       </div>
@@ -56,7 +83,7 @@ export default function KpiCard({
       {/* Middle row: Primary Value & Trend/Badge */}
       <div className="mt-2.5 flex items-baseline justify-between gap-2 min-w-0 relative z-10">
         <div
-          className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate"
+          className="text-2xl sm:text-[26px] font-black text-slate-900 dark:text-white tracking-tight truncate leading-tight"
           title={typeof value === 'string' ? value : undefined}
         >
           {value}
@@ -64,19 +91,19 @@ export default function KpiCard({
 
         {trend && (
           <span
-            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0 ${
+            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0 ${
               trendDirection === 'down'
                 ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20'
                 : 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
             }`}
           >
-            {trendDirection === 'down' ? <TrendingDown size={9} /> : <TrendingUp size={9} />}
+            {trendDirection === 'down' ? <TrendingDown size={10} /> : <TrendingUp size={10} />}
             {trend}
           </span>
         )}
 
         {badge && !trend && (
-          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${badgeColor}`}>
+          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 border ${badgeColor}`}>
             {badge}
           </span>
         )}
@@ -85,10 +112,10 @@ export default function KpiCard({
       {/* Bottom row: Subtitle / Breakdown text */}
       {subtitle && (
         <div
-          className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-medium truncate relative z-10"
+          className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-medium truncate relative z-10 flex items-center gap-1"
           title={subtitle}
         >
-          {subtitle}
+          <span>{subtitle}</span>
         </div>
       )}
     </div>

@@ -17,7 +17,7 @@ export default function GuestReportsView({ visitors = [], onExportCsv }) {
           <div className="flex items-center gap-2">
             <BarChart3 className="text-cyan-500" size={18} />
             <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
-              Guest Visitor Reports & Telemetry
+              Guest Visitor Reports & Analytics
             </h3>
           </div>
           <button onClick={onExportCsv} className="btn btn-primary text-xs rounded-xl flex items-center gap-1.5">

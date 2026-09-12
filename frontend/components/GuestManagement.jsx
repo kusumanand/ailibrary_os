@@ -313,7 +313,7 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
             <span className="badge badge-standard text-[10px] font-extrabold uppercase">{normRole.replace('_', ' ')}</span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
-            {isAdmin ? 'Full multi-branch guest registry, visitor pass generation, conversion workflows & telemetry' : (isAssistant ? 'Front-desk walk-in registration, check-in/out & assigned requests triage' : 'Operational visitor tracking, pass issuance, requests & enquiry response')}
+            {isAdmin ? 'Guest registry, visitor pass generation, and member conversion workflows' : (isAssistant ? 'Front-desk walk-in registration, check-in/out, and visitor assistance' : 'Visitor tracking, pass issuance, requests, and enquiry response')}
           </p>
         </div>
 

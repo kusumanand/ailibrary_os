@@ -13,10 +13,10 @@ export default function AiSettingsTab({ form, onChange, onSubmit, isSaving }) {
         <div>
           <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
             <Sparkles className="text-cyan-500" size={18} />
-            AI Intelligence & Automation Policy
+            AI Features & Automation Settings
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Configure automated ISBN metadata enrichment, predictive overdue triage, semantic vector search, and recommendation engine rules.
+            Configure automated ISBN metadata autofill, overdue reminders, semantic catalog search, and reading recommendations.
           </p>
         </div>
         <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${form.aiEnabled ? 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
@@ -27,8 +27,8 @@ export default function AiSettingsTab({ form, onChange, onSubmit, isSaving }) {
       {/* Master Toggle */}
       <div className="flex items-center justify-between p-4 rounded-xl border border-cyan-500/20 bg-cyan-500/[0.03] dark:bg-cyan-500/[0.05]">
         <div>
-          <p className="font-bold text-slate-900 dark:text-white text-xs">Enable Neural Intelligence Core</p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Activates autonomous telemetry insights, semantic search ranking, and automatic book cataloging</p>
+          <p className="font-bold text-slate-900 dark:text-white text-xs">Enable AI Assistant & Smart Suggestions</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Activates AI insights, semantic search ranking, and smart book autofill</p>
         </div>
         <input
           type="checkbox"
@@ -40,12 +40,12 @@ export default function AiSettingsTab({ form, onChange, onSubmit, isSaving }) {
 
       {/* Intelligence Capabilities */}
       <div className="space-y-3 pt-2">
-        <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Automated Workflows & Intelligence Modules</h4>
+        <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Automated Workflows & Smart Features</h4>
         {[
-          { field: 'aiAutoCatalog', label: 'Autonomous ISBN Metadata Enrichment', desc: 'Extracts genre, author biography, and generates catalog synopsis automatically when adding new books' },
-          { field: 'aiSemanticSearch', label: 'Semantic & Natural Language Catalog Discovery', desc: 'Allows members to search catalog using natural conversational queries rather than rigid exact keyword matches' },
-          { field: 'aiOverdueRiskScoring', label: 'Predictive Overdue Risk Scoring & Triage', desc: 'Analyzes loan trends and alerts desk librarians before books become chronically overdue' },
-          { field: 'aiRecommendations', label: 'Personalized Reading Recommender', desc: 'Computes tailored reading suggestions on the Member Portal based on borrowing affinity' }
+          { field: 'aiAutoCatalog', label: 'Automated ISBN Metadata Autofill', desc: 'Extracts genre, author biography, and synopsis automatically when adding new books' },
+          { field: 'aiSemanticSearch', label: 'Semantic Catalog Search', desc: 'Allows members to search catalog using natural conversational queries alongside standard keyword search' },
+          { field: 'aiOverdueRiskScoring', label: 'Overdue Risk Alerts & Reminders', desc: 'Analyzes loan patterns to help staff reach out before loans become overdue' },
+          { field: 'aiRecommendations', label: 'Personalized Reading Recommendations', desc: 'Provides tailored book recommendations on the Member Portal based on reading history' }
         ].map(row => (
           <div key={row.field} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]">
             <div>
@@ -63,8 +63,8 @@ export default function AiSettingsTab({ form, onChange, onSubmit, isSaving }) {
 
         <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]">
           <div>
-            <p className="font-bold text-slate-900 dark:text-white text-xs">Autonomous Insight Generation Cadence</p>
-            <p className="text-[10px] text-slate-400">Frequency of automated telemetry synthesis for executive dashboards</p>
+            <p className="font-bold text-slate-900 dark:text-white text-xs">AI Insight Generation Frequency</p>
+            <p className="text-[10px] text-slate-400">Frequency of automated insight updates for the dashboard</p>
           </div>
           <select
             value={form.aiInsightCadence || 'daily'}
@@ -84,7 +84,7 @@ export default function AiSettingsTab({ form, onChange, onSubmit, isSaving }) {
           disabled={isSaving}
           className="px-5 py-2.5 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-700 text-white flex items-center gap-1.5 shadow-md cursor-pointer transition disabled:opacity-50"
         >
-          <Save size={14} /> {isSaving ? 'Saving...' : 'Save AI Policy'}
+          <Save size={14} /> {isSaving ? 'Saving...' : 'Save AI Settings'}
         </button>
       </div>
     </form>

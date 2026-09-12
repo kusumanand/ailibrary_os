@@ -210,7 +210,7 @@ export default function AnalyticsModule({ activeTenant }) {
   };
 
   if (isLoading) {
-    return <div className="text-slate-400 text-xs p-12 text-center font-semibold">Generating Real Database Telemetry & Reports...</div>;
+    return <div className="text-slate-400 text-xs p-12 text-center font-semibold">Generating Reports & Analytics...</div>;
   }
 
   const weeklyData = (summary?.weeklyCirculation && summary.weeklyCirculation.length > 0)
@@ -234,10 +234,10 @@ export default function AnalyticsModule({ activeTenant }) {
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
             <BarChart3 className="text-purple-600 dark:text-purple-400" size={24} />
-            Reports & Analytics Engine
+            Reports & Analytics
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Real-time multi-tenant circulation telemetry, inventory breakdown, branch performance comparison, and automated scheduled reports
+            Real-time circulation trends, inventory breakdown, branch performance comparison, and scheduled reports
           </p>
         </div>
 
@@ -368,7 +368,7 @@ export default function AnalyticsModule({ activeTenant }) {
           <div className="bg-white dark:bg-[#111a30] p-6 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm flex flex-col justify-between">
             <div>
               <h3 className="font-extrabold text-sm text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-                <BarChart3 size={18} className="text-purple-600" /> Weekly Circulation Telemetry
+                <BarChart3 size={18} className="text-purple-600" /> Weekly Circulation Activity
               </h3>
 
               <div className="flex items-end justify-between h-[180px] border-b border-slate-100 dark:border-slate-800 pb-3 pt-4 px-2">
@@ -763,7 +763,7 @@ export default function AnalyticsModule({ activeTenant }) {
       {activeTab === 'digital_kiosk' && (
         <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm p-6 space-y-4">
           <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-            <FileText className="text-indigo-600" size={16} /> Digital Library E-Book & Reader Session Telemetry
+            <FileText className="text-indigo-600" size={16} /> Digital Library E-Book & Reader Session Activity
           </h3>
           {isReportLoading ? (
             <p className="text-xs text-slate-400 py-6 text-center">Loading digital media metrics...</p>

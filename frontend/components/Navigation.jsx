@@ -165,7 +165,7 @@ export default function Navigation({
         items: [
           { id: 'digital_library', label: 'DRM Digital Library', icon: FileText, permission: 'DIGITAL_LIBRARY_VIEW', feature: 'DIGITAL_LIBRARY' },
           { id: 'ai_engine', label: 'AI Analytics Engine', icon: Sparkles, permission: 'AI_INSIGHTS_VIEW', feature: 'AI_ENGINE' },
-          { id: 'analytics', label: 'Reports & Telemetry', icon: BarChart3, permission: 'PLATFORM_ANALYTICS', feature: 'BASIC_REPORTS' },
+          { id: 'analytics', label: 'Reports & Analytics', icon: BarChart3, permission: 'PLATFORM_ANALYTICS', feature: 'BASIC_REPORTS' },
           { id: 'erp', label: 'ERP & Procurement', icon: ShoppingBag, permission: 'VENDOR_VIEW', feature: 'ERP' },
           { id: 'notifications', label: 'Notification Center', icon: Send, permission: 'REPORT_VIEW', feature: 'EMAIL_NOTIFICATIONS' }
         ]

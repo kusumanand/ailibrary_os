@@ -329,7 +329,7 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Enterprise Digital Rights Management, seat-based concurrent licensing, personal shelf, annotations & in-browser secure reader.
+            Digital rights management, seat-based concurrent licensing, personal shelf, annotations, and secure in-browser reader.
           </p>
         </div>
 
@@ -373,7 +373,7 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
         </div>
       )}
 
-      {/* Telemetry Metric Cards */}
+      {/* Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <KpiCard
           label="Publications"
@@ -394,7 +394,7 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
         <KpiCard
           label="Active Readers"
           value={stats.activeSessions || stats.activeReadersCount || 0}
-          subtitle="DRM Leases Online"
+          subtitle="Active reading sessions"
           trend="Live"
           icon={Eye}
           color="text-emerald-500"
@@ -402,7 +402,7 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
         <KpiCard
           label="DRM Policy"
           value="Enforced"
-          subtitle="Watermarking & Seat Guard"
+          subtitle="Watermarking & seat limits active"
           badge="Protected"
           badgeColor="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
           icon={Lock}

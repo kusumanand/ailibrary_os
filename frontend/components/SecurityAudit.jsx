@@ -143,10 +143,10 @@ export default function SecurityAudit({ activeTenant }) {
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
             <ShieldCheck className="text-purple-600 dark:text-purple-400" size={24} />
-            Security & Compliance Engine
+            Security & Audit Logs
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Real-time audit log stream, session monitoring, permission changes, and immutable threat prevention
+            Audit logs, active session management, permission tracking, and security policy configuration
           </p>
         </div>
 
@@ -162,7 +162,7 @@ export default function SecurityAudit({ activeTenant }) {
         </div>
       </div>
 
-      {/* Security Telemetry Metric Cards */}
+      {/* Security Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
         <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
           <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Events Today</p>
@@ -177,7 +177,7 @@ export default function SecurityAudit({ activeTenant }) {
           <p className="text-xl font-extrabold text-amber-600 mt-1">{dashboard?.failedLogins || 0}</p>
         </div>
         <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Logins Success</p>
+          <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Successful Logins</p>
           <p className="text-xl font-extrabold text-emerald-600 mt-1">{dashboard?.successfulLogins || 0}</p>
         </div>
         <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
@@ -185,11 +185,11 @@ export default function SecurityAudit({ activeTenant }) {
           <p className="text-xl font-extrabold text-indigo-600 mt-1">{dashboard?.activeSessions || sessions.length}</p>
         </div>
         <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">Role/Perm Edits</p>
+          <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">Permission Updates</p>
           <p className="text-xl font-extrabold text-purple-600 mt-1">{dashboard?.permissionChanges || 0}</p>
         </div>
         <div className="bg-white dark:bg-[#111a30] p-4 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm">
-          <p className="text-[10px] font-bold text-cyan-600 uppercase tracking-wider">Data Modifies</p>
+          <p className="text-[10px] font-bold text-cyan-600 uppercase tracking-wider">Data Changes</p>
           <p className="text-xl font-extrabold text-cyan-600 mt-1">{dashboard?.dataChanges || 0}</p>
         </div>
       </div>
