@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { DEMO_ACCOUNTS } from '../../mock/data';
 import { api, saveAuth, clearAuth } from '../../lib/api';
+import BrandLogo from '../../components/ui/BrandLogo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -139,9 +140,7 @@ export default function LoginPage() {
       {/* Left Feature Showcase Banner (matching reference hero) */}
       <div className="hidden lg:flex lg:w-1/2 p-12 flex-col justify-between relative z-10 border-r border-slate-200 dark:border-[#26304a] bg-white/90 dark:bg-[#0a0e1f]/90 backdrop-blur-xl transition-colors duration-200">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-xl shadow-purple-500/30">
-            <Layers size={24} />
-          </div>
+          <BrandLogo size="lg" className="rounded-2xl" priority />
           <div>
             <span className="text-lg font-black tracking-tight block text-slate-900 dark:text-white">LIBRARICORE</span>
             <span className="text-xs text-purple-600 dark:text-purple-300 font-medium">Enterprise SaaS Platform</span>
@@ -192,9 +191,7 @@ export default function LoginPage() {
         <div className="w-[440px] max-w-full p-8 sm:p-10 border border-slate-200 dark:border-[#26304a] shadow-2xl bg-white/95 dark:bg-[#111a30]/95 backdrop-blur-2xl rounded-3xl transition-colors duration-200">
           {/* Mobile Header Logo */}
           <div className="lg:hidden flex items-center justify-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white">
-              <Layers size={22} />
-            </div>
+            <BrandLogo size="md" className="rounded-xl" priority />
             <span className="text-xl font-bold text-slate-900 dark:text-white">LIBRARICORE</span>
           </div>
 

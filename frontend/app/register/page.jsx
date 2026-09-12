@@ -23,9 +23,9 @@ import {
   Check,
   Clock,
   BookOpen,
-  Zap,
-  HelpCircle
+  DollarSign
 } from 'lucide-react';
+import BrandLogo from '../../components/ui/BrandLogo';
 import { api, saveAuth } from '../../lib/api';
 
 function RegisterFlow() {
@@ -282,9 +282,7 @@ function RegisterFlow() {
       {/* Top Navbar */}
       <header className="border-b border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-40 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
-            <BookOpen size={22} />
-          </div>
+          <BrandLogo size="md" className="rounded-xl" priority />
           <div>
             <span className="font-extrabold text-base tracking-tight block">LIBRARICORE</span>
             <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">Member Registration & Payment</span>

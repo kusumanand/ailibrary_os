@@ -1,8 +1,9 @@
 'use client';
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Layers, Mail, ArrowRight, ShieldAlert, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { Mail, ArrowRight, ShieldAlert, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { api } from '../../lib/api';
+import BrandLogo from '../../components/ui/BrandLogo';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -33,8 +34,8 @@ export default function ForgotPasswordPage() {
 
       <div className="w-[440px] max-w-full p-8 sm:p-10 border border-[#26304a] shadow-2xl bg-[#111a30]/95 backdrop-blur-2xl rounded-3xl relative z-10 space-y-6">
         <div className="text-center">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center text-white mx-auto shadow-lg shadow-purple-500/30 mb-4">
-            <Layers size={24} />
+          <div className="flex justify-center mb-4">
+            <BrandLogo size="lg" className="rounded-2xl" priority />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">Reset Password</h1>
           <p className="text-slate-400 text-xs mt-1.5 leading-relaxed">

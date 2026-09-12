@@ -23,6 +23,7 @@ import {
   RotateCcw,
   Receipt
 } from 'lucide-react';
+import BrandLogo from '../../components/ui/BrandLogo';
 import { api, saveAuth } from '../../lib/api';
 import { PLANS_LIST } from '../../config/plans';
 
@@ -184,9 +185,7 @@ export default function SignupPage() {
       {/* Left Column: Branding Showcase */}
       <div className="hidden lg:flex lg:w-1/2 p-12 flex-col justify-between relative z-10 border-r border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#080d1a]/80 backdrop-blur-xl transition-colors duration-200">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-xl shadow-indigo-500/30">
-            <Layers size={24} />
-          </div>
+          <BrandLogo size="lg" className="rounded-2xl" priority />
           <div>
             <span className="text-lg font-black tracking-tight block text-slate-900 dark:text-white">LIBRARICORE</span>
             <span className="text-xs text-indigo-600 dark:text-indigo-300 font-medium">Tenant Provisioning Portal</span>

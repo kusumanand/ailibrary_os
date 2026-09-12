@@ -50,7 +50,7 @@ export default function SuperAdminGatewayPage() {
             href="/login"
             className="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-semibold text-xs border border-white/10 transition-all flex items-center justify-center gap-2"
           >
-            ← Return to Library OS Portal (Port 3000)
+            ← Return to LIBRARICORE Portal (Port 3000)
           </Link>
         </div>
       </div>

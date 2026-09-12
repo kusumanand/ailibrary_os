@@ -15,6 +15,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { api, saveAuth, clearAuth } from '../../lib/api';
+import BrandLogo from '../../components/ui/BrandLogo';
 
 const SUPER_ADMIN_DEMO = {
   email: 'super_admin@demo-library.com',
@@ -125,8 +126,8 @@ function SuperAdminLoginForm() {
       <div className="w-full max-w-md bg-white dark:bg-[#11182c] border border-slate-200 dark:border-slate-800 shadow-xl rounded-2xl p-6 sm:p-8">
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-purple-600 text-white flex items-center justify-center mx-auto mb-3 shadow-md shadow-purple-500/20">
-            <ShieldCheck size={26} />
+          <div className="flex justify-center mb-3">
+            <BrandLogo size="lg" className="rounded-2xl" priority />
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Super Admin Login

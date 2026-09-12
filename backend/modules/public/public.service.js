@@ -133,7 +133,7 @@ class PublicService {
         responseText = `I searched our public index for "${prompt}". Top matches in ${tenant.name}: ${matches}. You can browse full publication details and availability in our catalog.`;
         suggestedLinks.push({ label: 'Open Public Catalog', tab: 'catalog' });
       } else {
-        responseText = `Welcome to ${tenant.name}! I am your AI Library Assistant. You can ask me about our public book collection, library hours, branch locations, upcoming events, or how to register as a member.`;
+        responseText = `Welcome to ${tenant.name}! I am your LIBRARICORE AI Assistant. You can ask me about our public book collection, library hours, branch locations, upcoming events, or how to register as a member.`;
         suggestedLinks.push({ label: 'Explore Public Catalog', tab: 'catalog' }, { label: 'Contact Library', tab: 'contact' });
       }
     }

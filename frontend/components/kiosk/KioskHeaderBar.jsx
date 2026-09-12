@@ -1,5 +1,6 @@
 import React from 'react';
 import { Building2, Clock, ShieldAlert, LogOut } from 'lucide-react';
+import BrandLogo from '../ui/BrandLogo';
 
 /**
  * KioskHeaderBar
@@ -17,9 +18,7 @@ export default function KioskHeaderBar({
   return (
     <header className="bg-[#111827] border border-white/10 rounded-2xl p-4 md:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xl">
       <div className="flex items-center gap-3.5">
-        <div className="w-12 h-12 bg-gradient-to-br from-purple-600 to-indigo-600 rounded-2xl flex items-center justify-center font-black text-xl shadow-lg shadow-purple-500/30">
-          AI
-        </div>
+        <BrandLogo size="lg" className="rounded-2xl shrink-0" priority />
         <div>
           <h1 className="text-lg md:text-xl font-black tracking-tight flex items-center gap-2">
             {session?.tenantName || 'LIBRARICORE'}

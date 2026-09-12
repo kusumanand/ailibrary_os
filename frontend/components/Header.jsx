@@ -22,6 +22,7 @@ import { useRouter } from 'next/navigation';
 import { logout } from '../lib/api';
 import { useBranch } from '../context/BranchContext';
 import IconButton from './IconButton';
+import BrandLogo from './ui/BrandLogo';
 
 export default function Header({
   activeTenant,
@@ -118,12 +119,10 @@ export default function Header({
 
           {/* Show Brand Logo on Mobile Only */}
           <div className="flex items-center gap-2 shrink-0 lg:hidden">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-purple-500/20 shrink-0">
-              <Layers size={16} />
-            </div>
+            <BrandLogo size="sm" className="shrink-0 rounded-xl" priority />
             <div className="min-w-0 max-w-[110px] hidden xs:block">
               <div className="text-xs font-black tracking-tight text-slate-900 dark:text-white truncate">
-                {activeRole === 'librarian' ? 'LIBRARIAN' : activeRole === 'assistant_librarian' ? 'ASSISTANT' : 'AI LIBRARY'}
+                {activeRole === 'librarian' ? 'LIBRARIAN' : activeRole === 'assistant_librarian' ? 'ASSISTANT' : activeRole === 'member' ? 'MEMBER PORTAL' : 'LIBRARICORE'}
               </div>
             </div>
           </div>

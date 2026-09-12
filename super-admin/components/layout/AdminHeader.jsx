@@ -9,6 +9,7 @@ import {
   Server
 } from 'lucide-react';
 import Badge from '../ui/Badge';
+import BrandLogo from '../ui/BrandLogo';
 
 export default function AdminHeader({
   user,
@@ -23,9 +24,7 @@ export default function AdminHeader({
     <header className="sticky top-0 z-30 flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/80 backdrop-blur-xl">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 text-white shadow-lg shadow-indigo-500/20">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
+          <BrandLogo size="md" className="rounded-xl shrink-0" priority />
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-bold text-white tracking-tight">LIBRARICORE</h1>

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { checkTabAccess, hasRolePermission } from '../lib/rbac-config';
 import { useBranch } from '../context/BranchContext';
+import BrandLogo from './ui/BrandLogo';
 
 export default function Navigation({ 
   activeTab, 
@@ -239,9 +240,7 @@ export default function Navigation({
     <>
       {/* Brand Header */}
       <div className="flex items-center gap-2.5 px-1 py-1.5 mb-2 border-b border-[#1f2d4d]/80 pb-3 shrink-0">
-        <div className="w-9.5 h-9.5 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-purple-500/25 shrink-0">
-          <Layers size={18} />
-        </div>
+        <BrandLogo size="md" className="shrink-0 rounded-xl" priority />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-black tracking-tight text-white flex items-center gap-2 leading-snug">
             {normRole === 'librarian' ? 'LIBRARIAN' : normRole === 'assistant_librarian' ? 'ASSISTANT' : normRole === 'member' ? 'MEMBER PORTAL' : 'LIBRARICORE'}

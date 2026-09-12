@@ -21,6 +21,7 @@ import BranchAndRoles from '../components/landing/BranchAndRoles';
 import SecurityAndAnalytics from '../components/landing/SecurityAndAnalytics';
 import PricingAndTestimonials from '../components/landing/PricingAndTestimonials';
 import FutureCtaBanner from '../components/landing/FutureCtaBanner';
+import BrandLogo from '../components/ui/BrandLogo';
 
 export default function LibraricoreLanding() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -71,12 +72,8 @@ export default function LibraricoreLanding() {
         <nav className="mx-auto flex max-w-7xl items-center justify-between px-3.5 py-2.5 sm:px-6 sm:py-3.5 lg:px-8">
 
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0">
-            <div className="relative flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 p-[1.5px] shadow-lg shadow-purple-500/25 group-hover:shadow-purple-500/40 transition-all duration-300 shrink-0">
-              <div className="flex h-full w-full items-center justify-center rounded-[10px] sm:rounded-[14px] bg-white dark:bg-[#080d1e]">
-                <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 text-purple-600 dark:text-cyan-400" />
-              </div>
-            </div>
+          <Link href="/" className="flex items-center gap-2.5 sm:gap-3.5 group min-w-0">
+            <BrandLogo size="md" className="shrink-0 rounded-xl" priority />
             <div className="flex flex-col min-w-0">
               <span className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white truncate">
                 LIBRARI<span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">CORE</span>
@@ -338,11 +335,9 @@ export default function LibraricoreLanding() {
             {/* Brand column */}
             <div className="sm:col-span-2 lg:col-span-2">
               <Link href="/" className="flex items-center gap-3 mb-4">
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-400 flex items-center justify-center text-white shadow-md shadow-purple-500/20">
-                  <BookOpen size={18} strokeWidth={2.5} />
-                </div>
+                <BrandLogo size="md" className="shrink-0 rounded-xl" />
                 <span className="text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                  LIBRARI<span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:to-cyan-400 bg-clip-text text-transparent">CORE</span>
+                  LIBRARI<span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">CORE</span>
                 </span>
               </Link>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 max-w-sm font-medium">

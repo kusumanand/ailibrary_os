@@ -6,6 +6,7 @@ import {
   ChevronRight, CheckCircle2, BarChart3, Radio,
   Layers, ShieldCheck, Play
 } from 'lucide-react';
+import BrandLogo from '../ui/BrandLogo';
 
 export default function HeroScene({
   onOpenScan,
@@ -194,9 +195,7 @@ export default function HeroScene({
               {/* Dashboard Header Bar */}
               <div className="flex items-center justify-between pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-200 dark:border-white/10">
                 <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-                  <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-md bg-gradient-to-br from-purple-500 to-cyan-400 flex items-center justify-center text-white shrink-0">
-                    <BookOpen size={8} />
-                  </div>
+                  <BrandLogo size="xs" className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-xs shrink-0" />
                   <span className="text-[8.5px] sm:text-[10.5px] font-black text-slate-900 dark:text-white tracking-tight truncate">
                     LIBRARICORE
                   </span>

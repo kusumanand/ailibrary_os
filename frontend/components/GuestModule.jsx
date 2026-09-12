@@ -17,6 +17,7 @@ import GuestPortalBranches from './guests/portal/GuestPortalBranches';
 import GuestPortalMembership from './guests/portal/GuestPortalMembership';
 import GuestPortalContact from './guests/portal/GuestPortalContact';
 import GuestPortalBookModal from './guests/portal/GuestPortalBookModal';
+import BrandLogo from './ui/BrandLogo';
 
 export default function GuestModule({ initialSubdomain = 'demo-basic' }) {
   const router = useRouter();
@@ -190,9 +191,7 @@ export default function GuestModule({ initialSubdomain = 'demo-basic' }) {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#070b14] text-white flex flex-col items-center justify-center p-6 font-sans">
-        <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 animate-pulse mb-4">
-          <Layers size={24} />
-        </div>
+        <BrandLogo size="lg" className="rounded-2xl animate-pulse mb-4" priority />
         <div className="text-sm font-bold tracking-wide">Loading Library Portal...</div>
         <p className="text-xs text-slate-400 mt-1">Connecting to multi-tenant library catalog</p>
       </div>
@@ -205,9 +204,7 @@ export default function GuestModule({ initialSubdomain = 'demo-basic' }) {
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 h-18 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#070c17]/90 backdrop-blur-xl px-4 sm:px-8 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 shrink-0 transition-transform duration-200 hover:scale-105">
-            <Layers size={18} />
-          </div>
+          <BrandLogo size="md" className="rounded-xl shrink-0 transition-transform duration-200 hover:scale-105" priority />
           <div>
             <div className="text-base font-extrabold tracking-tight leading-none text-slate-900 dark:text-white">
               {libraryInfo?.libraryName || 'LIBRARICORE'}
