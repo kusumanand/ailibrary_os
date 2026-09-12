@@ -1,4 +1,4 @@
--- AI Library OS: Tenant Admin Non-Destructive Enhancements & Indexes Migration
+-- LIBRARICORE: Tenant Admin Non-Destructive Enhancements & Indexes Migration
 
 -- 1. Ensure Multi-Tenant Composite Indexes
 CREATE INDEX IF NOT EXISTS idx_circulation_overdue_tenant ON circulation_records(tenant_id, due_date, status) WHERE status IN ('issued', 'overdue');

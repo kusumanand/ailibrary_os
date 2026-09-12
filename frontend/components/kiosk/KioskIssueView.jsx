@@ -46,19 +46,32 @@ export default function KioskIssueView({
       {/* Scanner Input Bar */}
       <div className="bg-[#111827] border border-purple-500/40 p-6 rounded-3xl shadow-xl space-y-3">
         <h3 className="text-sm font-bold text-purple-300 uppercase tracking-wider">Scan Book Barcode</h3>
-        <form onSubmit={onScanBarcode} className="flex gap-3">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!barcodeInput.trim() || isScanning) return;
+            onScanBarcode(e);
+          }}
+          className="flex gap-3"
+        >
           <input
             type="text"
             autoFocus
+            autoComplete="off"
             placeholder="Scan or type book barcode (e.g. BAR-DEMO-100201)..."
             className="flex-1 px-4 py-3 rounded-2xl bg-[#0a0f1d] border border-white/10 text-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
             value={barcodeInput}
             onChange={(e) => setBarcodeInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (!barcodeInput.trim() || isScanning)) {
+                e.preventDefault();
+              }
+            }}
           />
           <button
             type="submit"
-            disabled={isScanning}
-            className="px-6 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30"
+            disabled={isScanning || !barcodeInput.trim()}
+            className="px-6 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold text-xs shadow-lg shadow-purple-600/30"
           >
             {isScanning ? 'Scanning...' : '+ Add Book'}
           </button>

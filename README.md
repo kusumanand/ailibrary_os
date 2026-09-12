@@ -1,10 +1,10 @@
-# AI Library OS — Enterprise Multi-Tenant SaaS Platform
+# LIBRARICORE — Enterprise Multi-Tenant SaaS Platform
 
 ## Quick Start (Local Node.js & PostgreSQL)
 
 ### 1. Prerequisites
 - **Node.js**: v18+ installed
-- **PostgreSQL**: Local server running on port `5432` with a database named `ai_library_os`
+- **PostgreSQL**: Local server running on port `5432` with a database named `libraricore` (or configured via `DATABASE_URL`)
 
 ### 2. Backend Setup
 ```bash

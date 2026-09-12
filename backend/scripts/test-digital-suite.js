@@ -3,6 +3,7 @@
 
 require('dotenv').config({ path: __dirname + '/../.env' });
 const http = require('http');
+const pool = require('../db/pool');
 
 const API_BASE = 'http://127.0.0.1:5000/api';
 
@@ -61,6 +62,9 @@ async function runHardenedDigitalSuite() {
     });
     const adminToken = adminLogin.body?.tokens?.accessToken || adminLogin.body?.token;
     assert('Test 1: Tenant Admin Login (Premium DRM Plan)', adminLogin.status === 200 && Boolean(adminToken));
+    if (adminLogin.body?.user?.id) {
+      await pool.query('DELETE FROM digital_user_devices WHERE user_id = $1', [adminLogin.body.user.id]);
+    }
 
     // 2. Fetch Digital Library Dashboard Aggregated Metrics
     const statsRes = await request('GET', '/digital/dashboard', null, adminToken);

@@ -166,8 +166,8 @@ async function runMasterQASuite() {
   } catch (err) {
     console.error('Master QA Suite Error:', err);
   } finally {
-    console.log('\n======================================================');
-    console.log('# AI LIBRARY OS QA REPORT');
+    console.log('======================================================');
+    console.log('# LIBRARICORE QA REPORT');
     console.log('======================================================\n');
 
     let totalPass = 0;

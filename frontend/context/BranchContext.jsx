@@ -6,6 +6,8 @@ const BranchContext = createContext({
   branches: [],
   activeBranchId: '',
   activeBranch: null,
+  activeBranchName: 'All Branches Context',
+  isAllBranches: true,
   isBranchLocked: false,
   setActiveBranchId: () => {},
   refetchBranches: async () => {},
@@ -87,14 +89,25 @@ export function BranchProvider({ children }) {
 
   const refetchBranches = useCallback(async () => {
     const token = getAuthToken();
-    if (!token) return;
+    const user = getStoredUser();
+    if (!token || !user) {
+      setBranches([]);
+      setIsLoadingBranches(false);
+      return;
+    }
+    // Only staff, librarian, and admin roles query internal /branches
+    if (user.role === 'member' || user.role === 'guest') {
+      setBranches([]);
+      setIsLoadingBranches(false);
+      return;
+    }
     setIsLoadingBranches(true);
     try {
       const data = await api.get('/branches').catch(() => []);
       const branchList = Array.isArray(data) ? data : (data?.data || []);
       setBranches(branchList);
     } catch (err) {
-      console.error('Failed to load branches into context:', err);
+      setBranches([]);
     } finally {
       setIsLoadingBranches(false);
     }
@@ -118,16 +131,27 @@ export function BranchProvider({ children }) {
     return branches.find(b => b.id === activeBranchId) || { id: activeBranchId, name: 'Active Branch', code: '' };
   }, [activeBranchId, branches]);
 
+  const isAllBranches = useMemo(() => {
+    return !activeBranchId || activeBranchId === 'all';
+  }, [activeBranchId]);
+
+  const activeBranchName = useMemo(() => {
+    if (isAllBranches) return 'All Branches Context';
+    return activeBranch?.name || 'Active Branch';
+  }, [isAllBranches, activeBranch]);
+
   const value = useMemo(() => ({
     branches,
     activeBranchId,
     activeBranch,
+    activeBranchName,
+    isAllBranches,
     isBranchLocked,
     setActiveBranchId,
     refetchBranches,
     setBranchesList,
     isLoadingBranches
-  }), [branches, activeBranchId, activeBranch, isBranchLocked, setActiveBranchId, refetchBranches, setBranchesList, isLoadingBranches]);
+  }), [branches, activeBranchId, activeBranch, activeBranchName, isAllBranches, isBranchLocked, setActiveBranchId, refetchBranches, setBranchesList, isLoadingBranches]);
 
   return (
     <BranchContext.Provider value={value}>

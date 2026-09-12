@@ -7,10 +7,11 @@ const analyticsService = require('./analytics.service');
 class AnalyticsController {
   async getOverview(req, res) {
     const dateRange = req.query.dateRange || '30days';
+    const startDate = req.query.startDate || null;
     const branchId = req.branchId || req.query.branchId || null;
 
     try {
-      const data = await analyticsService.getOverview(req.tenantId, branchId, dateRange);
+      const data = await analyticsService.getOverview(req.tenantId, branchId, dateRange, startDate);
       res.json(data);
     } catch (err) {
       console.error('Analytics overview error:', err);
@@ -21,9 +22,10 @@ class AnalyticsController {
   async getCirculationReport(req, res) {
     const branchId = req.branchId || req.query.branchId || null;
     const dateRange = req.query.dateRange || '30days';
+    const startDate = req.query.startDate || null;
 
     try {
-      const data = await analyticsService.getCirculationReport(req.tenantId, branchId, dateRange);
+      const data = await analyticsService.getCirculationReport(req.tenantId, branchId, dateRange, startDate);
       res.json(data);
     } catch (err) {
       console.error('Circulation report error:', err);
@@ -32,8 +34,9 @@ class AnalyticsController {
   }
 
   async getInventoryReport(req, res) {
+    const branchId = req.branchId || req.query.branchId || null;
     try {
-      const data = await analyticsService.getInventoryReport(req.tenantId);
+      const data = await analyticsService.getInventoryReport(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('Inventory report error:', err);

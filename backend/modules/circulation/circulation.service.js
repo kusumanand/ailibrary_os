@@ -125,14 +125,14 @@ class CirculationService {
     }
   }
 
-  async returnBook({ tenantId, userId, circulationId, ipAddress }) {
+  async returnBook({ tenantId, userId, circulationId, returnBranchId, ipAddress }) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
 
       const recordResult = await client.query(
-        `SELECT cr.id, cr.copy_id, cr.due_date, cr.status, cr.member_id, u.full_name AS "memberName",
-                b.title AS "bookTitle", COALESCE(mp.fine_per_day, 2.00) AS "finePerDay"
+        `SELECT cr.id, cr.branch_id, cr.copy_id, cr.due_date, cr.status, cr.member_id, u.full_name AS "memberName",
+                b.title AS "bookTitle", COALESCE(mp.fine_per_day, 2.00) AS "finePerDay", bc.branch_id AS "copyBranchId"
          FROM circulation_records cr
          JOIN book_copies bc ON bc.id = cr.copy_id
          JOIN books b ON b.id = bc.book_id
@@ -154,6 +154,8 @@ class CirculationService {
         return { error: 'ALREADY_RETURNED' };
       }
 
+      const effectiveReturnBranchId = returnBranchId || record.branch_id || record.copyBranchId;
+
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const dueDate = new Date(record.due_date);
@@ -163,16 +165,25 @@ class CirculationService {
 
       const updateResult = await client.query(
         `UPDATE circulation_records
-         SET status = 'returned', returned_at = CURRENT_TIMESTAMP, returned_to = $1, fine_amount = $2
-         WHERE id = $3
-         RETURNING id, status, returned_at::date AS "returnDate", fine_amount AS "accruedFine"`,
-        [userId, finalFine, record.id]
+         SET status = 'returned', returned_at = CURRENT_TIMESTAMP, returned_to = $1, fine_amount = $2, return_branch_id = $3
+         WHERE id = $4
+         RETURNING id, status, returned_at::date AS "returnDate", fine_amount AS "accruedFine", return_branch_id AS "returnBranchId"`,
+        [userId, finalFine, effectiveReturnBranchId, record.id]
       );
 
-      await client.query(
-        `UPDATE book_copies SET status = 'available' WHERE id = $1`,
-        [record.copy_id]
-      );
+      // Relocate copy to return branch if different and clear shelf assignment
+      if (effectiveReturnBranchId && effectiveReturnBranchId !== record.copyBranchId) {
+        await client.query(
+          `UPDATE book_copies SET status = 'available', branch_id = $1, shelf_id = NULL, rack_location_id = NULL WHERE id = $2`,
+          [effectiveReturnBranchId, record.copy_id]
+        );
+      } else {
+        await client.query(
+          `UPDATE book_copies SET status = 'available' WHERE id = $1`,
+          [record.copy_id]
+        );
+      }
+
       await client.query(
         `INSERT INTO circulation_events (tenant_id, circulation_id, actor_id, event_type)
          VALUES ($1, $2, $3, 'return')`,
@@ -198,7 +209,7 @@ class CirculationService {
         action: 'BOOK_RETURN',
         resourceType: 'circulation_records',
         resourceId: record.id,
-        details: { fine: finalFine },
+        details: { fine: finalFine, issueBranchId: record.branch_id, returnBranchId: effectiveReturnBranchId },
         ipAddress
       });
 

@@ -1,10 +1,10 @@
 'use client';
 import React, { useState } from 'react';
-import { Mail, Smartphone, Send, X, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Mail, MessageSquare, Send, X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { api } from '../../lib/api';
 
 export default function MemberCommModal({ isOpen, onClose, member, onSuccess }) {
-  const [channel, setChannel] = useState('email');
+  const [channel, setChannel] = useState('email'); // 'email' | 'whatsapp'
   const [subject, setSubject] = useState('Notice from Library Circulation Desk');
   const [message, setMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -88,7 +88,7 @@ export default function MemberCommModal({ isOpen, onClose, member, onSuccess }) 
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                 Select Channel
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setChannel('email')}
@@ -103,31 +103,20 @@ export default function MemberCommModal({ isOpen, onClose, member, onSuccess }) 
                 </button>
                 <button
                   type="button"
-                  onClick={() => setChannel('sms')}
+                  onClick={() => setChannel('whatsapp')}
                   className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                    channel === 'sms'
-                      ? 'bg-purple-600 text-white border-purple-600'
+                    channel === 'whatsapp'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  SMS
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChannel('all')}
-                  className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                    channel === 'all'
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  Email + SMS
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  WhatsApp
                 </button>
               </div>
             </div>
 
-            {(channel === 'email' || channel === 'all') && (
+            {channel === 'email' && (
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Subject Line

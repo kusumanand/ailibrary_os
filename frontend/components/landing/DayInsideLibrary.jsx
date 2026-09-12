@@ -100,31 +100,31 @@ export default function DayInsideLibrary() {
   const current = workflowSteps[selectedStepIndex];
 
   return (
-    <section className="relative z-10 py-24 sm:py-28 px-4 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#070b18]/70 backdrop-blur-xl overflow-hidden border-t border-b border-slate-200/80 dark:border-white/10 transition-colors duration-200">
+    <section className="relative z-10 py-16 sm:py-24 lg:py-28 px-4 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#070b18]/70 backdrop-blur-xl overflow-hidden border-t border-b border-slate-200/80 dark:border-white/10 transition-colors duration-200">
       {/* Ambient background glow */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-indigo-500/10 dark:bg-indigo-600/10 rounded-full blur-[140px] pointer-events-none" />
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-full max-w-[700px] h-[350px] bg-indigo-500/10 dark:bg-indigo-600/10 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-16">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/10 dark:bg-[#0e122b]/90 border border-purple-500/25 dark:border-purple-500/40 text-purple-700 dark:text-purple-300 text-[11px] font-semibold tracking-wide mb-4 shadow-sm backdrop-blur-md">
             <Sparkles size={13} className="text-purple-600 dark:text-cyan-400 animate-pulse" />
             Autonomous Lifecycle
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.15]">
+          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.15]">
             A Day Inside <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">Your Library.</span>
           </h2>
-          <p className="mt-3 text-slate-600 dark:text-slate-300 text-sm sm:text-base font-normal">
+          <p className="mt-2 sm:mt-3 text-slate-600 dark:text-slate-300 text-xs sm:text-base font-normal">
             From acquisition to insight &mdash; every operational step powered by seamless AI orchestration.
           </p>
         </div>
 
         {/* 7-Step Interactive Pipeline Track */}
-        <div className="relative mb-14">
+        <div className="relative mb-8 sm:mb-14">
           {/* Connector Line */}
           <div className="hidden md:block absolute top-1/2 left-0 right-0 h-[2px] bg-slate-200 dark:border-white/10 -translate-y-1/2 z-0" />
           
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3 relative z-10">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 sm:gap-3 relative z-10">
             {workflowSteps.map((step, idx) => {
               const Icon = step.icon;
               const isSelected = selectedStepIndex === idx;
@@ -132,23 +132,24 @@ export default function DayInsideLibrary() {
                 <button
                   key={step.step}
                   onClick={() => setSelectedStepIndex(idx)}
-                  className={`flex flex-col items-center p-3 sm:p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
+                  className={`flex flex-col items-center p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border transition-all duration-200 cursor-pointer ${
                     isSelected
-                      ? 'border-purple-500 dark:border-cyan-400 bg-white dark:bg-[#111a35] text-slate-900 dark:text-white shadow-xl shadow-purple-500/15 dark:shadow-cyan-500/20 scale-105 ring-1 ring-purple-500/30 dark:ring-cyan-400/30'
+                      ? 'border-purple-500 dark:border-cyan-400 bg-white dark:bg-[#111a35] text-slate-900 dark:text-white shadow-lg sm:shadow-xl shadow-purple-500/15 dark:shadow-cyan-500/20 scale-[1.02] sm:scale-105 ring-1 ring-purple-500/30 dark:ring-cyan-400/30'
                       : 'border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 text-slate-600 dark:text-slate-400 hover:border-purple-400 dark:hover:border-cyan-400 hover:text-slate-900 dark:hover:text-white shadow-sm'
                   }`}
                 >
                   <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center mb-2 transition-all ${
+                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center mb-1.5 sm:mb-2 transition-all ${
                       isSelected
                         ? 'bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-purple-500/25'
                         : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
                     }`}
                   >
-                    <Icon size={18} />
+                    <Icon size={16} className="sm:hidden" />
+                    <Icon size={18} className="hidden sm:block" />
                   </div>
-                  <span className="text-[10px] font-mono text-purple-600 dark:text-cyan-400 font-bold mb-0.5">0{step.step}</span>
-                  <span className="text-xs font-bold text-center leading-tight">{step.title}</span>
+                  <span className="text-[9px] sm:text-[10px] font-mono text-purple-600 dark:text-cyan-400 font-bold mb-0.5">0{step.step}</span>
+                  <span className="text-[11px] sm:text-xs font-bold text-center leading-tight truncate w-full">{step.title}</span>
                 </button>
               );
             })}
@@ -156,19 +157,19 @@ export default function DayInsideLibrary() {
         </div>
 
         {/* Dynamic Workflow Stage Detail Cards */}
-        <div className="grid lg:grid-cols-12 gap-6 items-stretch">
+        <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
           
           {/* Main Visual & Details Card */}
-          <div className="lg:col-span-6 rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-6 sm:p-8 shadow-xl shadow-purple-500/5 dark:shadow-2xl flex flex-col justify-between">
+          <div className="lg:col-span-6 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-5 sm:p-8 shadow-xl shadow-purple-500/5 dark:shadow-2xl flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="px-3 py-1 rounded-full bg-purple-500/10 dark:bg-purple-500/15 border border-purple-500/25 dark:border-purple-400/30 text-purple-700 dark:text-purple-300 text-xs font-extrabold uppercase tracking-wider font-mono">
+              <div className="flex items-center justify-between mb-3 sm:mb-4">
+                <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-purple-500/10 dark:bg-purple-500/15 border border-purple-500/25 dark:border-purple-400/30 text-purple-700 dark:text-purple-300 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider font-mono">
                   Stage {current.step}: {current.title}
                 </span>
-                <span className="text-xs font-mono text-slate-500 dark:text-slate-400 font-semibold">{current.badge}</span>
+                <span className="text-[10px] sm:text-xs font-mono text-slate-500 dark:text-slate-400 font-semibold">{current.badge}</span>
               </div>
 
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mb-3">
+              <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mb-2 sm:mb-3 leading-snug">
                 {current.summary}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
@@ -176,49 +177,49 @@ export default function DayInsideLibrary() {
               </p>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-white/10 flex items-center justify-between">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Automated Pipeline</span>
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                <CheckCircle2 size={14} /> Autonomous Sync Active
+            <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-slate-200 dark:border-white/10 flex items-center justify-between">
+              <span className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Automated Pipeline</span>
+              <span className="text-[11px] sm:text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <CheckCircle2 size={13} /> Autonomous Sync Active
               </span>
             </div>
           </div>
 
           {/* Verification Cards (2 Stacked) */}
-          <div className="lg:col-span-6 grid sm:grid-cols-2 gap-6">
+          <div className="lg:col-span-6 grid sm:grid-cols-2 gap-4 sm:gap-6">
             
             {/* Resolution Check Card */}
-            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-6 shadow-xl shadow-purple-500/5 dark:shadow-none flex flex-col justify-between">
+            <div className="rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-4 sm:p-6 shadow-xl shadow-purple-500/5 dark:shadow-none flex flex-col justify-between">
               <div>
-                <div className="w-10 h-10 rounded-2xl bg-purple-500/15 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-4 shadow-sm">
-                  <Database size={20} />
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-500/15 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-3 sm:mb-4 shadow-sm">
+                  <Database size={18} />
                 </div>
-                <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mb-2">
+                <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white mb-1.5 sm:mb-2">
                   {current.resolvedTitle}
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
                   {current.resolvedDesc}
                 </p>
               </div>
-              <div className="mt-6 text-[10px] font-mono text-purple-700 dark:text-cyan-400 uppercase tracking-wider font-bold">
+              <div className="mt-4 sm:mt-6 text-[9.5px] sm:text-[10px] font-mono text-purple-700 dark:text-cyan-400 uppercase tracking-wider font-bold">
                 System Verification: PASS
               </div>
             </div>
 
             {/* Hardware & User Impact Card */}
-            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-6 shadow-xl shadow-purple-500/5 dark:shadow-none flex flex-col justify-between">
+            <div className="rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-4 sm:p-6 shadow-xl shadow-purple-500/5 dark:shadow-none flex flex-col justify-between">
               <div>
-                <div className="w-10 h-10 rounded-2xl bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-4 shadow-sm">
-                  <Cpu size={20} />
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-3 sm:mb-4 shadow-sm">
+                  <Cpu size={18} />
                 </div>
-                <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mb-2">
+                <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white mb-1.5 sm:mb-2">
                   {current.hardwareStatus}
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
                   {current.hardwareDesc}
                 </p>
               </div>
-              <div className="mt-6 text-[10px] font-mono text-emerald-600 dark:text-emerald-400 uppercase tracking-wider font-bold">
+              <div className="mt-4 sm:mt-6 text-[9.5px] sm:text-[10px] font-mono text-emerald-600 dark:text-emerald-400 uppercase tracking-wider font-bold">
                 Hardware Link: CONNECTED
               </div>
             </div>

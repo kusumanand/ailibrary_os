@@ -17,8 +17,11 @@ class ShelvesRepository {
       whereClause += ` AND (s.name ILIKE $${sIdx} OR s.code ILIKE $${sIdx} OR s.floor ILIKE $${sIdx} OR s.section ILIKE $${sIdx} OR s.rack_number ILIKE $${sIdx})`;
     }
 
-    if (branchId) {
-      queryParams.push(branchId);
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+
+    if (bId) {
+      queryParams.push(bId);
       whereClause += ` AND s.branch_id = $${queryParams.length}`;
     }
 
@@ -47,7 +50,8 @@ class ShelvesRepository {
          s.id, s.name, s.code, s.floor, s.section, s.rack_number AS "rackNumber",
          s.capacity, s.status, s.description, s.created_at AS "createdAt",
          br.id AS "branchId", br.name AS "branchName", br.code AS "branchCode",
-         (SELECT COUNT(*) FROM book_copies bc WHERE bc.shelf_id = s.id AND bc.tenant_id = $1) AS "occupiedCopies"
+         (SELECT COUNT(*) FROM book_copies bc WHERE bc.shelf_id = s.id AND bc.tenant_id = $1) AS "occupiedCopies",
+         GREATEST(s.capacity - (SELECT COUNT(*) FROM book_copies bc WHERE bc.shelf_id = s.id AND bc.tenant_id = $1), 0) AS "availableSpace"
        FROM shelves s
        JOIN branches br ON br.id = s.branch_id
        ${whereClause}
@@ -181,7 +185,7 @@ class ShelvesRepository {
 
   async findCopyById(tenantId, copyId, client = pool) {
     const result = await client.query(
-      `SELECT id, barcode, book_id, shelf_id FROM book_copies WHERE id = $1 AND tenant_id = $2`,
+      `SELECT id, barcode, book_id, shelf_id, branch_id, status FROM book_copies WHERE id = $1 AND tenant_id = $2`,
       [copyId, tenantId]
     );
     return result.rows[0] || null;

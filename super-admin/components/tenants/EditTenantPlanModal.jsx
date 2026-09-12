@@ -39,7 +39,7 @@ export default function EditTenantPlanModal({
             <p className="text-sm font-bold text-white capitalize">{tenant?.planTier || 'standard'}</p>
           </div>
           <span className="text-xs font-mono text-indigo-400 bg-indigo-500/10 px-2 py-1 rounded">
-            {tenant?.subdomain}.ailibrary.io
+            {tenant?.subdomain}.libraricore.io
           </span>
         </div>
 

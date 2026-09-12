@@ -6,6 +6,8 @@
 @theme {
   --color-cardBg: var(--bg-card);
   --color-borderColor: var(--border-color);
+  --color-sidebar: var(--bg-sidebar);
+  --color-header: var(--bg-header);
 }
 
 /* Light Mode (default) — Premium SaaS Atmosphere (#FAF9FF -> #F5F3FF -> #F8FAFF) */
@@ -19,7 +21,7 @@
     linear-gradient(135deg, #faf9ff 0%, #f5f3ff 45%, #f8faff 100%);
   --bg-card: #ffffff;
   --bg-surface-subtle: #f4f2fb;
-  --bg-sidebar: rgba(250, 249, 254, 0.88);
+  --bg-sidebar: #090d1f;
   --bg-header: rgba(255, 255, 255, 0.88);
   --border-color: #cbd5e1;
   --border-subtle: #e2e8f0;
@@ -88,12 +90,14 @@ body {
   background-attachment: fixed !important;
 }
 
-.bg-sidebar-theme {
-  background-color: var(--bg-sidebar);
+.bg-sidebar-theme,
+[class*="bg-[var(--bg-sidebar)]"] {
+  background-color: var(--bg-sidebar) !important;
 }
 
-.bg-header-theme {
-  background-color: var(--bg-header);
+.bg-header-theme,
+[class*="bg-[var(--bg-header)]"] {
+  background-color: var(--bg-header) !important;
 }
 
 /* Scrollbar Customization */

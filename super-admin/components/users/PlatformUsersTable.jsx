@@ -205,7 +205,7 @@ export default function PlatformUsersTable({
                     </td>
 
                     <td className="px-4 py-3.5 text-xs font-mono text-slate-400">
-                      {u.subdomain ? `${u.subdomain}.ailibrary.io` : 'Platform Root'}
+                      {u.subdomain ? `${u.subdomain}.libraricore.io` : 'Platform Root'}
                     </td>
 
                     <td className="px-4 py-3.5">

@@ -59,7 +59,7 @@ function getGreeting() {
 }
 
 export default function DashboardModule({ user, activeTenant, onNavigate, setActiveTab }) {
-  const { branches: ctxBranches, activeBranchId, setActiveBranchId, isBranchLocked } = useBranch();
+  const { branches: ctxBranches, activeBranchId, isBranchLocked, isAllBranches } = useBranch();
   const [data, setData] = useState(null);
   const [range, setRange] = useState('30d');
   const [error, setError] = useState('');
@@ -214,25 +214,11 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
 
         {/* Global Controls - Sleek Horizontal Toolbar */}
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0 bg-slate-100/80 dark:bg-white/5 p-1.5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-inner">
-          {/* Branch Filter */}
-          {(ctxBranches?.length > 0 || d.branches?.length > 0) && (
-            isBranchLocked || ['librarian', 'assistant_librarian'].includes(data?.role || user?.role) ? (
-              <div className="h-8 text-xs py-1 px-3 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold border border-purple-500/20 shadow-xs flex items-center gap-1">
-                <span>🏢 {(ctxBranches || d.branches || []).find(b => b.id === activeBranchId)?.name || 'Assigned Branch'}</span>
-              </div>
-            ) : (
-              <select
-                value={activeBranchId || 'all'}
-                onChange={(e) => setActiveBranchId(e.target.value === 'all' ? '' : e.target.value)}
-                className="h-8 text-xs py-1 px-3 rounded-xl bg-white dark:bg-[#0b1120] text-slate-800 dark:text-slate-200 font-bold border border-slate-200 dark:border-slate-700 shadow-sm outline-none cursor-pointer"
-              >
-                <option value="all">🏢 All Branches Context</option>
-                {(ctxBranches?.length > 0 ? ctxBranches : d.branches).map((b) => (
-                  <option key={b.id} value={b.id}>🏢 {b.name}</option>
-                ))}
-              </select>
-            )
-          )}
+          {/* Active Branch Context Pill */}
+          <div className="h-8 text-xs py-1 px-3 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold border border-purple-500/20 shadow-xs flex items-center gap-1.5" title="Active Branch Workspace Scope">
+            <span>🏢</span>
+            <span>{isAllBranches ? 'All Branches Context' : (ctxBranches?.find(b => b.id === activeBranchId)?.name || d.branches?.find(b => b.id === activeBranchId)?.name || 'Active Branch')}</span>
+          </div>
 
           {/* Date Range Selector */}
           <select
@@ -720,7 +706,7 @@ export default function DashboardModule({ user, activeTenant, onNavigate, setAct
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-purple-500/20 pb-2.5">
             <div className="flex items-center gap-2">
               <BrainCircuit size={16} className="text-purple-600 dark:text-purple-400" />
-              <h2 className="font-bold text-sm text-slate-900 dark:text-white">AI Library Intelligence & Demand Forecasts</h2>
+              <h2 className="font-bold text-sm text-slate-900 dark:text-white">LIBRARICORE Intelligence & Demand Forecasts</h2>
             </div>
             <span className="badge badge-purple text-[10px] font-bold">Autonomous Engine</span>
           </div>

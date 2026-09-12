@@ -31,8 +31,9 @@ class DashboardController {
 
   async getCirculation(req, res) {
     try {
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
       const act = await repo.activity(req.tenantId, req.query.days || 30);
-      const ov = await repo.tenantOverview(req.tenantId, req.query.branchId);
+      const ov = await repo.tenantOverview(req.tenantId, branchId);
       res.json({ activity: act, overview: ov });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load circulation telemetry' });
@@ -41,7 +42,8 @@ class DashboardController {
 
   async getMembers(req, res) {
     try {
-      const details = await repo.tenantDetails(req.tenantId, 1, 10);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const details = await repo.tenantDetails(req.tenantId, 1, 10, branchId);
       res.json({ members: details.members });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load member analytics' });
@@ -50,7 +52,8 @@ class DashboardController {
 
   async getInventory(req, res) {
     try {
-      const details = await repo.tenantDetails(req.tenantId, 1, 10);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const details = await repo.tenantDetails(req.tenantId, 1, 10, branchId);
       res.json({ inventory: details.inventory, categories: details.categories });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load inventory telemetry' });
@@ -59,7 +62,8 @@ class DashboardController {
 
   async getBranches(req, res) {
     try {
-      const details = await repo.tenantDetails(req.tenantId, 1, 10);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const details = await repo.tenantDetails(req.tenantId, 1, 10, branchId);
       res.json({ branches: details.branches });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load branch telemetry' });
@@ -68,7 +72,8 @@ class DashboardController {
 
   async getStaff(req, res) {
     try {
-      const details = await repo.tenantDetails(req.tenantId, 1, 10);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const details = await repo.tenantDetails(req.tenantId, 1, 10, branchId);
       res.json({ staff: details.staff });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load staff telemetry' });
@@ -77,7 +82,8 @@ class DashboardController {
 
   async getGuests(req, res) {
     try {
-      const ov = await repo.tenantOverview(req.tenantId, req.query.branchId);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const ov = await repo.tenantOverview(req.tenantId, branchId);
       res.json({
         totalGuests: ov.totalGuests,
         newGuestsToday: ov.newGuestsToday,
@@ -92,7 +98,8 @@ class DashboardController {
 
   async getFinance(req, res) {
     try {
-      const ov = await repo.tenantOverview(req.tenantId, req.query.branchId);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const ov = await repo.tenantOverview(req.tenantId, branchId);
       res.json({
         outstandingFines: ov.outstandingFines,
         collectedFines: ov.collectedFines,
@@ -106,7 +113,8 @@ class DashboardController {
 
   async getProcurement(req, res) {
     try {
-      const details = await repo.tenantDetails(req.tenantId, 1, 10);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const details = await repo.tenantDetails(req.tenantId, 1, 10, branchId);
       res.json({ procurement: details.procurement });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load procurement telemetry' });
@@ -115,7 +123,8 @@ class DashboardController {
 
   async getAlerts(req, res) {
     try {
-      const details = await repo.tenantDetails(req.tenantId, 1, 10);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const details = await repo.tenantDetails(req.tenantId, 1, 10, branchId);
       res.json({ alerts: details.notifications });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load alerts' });
@@ -124,7 +133,8 @@ class DashboardController {
 
   async getActivity(req, res) {
     try {
-      const details = await repo.tenantDetails(req.tenantId, page(req.query.page), limit(req.query.limit));
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const details = await repo.tenantDetails(req.tenantId, page(req.query.page), limit(req.query.limit), branchId);
       res.json({ transactions: details.transactions });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load activity stream' });
@@ -133,7 +143,8 @@ class DashboardController {
 
   async getPopularBooks(req, res) {
     try {
-      const details = await repo.tenantDetails(req.tenantId, 1, 10);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const details = await repo.tenantDetails(req.tenantId, 1, 10, branchId);
       res.json({ popular: details.popular });
     } catch (err) {
       res.status(500).json({ error: 'Failed to load popular books' });

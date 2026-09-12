@@ -88,7 +88,7 @@ class CommunicationService {
     let resolvedEmail = recipientEmail;
     let resolvedPhone = recipientPhone;
     let resolvedUserName = variables.user_name || variables.fullName || 'Member';
-    let libraryName = variables.library_name || 'AI Library OS';
+    let libraryName = variables.library_name || 'LIBRARICORE';
 
     if (tenantId && !variables.library_name) {
       const tRes = await pool.query(`SELECT name FROM tenants WHERE id = $1`, [tenantId]).catch(() => ({ rows: [] }));
@@ -315,8 +315,8 @@ class CommunicationService {
 
     return await provider.send({
       recipient,
-      subject: 'Test Notification — AI Library OS',
-      body: content || 'This is a test notification from the AI Library OS communication engine.',
+      subject: 'Test Notification — LIBRARICORE',
+      body: content || 'This is a test notification from the LIBRARICORE communication engine.',
       tenantId,
       userId: recipient
     });

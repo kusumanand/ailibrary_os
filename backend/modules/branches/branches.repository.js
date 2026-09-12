@@ -30,7 +30,15 @@ class BranchesRepository {
     };
   }
 
-  async listTransfers(tenantId) {
+  async listTransfers(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const params = [tenantId];
+    let branchFilter = '';
+    if (isUuid) {
+      params.push(branchId);
+      branchFilter = ` AND (bt.from_branch_id = $2 OR bt.to_branch_id = $2)`;
+    }
+
     const result = await pool.query(
       `SELECT bt.id, bt.status, bt.reason, bt.requested_at AS "requestedAt", bt.transferred_at AS "transferredAt",
               bFrom.name AS "fromBranchName", bFrom.code AS "fromBranchCode",
@@ -43,22 +51,30 @@ class BranchesRepository {
        JOIN book_copies bc ON bc.id = bt.copy_id
        JOIN books b ON b.id = bc.book_id
        LEFT JOIN users uReq ON uReq.id = bt.requested_by
-       WHERE bt.tenant_id = $1
+       WHERE bt.tenant_id = $1 ${branchFilter}
        ORDER BY bt.requested_at DESC`,
-      [tenantId]
+      params
     );
     return result.rows;
   }
 
   async findCopyForTransfer(tenantId, identifier, client = pool) {
     const result = await client.query(
-      `SELECT bc.id, bc.branch_id, bc.status, b.title AS "bookTitle"
+      `SELECT bc.id, bc.branch_id, bc.status, bc.condition, b.title AS "bookTitle"
        FROM book_copies bc
        JOIN books b ON b.id = bc.book_id
        WHERE bc.tenant_id = $1 AND (bc.barcode = $2 OR bc.id::text = $2)`,
       [tenantId, identifier]
     );
     return result.rows[0] || null;
+  }
+
+  async checkActiveTransferForCopy(tenantId, copyId, client = pool) {
+    const result = await client.query(
+      `SELECT id FROM book_transfers WHERE tenant_id = $1 AND copy_id = $2 AND status IN ('requested', 'approved', 'in_transit') LIMIT 1`,
+      [tenantId, copyId]
+    );
+    return result.rows.length > 0;
   }
 
   async createTransferRecord(tenantId, fromBranchId, toBranchId, copyId, requestedBy, reason, client = pool) {
@@ -75,9 +91,13 @@ class BranchesRepository {
     await client.query(`UPDATE book_copies SET status = 'reserved' WHERE id = $1`, [copyId]);
   }
 
+  async setCopyInTransit(tenantId, copyId, client = pool) {
+    await client.query(`UPDATE book_copies SET status = 'in_transit', shelf_id = NULL, rack_location_id = NULL WHERE id = $1 AND tenant_id = $2`, [copyId, tenantId]);
+  }
+
   async findTransferForUpdate(tenantId, transferId, client = pool) {
     const result = await client.query(
-      `SELECT bt.id, bt.copy_id, bt.to_branch_id, bt.status
+      `SELECT bt.id, bt.copy_id, bt.from_branch_id, bt.to_branch_id, bt.status
        FROM book_transfers bt
        WHERE bt.id = $1 AND bt.tenant_id = $2 FOR UPDATE`,
       [transferId, tenantId]
@@ -89,7 +109,7 @@ class BranchesRepository {
     if (status === 'received') {
       const result = await client.query(
         `UPDATE book_transfers
-         SET status = $1, approved_by = $2, transferred_at = CURRENT_TIMESTAMP
+         SET status = $1, approved_by = COALESCE($2, approved_by), transferred_at = CURRENT_TIMESTAMP
          WHERE id = $3 AND tenant_id = $4
          RETURNING id, status`,
         [status, approvedBy, transferId, tenantId]
@@ -106,7 +126,7 @@ class BranchesRepository {
 
   async relocateCopy(tenantId, copyId, targetBranchId, client = pool) {
     await client.query(
-      `UPDATE book_copies SET branch_id = $1, status = 'available', shelf_id = NULL WHERE id = $2 AND tenant_id = $3`,
+      `UPDATE book_copies SET branch_id = $1, status = 'available', shelf_id = NULL, rack_location_id = NULL WHERE id = $2 AND tenant_id = $3`,
       [targetBranchId, copyId, tenantId]
     );
   }

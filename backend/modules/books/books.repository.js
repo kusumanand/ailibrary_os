@@ -197,6 +197,8 @@ class BooksRepository {
                'status', bc.status,
                'copyNumber', bc.copy_number,
                'branchId', bc.branch_id,
+               'branchName', br.name,
+               'branchCode', br.code,
                'rack', CASE
                  WHEN rl.id IS NOT NULL THEN rl.floor || ' / Rack ' || rl.rack_number || ' / Shelf ' || rl.shelf_number
                  ELSE NULL
@@ -207,6 +209,7 @@ class BooksRepository {
          ) AS copies
        FROM books b
        LEFT JOIN book_copies bc ON bc.book_id = b.id ${bcJoinFilter}
+       LEFT JOIN branches br ON br.id = bc.branch_id
        LEFT JOIN rack_locations rl ON rl.id = bc.rack_location_id
        ${whereClause}
        GROUP BY b.id

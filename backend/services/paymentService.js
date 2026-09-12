@@ -3,6 +3,7 @@ const { RazorpayProvider } = require('./paymentProvider');
 const { logAction } = require('../utils/audit');
 const { generateTokens } = require('../middleware/auth');
 const crypto = require('crypto');
+const { getPlan, SUBSCRIPTION_PLANS } = require('../config/plans');
 
 const { registerPendingMember } = require('./memberRegistrationService');
 const PaymentWebhookService = require('./paymentWebhookService');
@@ -453,14 +454,8 @@ class PaymentService {
       throw { status: 400, code: 'INVALID_SUBDOMAIN', message: 'Subdomain must be at least 3 characters.' };
     }
 
-    const tierPricing = {
-      basic: { name: 'Basic SaaS Plan', basePrice: 3999, maxBranches: 1, maxBooks: 5000 },
-      standard: { name: 'Standard SaaS Plan', basePrice: 15999, maxBranches: 5, maxBooks: 25000 },
-      premium: { name: 'Premium Enterprise Plan', basePrice: 39999, maxBranches: 999, maxBooks: 100000 }
-    };
-
-    const plan = tierPricing[tier.toLowerCase()] || tierPricing.basic;
-    const baseAmount = Number(plan.basePrice);
+    const plan = getPlan(tier);
+    const baseAmount = Number(plan.monthlyPrice);
     const taxAmount = Number((baseAmount * 0.18).toFixed(2));
     const totalAmount = Number((baseAmount + taxAmount).toFixed(2));
     const receiptNumber = `TENANT-RCPT-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`;

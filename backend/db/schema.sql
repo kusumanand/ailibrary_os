@@ -113,10 +113,14 @@ CREATE TABLE IF NOT EXISTS subscription_plans (
 );
 
 INSERT INTO subscription_plans (id, name, description, price, billing_period, max_branches, is_active) VALUES
-('basic', 'Basic Tier', 'Essential library operating system for single-branch libraries', 49.00, 'monthly', 1, true),
-('standard', 'Standard Tier', 'Multi-branch library operating system with ERP procurement', 149.00, 'monthly', 5, true),
-('premium', 'Premium Tier', 'Enterprise AI-powered library operating system with full telemetry & RFID', 399.00, 'monthly', 999, true)
-ON CONFLICT (id) DO NOTHING;
+('basic', 'Basic', 'Single branch libraries & school reading rooms', 199.00, 'monthly', 1, true),
+('standard', 'Standard', 'Multi-branch public libraries & municipal networks', 299.00, 'monthly', 5, true),
+('premium', 'Premium', 'University systems & large multi-branch networks', 399.00, 'monthly', 999, true)
+ON CONFLICT (id) DO UPDATE SET 
+  name = EXCLUDED.name,
+  description = EXCLUDED.description,
+  price = EXCLUDED.price,
+  max_branches = EXCLUDED.max_branches;
 
 CREATE TABLE IF NOT EXISTS plan_feature_flags (
     plan VARCHAR(20) NOT NULL CHECK (plan IN ('basic', 'standard', 'premium')),
@@ -436,3 +440,28 @@ CREATE INDEX IF NOT EXISTS idx_circulation_events_tenant_time ON circulation_eve
 CREATE INDEX IF NOT EXISTS idx_books_tenant_active ON books(tenant_id, is_active);
 CREATE INDEX IF NOT EXISTS idx_branches_tenant_active ON branches(tenant_id, is_active);
 CREATE INDEX IF NOT EXISTS idx_users_tenant_active ON users(tenant_id, is_active);
+
+-- 12. Service-Specific Personal Integrations
+CREATE TABLE IF NOT EXISTS tenant_integrations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    name VARCHAR(150) NOT NULL,
+    type VARCHAR(50) NOT NULL CHECK (type IN ('whatsapp', 'sms', 'email', 'payment', 'ai', 'webhook')),
+    provider VARCHAR(50) NOT NULL,
+    endpoint_url TEXT,
+    config JSONB NOT NULL DEFAULT '{}'::jsonb,
+    encrypted_credentials TEXT,
+    masked_preview JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    status VARCHAR(30) NOT NULL DEFAULT 'untested',
+    last_tested_at TIMESTAMP WITH TIME ZONE,
+    last_test_result JSONB,
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_tenant_integrations_tenant ON tenant_integrations(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_tenant_integrations_type ON tenant_integrations(tenant_id, type);
+CREATE INDEX IF NOT EXISTS idx_tenant_integrations_status ON tenant_integrations(tenant_id, is_enabled);
+

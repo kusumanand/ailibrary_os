@@ -22,7 +22,7 @@ export default function KioskHeaderBar({
         </div>
         <div>
           <h1 className="text-lg md:text-xl font-black tracking-tight flex items-center gap-2">
-            {session?.tenantName || 'AI Library OS'}
+            {session?.tenantName || 'LIBRARICORE'}
             <span className="text-xs font-bold text-purple-400 bg-purple-950/60 border border-purple-800/60 px-2.5 py-0.5 rounded-full uppercase">
               Self-Service Kiosk
             </span>

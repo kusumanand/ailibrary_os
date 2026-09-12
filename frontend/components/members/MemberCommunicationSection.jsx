@@ -29,7 +29,7 @@ const TEMPLATES = [
     label: 'Overdue Notice',
     icon: '🔴',
     subject: 'Urgent: Overdue Book Return Notice',
-    channel: 'all',
+    channel: 'whatsapp',
     message: 'Dear {member_name},\n\nOur records indicate you have one or more books past their due date. Please return them to the library desk to avoid additional overdue fines.\n\nThank you,\nLibrary Circulation Desk'
   },
   {
@@ -45,7 +45,7 @@ const TEMPLATES = [
     label: 'Hold Ready for Pickup',
     icon: '🟢',
     subject: 'Your Reserved Book is Ready for Pickup',
-    channel: 'sms',
+    channel: 'whatsapp',
     message: 'Hi {member_name}, your reserved book is ready for pickup at the Main Library desk. It will be held for 3 business days.'
   },
   {
@@ -70,11 +70,13 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
   const [mode, setMode] = useState('single'); // 'single' | 'broadcast'
   const [selectedMember, setSelectedMember] = useState(initialSelectedMember);
   const [targetGroup, setTargetGroup] = useState('all'); // 'all' | 'active' | 'expiring' | 'overdue' | 'suspended'
-  const [channel, setChannel] = useState('email'); // 'email' | 'sms' | 'whatsapp' | 'all'
+  const [channel, setChannel] = useState('email'); // 'email' | 'whatsapp'
   
   const [subject, setSubject] = useState('Important Notice from Library Administration');
   const [message, setMessage] = useState('');
   
+  const [memberList, setMemberList] = useState(Array.isArray(members) ? members : []);
+  const [isLoadingMembers, setIsLoadingMembers] = useState(false);
   const [memberSearch, setMemberSearch] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [sendResult, setSendResult] = useState(null);
@@ -89,6 +91,41 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
       setMode('single');
     }
   }, [initialSelectedMember]);
+
+  // Keep memberList updated from props or fetch from API
+  useEffect(() => {
+    if (Array.isArray(members) && members.length > 0) {
+      setMemberList(members);
+    }
+  }, [members]);
+
+  const loadAllMembers = async (search = '') => {
+    setIsLoadingMembers(true);
+    try {
+      const res = await api.get(`/members?limit=100${search ? `&search=${encodeURIComponent(search)}` : ''}`);
+      const list = res?.data || (Array.isArray(res) ? res : []);
+      setMemberList(list);
+    } catch (err) {
+      console.warn('Failed loading members for communication dispatcher:', err.message);
+    } finally {
+      setIsLoadingMembers(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAllMembers();
+  }, []);
+
+  // Debounced search when searching
+  useEffect(() => {
+    if (!memberSearch.trim()) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      loadAllMembers(memberSearch.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [memberSearch]);
 
   const loadHistory = async () => {
     setIsLoadingHistory(true);
@@ -171,14 +208,14 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
     }
   };
 
-  const filteredSearchMembers = members.filter(m => {
+  const filteredSearchMembers = memberList.filter(m => {
     if (!memberSearch.trim()) return true;
     const q = memberSearch.toLowerCase();
     return (m.name || '').toLowerCase().includes(q) ||
            (m.email || '').toLowerCase().includes(q) ||
            (m.cardNumber || '').toLowerCase().includes(q) ||
-           (m.phone || '').toLowerCase().includes(q);
-  }).slice(0, 8);
+           (m.phone || m.phoneNumber || '').toLowerCase().includes(q);
+  });
 
   const previewMessage = message
     ? message
@@ -205,7 +242,7 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
             </h2>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Send instant Transactional Emails, SMS Text Messages, and WhatsApp alerts directly to library members.
+            Send instant Transactional Emails and WhatsApp alerts directly to library members.
           </p>
         </div>
 
@@ -242,19 +279,32 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
           <form onSubmit={handleSend} className="glass-card p-6 space-y-5">
             {/* Target Selector */}
             {mode === 'single' ? (
-              <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Select Member Recipient
-                </label>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Select Member Recipient
+                  </label>
+                  <span className="text-[11px] text-slate-400 font-medium">
+                    {memberList.length > 0 ? `${memberList.length} members loaded` : 'Loading directory...'}
+                  </span>
+                </div>
+
                 {selectedMember ? (
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 text-slate-900 dark:text-white">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-purple-600 text-white font-bold flex items-center justify-center text-xs">
+                  <div className="flex items-center justify-between p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-slate-900 dark:text-white shadow-xs">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm shrink-0">
                         {selectedMember.name?.charAt(0) || 'M'}
                       </div>
-                      <div>
-                        <div className="text-xs font-bold">{selectedMember.name}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 font-mono">
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-bold truncate flex items-center gap-2">
+                          <span>{selectedMember.name}</span>
+                          {selectedMember.cardNumber && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-300">
+                              {selectedMember.cardNumber}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 font-mono truncate mt-0.5">
                           <span>{selectedMember.email || 'No email'}</span>
                           <span>•</span>
                           <span>{selectedMember.phone || selectedMember.phoneNumber || 'No phone'}</span>
@@ -264,37 +314,103 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
                     <button
                       type="button"
                       onClick={() => setSelectedMember(null)}
-                      className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg transition-colors"
+                      className="px-2.5 py-1.5 text-xs font-semibold text-purple-600 dark:text-purple-400 hover:bg-purple-500/15 rounded-xl transition-colors shrink-0 flex items-center gap-1"
                       title="Change recipient"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-3.5 h-3.5" />
+                      <span>Change Member</span>
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    <div className="relative">
-                      <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-                      <input
-                        type="text"
-                        placeholder="Search member by name, email, card barcode, or phone..."
-                        value={memberSearch}
-                        onChange={(e) => setMemberSearch(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 transition-colors"
-                      />
+                  <div className="space-y-3">
+                    {/* 1. Direct Dropdown Selector */}
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                        <span>Option A: Select from Member Dropdown</span>
+                        {isLoadingMembers && (
+                          <span className="text-purple-500 flex items-center gap-1 text-[10px]">
+                            <RefreshCw className="w-3 h-3 animate-spin" /> Loading...
+                          </span>
+                        )}
+                      </label>
+                      <select
+                        value={selectedMember?.id || ''}
+                        onChange={(e) => {
+                          const found = memberList.find(m => String(m.id) === e.target.value);
+                          if (found) {
+                            setSelectedMember(found);
+                            setMemberSearch('');
+                          }
+                        }}
+                        className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:border-purple-500"
+                      >
+                        <option value="">-- Click to Select a Member ({memberList.length} available) --</option>
+                        {memberList.map(m => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} {m.cardNumber ? `[${m.cardNumber}]` : ''} — {m.email || m.phone || m.phoneNumber || 'No contact'}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 border border-slate-200 dark:border-white/10 rounded-xl">
+
+                    {/* 2. Instant Search Filter & List */}
+                    <div className="space-y-1.5 pt-1">
+                      <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                        Option B: Or Search &amp; Click
+                      </label>
+                      <div className="relative">
+                        <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                        <input
+                          type="text"
+                          placeholder="Type name, email, phone number, or card barcode..."
+                          value={memberSearch}
+                          onChange={(e) => setMemberSearch(e.target.value)}
+                          className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 transition-colors"
+                        />
+                        {isLoadingMembers && (
+                          <RefreshCw className="w-3.5 h-3.5 absolute right-3 top-3 text-purple-500 animate-spin" />
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Scrollable Member List */}
+                    <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 border border-slate-200 dark:border-white/10 rounded-2xl bg-white/50 dark:bg-slate-900/50">
                       {filteredSearchMembers.length === 0 ? (
-                        <div className="p-3 text-center text-xs text-slate-400">No matching members found.</div>
+                        <div className="p-4 text-center text-xs text-slate-400 space-y-2">
+                          <p>No matching members found.</p>
+                          <button
+                            type="button"
+                            onClick={() => { setMemberSearch(''); loadAllMembers(); }}
+                            className="text-[11px] text-purple-600 dark:text-purple-400 font-bold hover:underline inline-flex items-center gap-1"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            <span>Reload Full Member Directory</span>
+                          </button>
+                        </div>
                       ) : (
                         filteredSearchMembers.map(m => (
                           <button
                             key={m.id}
                             type="button"
                             onClick={() => { setSelectedMember(m); setMemberSearch(''); }}
-                            className="w-full px-3 py-2 text-left hover:bg-purple-500/10 flex items-center justify-between text-xs transition-colors"
+                            className="w-full p-2.5 text-left hover:bg-purple-500/10 flex items-center justify-between text-xs transition-all group cursor-pointer"
                           >
-                            <span className="font-semibold text-slate-900 dark:text-white">{m.name}</span>
-                            <span className="text-slate-400 font-mono text-[11px]">{m.email}</span>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 font-bold flex items-center justify-center text-xs shrink-0 group-hover:scale-105 transition-transform">
+                                {m.name?.charAt(0) || 'M'}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors truncate">
+                                  {m.name}
+                                </div>
+                                <div className="text-slate-400 font-mono text-[10.5px] truncate">
+                                  {m.cardNumber ? `${m.cardNumber} • ` : ''}{m.email || m.phone || m.phoneNumber || 'No contact'}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-lg bg-purple-600 text-white font-bold text-[10.5px] shrink-0 opacity-85 group-hover:opacity-100 transition-opacity">
+                              Select
+                            </span>
                           </button>
                         ))
                       )}
@@ -326,57 +442,31 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Dispatch Channel
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setChannel('email')}
-                  className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
+                  className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${
                     channel === 'email'
-                      ? 'bg-purple-600 text-white border-purple-600 shadow-md'
+                      ? 'bg-purple-600 text-white border-purple-600 shadow-md shadow-purple-600/25'
                       : 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-purple-400'
                   }`}
                 >
-                  <Mail className="w-4 h-4" />
+                  <Mail className="w-5 h-5" />
                   <span>Email</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setChannel('sms')}
-                  className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                    channel === 'sms'
-                      ? 'bg-purple-600 text-white border-purple-600 shadow-md'
-                      : 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-purple-400'
-                  }`}
-                >
-                  <Smartphone className="w-4 h-4" />
-                  <span>SMS Gateway</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => setChannel('whatsapp')}
-                  className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
+                  className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${
                     channel === 'whatsapp'
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25'
                       : 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-emerald-400'
                   }`}
                 >
-                  <MessageSquare className="w-4 h-4" />
+                  <MessageSquare className="w-5 h-5" />
                   <span>WhatsApp</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setChannel('all')}
-                  className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                    channel === 'all'
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
-                      : 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Email + SMS</span>
                 </button>
               </div>
             </div>
@@ -401,8 +491,8 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
               </div>
             </div>
 
-            {/* Email Subject (if email or all) */}
-            {(channel === 'email' || channel === 'all') && (
+            {/* Email Subject (if email) */}
+            {channel === 'email' && (
               <div className="space-y-1">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                   Email Subject Line
@@ -424,11 +514,6 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                   Message Content
                 </label>
-                {channel === 'sms' && (
-                  <span className="text-[10px] font-mono text-slate-400">
-                    {charCount}/160 chars ({smsSegments} SMS)
-                  </span>
-                )}
               </div>
 
               <textarea
@@ -510,7 +595,7 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
             </div>
 
             {/* Email Screen Simulation */}
-            {(channel === 'email' || channel === 'all') && (
+            {channel === 'email' && (
               <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shadow-sm p-4 space-y-3">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-white/5">
                   <div className="w-7 h-7 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-xs">
@@ -518,7 +603,7 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
                   </div>
                   <div>
                     <div className="text-[11px] font-bold text-slate-900 dark:text-white">
-                      {activeTenant?.name || 'Library System'} &lt;notifications@ailibraryos.com&gt;
+                      {activeTenant?.name || 'Library System'} &lt;notifications@libraricore.com&gt;
                     </div>
                     <div className="text-[10px] text-slate-400">
                       To: {selectedMember?.email || 'member@university.edu'}
@@ -536,15 +621,18 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
               </div>
             )}
 
-            {/* SMS Mobile Chat Simulation */}
-            {(channel === 'sms' || channel === 'whatsapp' || channel === 'all') && (
-              <div className="rounded-2xl border border-slate-300 dark:border-white/10 bg-slate-900 p-4 space-y-3 text-white">
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pb-1 border-b border-white/10">
-                  <span>SMS • {selectedMember?.phone || '+1 (555) 019-2834'}</span>
-                  <span>Now</span>
+            {/* WhatsApp Chat Simulation */}
+            {channel === 'whatsapp' && (
+              <div className="rounded-2xl border border-emerald-500/20 bg-slate-900 p-4 space-y-3 text-white">
+                <div className="flex items-center justify-between text-[11px] text-emerald-400 pb-1 border-b border-white/10">
+                  <span className="flex items-center gap-1.5 font-bold">
+                    <MessageSquare size={13} />
+                    WhatsApp • {selectedMember?.phone || '+1 (555) 019-2834'}
+                  </span>
+                  <span className="text-[10px] text-slate-400">Online</span>
                 </div>
                 <div className="flex justify-start">
-                  <div className="max-w-[85%] bg-purple-600 text-white p-3 rounded-2xl rounded-tl-none text-xs leading-relaxed whitespace-pre-line shadow-md">
+                  <div className="max-w-[88%] bg-[#005c4b] text-white p-3 rounded-2xl rounded-tl-none text-xs leading-relaxed whitespace-pre-line shadow-md">
                     {previewMessage}
                   </div>
                 </div>
@@ -562,7 +650,7 @@ export default function MemberCommunicationSection({ members = [], activeTenant,
               <Clock className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               Recent Member Communication Dispatch Logs
             </h3>
-            <p className="text-xs text-slate-400">Live delivery records across email, SMS, and in-app alerts</p>
+            <p className="text-xs text-slate-400">Live delivery records across email, WhatsApp, and in-app alerts</p>
           </div>
           <button
             onClick={loadHistory}

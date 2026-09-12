@@ -1,7 +1,7 @@
 {
-  "name": "ai-library-os-backend",
+  "name": "libraricore-backend",
   "version": "1.0.0",
-  "description": "Express Node.js REST API Backend for AI Powered Multi-Tenant Library OS",
+  "description": "Express Node.js REST API Backend for LIBRARICORE Multi-Tenant Operating System",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

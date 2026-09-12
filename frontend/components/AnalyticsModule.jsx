@@ -31,9 +31,13 @@ import KpiCard from './ui/KpiCard';
 
 const DATE_RANGES = [
   { value: 'today', label: 'Today' },
+  { value: 'this_week', label: 'This Week' },
+  { value: 'this_month', label: 'This Month' },
+  { value: 'this_academic_year', label: 'This Academic Year' },
+  { value: 'all_time', label: 'All-Time' },
+  { value: 'custom', label: 'Custom Range' },
   { value: '7days', label: 'Last 7 Days' },
   { value: '30days', label: 'Last 30 Days' },
-  { value: 'this_month', label: 'This Month' },
   { value: 'quarter', label: 'This Quarter' },
   { value: 'year', label: 'This Year' }
 ];
@@ -55,7 +59,9 @@ const NAVIGATION_TABS = [
 export default function AnalyticsModule({ activeTenant }) {
   const { activeBranchId } = useBranch();
   const [activeTab, setActiveTab] = useState('overview');
-  const [dateRange, setDateRange] = useState('30days');
+  const [dateRange, setDateRange] = useState('this_month');
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
 
   const [branches, setBranches] = useState([]);
@@ -96,6 +102,10 @@ export default function AnalyticsModule({ activeTenant }) {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams({ dateRange });
+      if (dateRange === 'custom' && customStartDate) {
+        queryParams.append('startDate', customStartDate);
+        if (customEndDate) queryParams.append('endDate', customEndDate);
+      }
       if (effectiveBranch) queryParams.append('branchId', effectiveBranch);
 
       const summaryRes = await api.get(`/analytics/overview?${queryParams.toString()}`);
@@ -114,8 +124,15 @@ export default function AnalyticsModule({ activeTenant }) {
     setIsReportLoading(true);
     try {
       let endpoint = '';
-      if (activeTab === 'circulation') endpoint = `/analytics/reports/circulation?${new URLSearchParams({ dateRange, ...(effectiveBranch ? { branchId: effectiveBranch } : {}) }).toString()}`;
-      if (activeTab === 'inventory') endpoint = '/analytics/reports/inventory';
+      const filterParams = new URLSearchParams({ dateRange });
+      if (dateRange === 'custom' && customStartDate) {
+        filterParams.append('startDate', customStartDate);
+        if (customEndDate) filterParams.append('endDate', customEndDate);
+      }
+      if (effectiveBranch) filterParams.append('branchId', effectiveBranch);
+
+      if (activeTab === 'circulation') endpoint = `/analytics/reports/circulation?${filterParams.toString()}`;
+      if (activeTab === 'inventory') endpoint = `/analytics/reports/inventory?${effectiveBranch ? `branchId=${effectiveBranch}` : ''}`;
       if (activeTab === 'books') endpoint = '/analytics/reports/books-catalog';
       if (activeTab === 'members') endpoint = '/analytics/reports/members-directory';
       if (activeTab === 'staff') endpoint = '/analytics/reports/staff-activity';
@@ -150,11 +167,11 @@ export default function AnalyticsModule({ activeTenant }) {
 
   useEffect(() => {
     loadOverview();
-  }, [dateRange, branchFilter, activeBranchId]);
+  }, [dateRange, customStartDate, customEndDate, branchFilter, activeBranchId]);
 
   useEffect(() => {
     loadActiveReport();
-  }, [activeTab, dateRange, branchFilter, activeBranchId]);
+  }, [activeTab, dateRange, customStartDate, customEndDate, branchFilter, activeBranchId]);
 
   // Create Saved Report Submit
   const handleSaveSubmit = async (e) => {
@@ -232,6 +249,26 @@ export default function AnalyticsModule({ activeTenant }) {
           >
             {DATE_RANGES.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
           </select>
+
+          {dateRange === 'custom' && (
+            <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-[#0b1329] p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                className="h-7 px-2 text-xs rounded-lg border-0 bg-transparent text-slate-800 dark:text-slate-200 outline-none"
+                title="Start Date"
+              />
+              <span className="text-slate-400 text-xs">to</span>
+              <input
+                type="date"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+                className="h-7 px-2 text-xs rounded-lg border-0 bg-transparent text-slate-800 dark:text-slate-200 outline-none"
+                title="End Date"
+              />
+            </div>
+          )}
 
           {branches.length > 0 && (
             <select

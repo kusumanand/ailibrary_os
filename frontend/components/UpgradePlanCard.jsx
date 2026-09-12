@@ -1,16 +1,28 @@
 'use client';
 import React, { useState } from 'react';
-import { Lock, Sparkles, ShieldCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { api } from '../lib/api';
+import { Lock, Sparkles, ShieldCheck, ArrowRight, CheckCircle2, CreditCard } from 'lucide-react';
+import { api, getStoredUser, isDemoTenantAdmin } from '../lib/api';
+import { getPlan } from '../config/plans';
 
-export default function UpgradePlanCard({ featureName, requiredPlan, activeTenant, onPlanUpgraded }) {
+export default function UpgradePlanCard({ featureName, requiredPlan = 'PREMIUM', activeTenant, onPlanUpgraded }) {
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
+  const storedUser = getStoredUser();
+  const isDemoAdmin = isDemoTenantAdmin(storedUser);
+  const planInfo = getPlan(requiredPlan);
+
   const handleUpgrade = async () => {
     setIsUpgrading(true);
     setError('');
+
+    if (!isDemoAdmin) {
+      setIsUpgrading(false);
+      setError('To unlock this feature, please upgrade your subscription from the Subscriptions & Plans module.');
+      return;
+    }
+
     try {
       const targetTier = (requiredPlan || 'PREMIUM').toLowerCase();
       const updatedTenant = await api.patch('/tenant/subscription', { tier: targetTier });
@@ -93,7 +105,7 @@ export default function UpgradePlanCard({ featureName, requiredPlan, activeTenan
               <span>Upgrading Plan...</span>
             ) : (
               <>
-                <span>Upgrade Plan to {requiredPlan}</span>
+                <span>Upgrade Plan to {planInfo.name} ({planInfo.priceFormatted})</span>
                 <ArrowRight size={16} />
               </>
             )}

@@ -28,7 +28,7 @@ export default function AdminHeader({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-bold text-white tracking-tight">AI Library OS</h1>
+              <h1 className="text-lg font-bold text-white tracking-tight">LIBRARICORE</h1>
               <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest rounded bg-gradient-to-r from-indigo-500/20 to-purple-500/20 border border-indigo-500/40 text-indigo-300">
                 Super Admin
               </span>
@@ -61,7 +61,7 @@ export default function AdminHeader({
           </div>
           <div className="text-left">
             <p className="text-xs font-semibold text-white leading-none">{user?.name || 'Super Admin'}</p>
-            <p className="text-[11px] text-slate-400 mt-1 leading-none">{user?.email || 'admin@ailibrary.io'}</p>
+            <p className="text-[11px] text-slate-400 mt-1 leading-none">{user?.email || 'admin@libraricore.com'}</p>
           </div>
         </div>
 

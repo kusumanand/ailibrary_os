@@ -1,5 +1,5 @@
 -- ==============================================================================
--- AI LIBRARY OS — GUEST MANAGEMENT CHECK CONSTRAINT EXPANSIONS
+-- LIBRARICORE — GUEST MANAGEMENT CHECK CONSTRAINT EXPANSIONS
 -- ==============================================================================
 
 -- 1. Expand guest_visitors status check

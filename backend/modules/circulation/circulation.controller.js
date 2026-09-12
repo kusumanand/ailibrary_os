@@ -37,7 +37,8 @@ class CirculationController {
 
   async listCirculation(req, res) {
     try {
-      const branchId = req.query.branchId || req.branchId || null;
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
       const rows = await circulationService.listCirculation(req.tenantId, branchId);
       res.json(rows);
     } catch (err) {
@@ -48,7 +49,8 @@ class CirculationController {
 
   async getOverdue(req, res) {
     try {
-      const branchId = req.query.branchId || req.branchId || null;
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
       const rows = await circulationService.getOverdue(req.tenantId, branchId);
       res.json(rows);
     } catch (err) {
@@ -104,10 +106,12 @@ class CirculationController {
 
   async returnBook(req, res) {
     try {
+      const returnBranchId = req.body?.returnBranchId || req.branchId || null;
       const result = await circulationService.returnBook({
         tenantId: req.tenantId,
         userId: req.user.userId,
         circulationId: req.params.id,
+        returnBranchId,
         ipAddress: req.ip
       });
 

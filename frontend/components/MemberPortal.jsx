@@ -900,7 +900,7 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
           <div className="bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 text-white rounded-3xl p-8 shadow-2xl border border-white/10 relative overflow-hidden space-y-6">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-[10px] font-bold tracking-widest uppercase text-cyan-200">AI Library OS Member Pass</p>
+                <p className="text-[10px] font-bold tracking-widest uppercase text-cyan-200">LIBRARICORE Member Pass</p>
                 <h3 className="text-xl font-black mt-1">{activeTenant?.name || 'Central Library'}</h3>
               </div>
               <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center font-bold text-lg">

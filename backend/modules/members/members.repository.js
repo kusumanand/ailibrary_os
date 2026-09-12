@@ -246,7 +246,7 @@ class MembersRepository {
          role, membership_plan_id, membership_expiry, qr_code_id, card_number, card_barcode,
          address, city, state, pincode, date_of_birth
        ) VALUES ($1, $2, $3, $4, $5, $6, 'member', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-       RETURNING id, full_name AS "name", email, phone_number AS "phone", card_number AS "cardNumber", card_barcode AS "cardBarcode", wallet_balance AS "walletBalance", membership_expiry AS "expiryDate"`,
+       RETURNING id, full_name AS "name", email, phone_number AS "phone", branch_id AS "branchId", card_number AS "cardNumber", card_barcode AS "cardBarcode", wallet_balance AS "walletBalance", membership_expiry AS "expiryDate"`,
       [
         tenantId, branchId, data.email, data.passwordHash, data.name, phone,
         membershipPlanId, expiryDate, data.qrCodeId, data.cardNumber, data.cardBarcode,

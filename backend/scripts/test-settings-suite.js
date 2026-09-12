@@ -2,7 +2,8 @@
  * Settings Module End-to-End Test Suite
  * Validates all Settings APIs, field persistence, security settings, holidays, and membership plans.
  */
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const jwt = require('jsonwebtoken');
 const pool = require('../db/pool');
 const { JWT_SECRET } = require('../middleware/auth');

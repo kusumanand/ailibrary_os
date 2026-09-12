@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { Barcode } from 'lucide-react';
 
 /**
  * IssueBookKiosk
- * Single Responsibility: Renders barcode scanner and issue form for circulating books to members.
+ * Single Responsibility: Renders barcode scanner and issue form for circulating books to members,
+ * supporting rapid USB/HID hardware scanner bursts and manual keyboard entry with debounce protection.
  */
 export default function IssueBookKiosk({
   scanBarcode,
@@ -19,6 +20,46 @@ export default function IssueBookKiosk({
   isSaving,
   onSubmit
 }) {
+  const inputRef = useRef(null);
+  const lastSubmitTimeRef = useRef(0);
+
+  // Auto-focus barcode input on mount and after save finishes
+  useEffect(() => {
+    if (!isSaving && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isSaving]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      const now = Date.now();
+      // Debounce rapid consecutive Enter events (from HID scanners \r\n or duplicate trigger)
+      if (now - lastSubmitTimeRef.current < 400) {
+        e.preventDefault();
+        return;
+      }
+      lastSubmitTimeRef.current = now;
+
+      if (!scanBarcode.trim() || isSaving) {
+        e.preventDefault();
+        return;
+      }
+      // Let form onSubmit handle standard submission
+    }
+  };
+
+  const handleFormSubmit = (e) => {
+    e.preventDefault();
+    const now = Date.now();
+    if (now - lastSubmitTimeRef.current < 350 && lastSubmitTimeRef.current !== 0) {
+      return;
+    }
+    lastSubmitTimeRef.current = now;
+    if (typeof onSubmit === 'function') {
+      onSubmit(e);
+    }
+  };
+
   return (
     <div className="glass-card max-w-xl mx-auto p-6 sm:p-8 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl">
       <div className="flex items-center gap-3 mb-6 border-b border-slate-200 dark:border-white/10 pb-4">
@@ -27,18 +68,21 @@ export default function IssueBookKiosk({
         </div>
         <div>
           <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Issue Book Kiosk</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Scan book barcode & bind to member</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Scan book barcode & bind to member (HID/USB Scanner Ready)</p>
         </div>
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={handleFormSubmit} className="space-y-4">
         <div>
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Book Barcode / RFID Tag</label>
           <input
+            ref={inputRef}
             className="input-field font-mono"
             value={scanBarcode}
             onChange={(e) => setScanBarcode(e.target.value)}
+            onKeyDown={handleKeyDown}
             placeholder="BAR-9780134685991-01"
+            autoComplete="off"
             required
           />
         </div>

@@ -21,19 +21,32 @@ export default function KioskReturnView({
         <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
           <RotateCw size={18} /> Return Book Barcode Scanner
         </h3>
-        <form onSubmit={onScanBarcode} className="flex gap-3">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!barcodeInput.trim() || isScanning) return;
+            onScanBarcode(e);
+          }}
+          className="flex gap-3"
+        >
           <input
             type="text"
             autoFocus
+            autoComplete="off"
             placeholder="Scan returning book barcode..."
             className="flex-1 px-4 py-3 rounded-2xl bg-[#0a0f1d] border border-white/10 text-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
             value={barcodeInput}
             onChange={(e) => setBarcodeInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (!barcodeInput.trim() || isScanning)) {
+                e.preventDefault();
+              }
+            }}
           />
           <button
             type="submit"
-            disabled={isScanning}
-            className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30"
+            disabled={isScanning || !barcodeInput.trim()}
+            className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs shadow-lg shadow-emerald-600/30"
           >
             {isScanning ? 'Scanning...' : '+ Add to Return Tray'}
           </button>

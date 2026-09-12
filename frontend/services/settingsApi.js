@@ -17,8 +17,16 @@ export const settingsApi = {
   getSecuritySettings: () => api.get('/settings/security'),
   updateSecuritySettings: (securityData) => api.patch('/settings/security', securityData),
 
-  // Third-Party Integrations
+  // Third-Party Integrations (Demo & Custom)
   getIntegrations: () => api.get('/settings/integrations'),
+  getCustomIntegrations: () => api.get('/settings/integrations/custom'),
+  getCustomIntegrationById: (id) => api.get(`/settings/integrations/custom/${id}`),
+  createCustomIntegration: (data) => api.post('/settings/integrations/custom', data),
+  updateCustomIntegration: (id, data) => api.put(`/settings/integrations/custom/${id}`, data),
+  toggleCustomIntegration: (id, isEnabled) => api.patch(`/settings/integrations/custom/${id}/toggle`, { isEnabled }),
+  testCustomIntegration: (id) => api.post(`/settings/integrations/custom/${id}/test`, {}),
+  deleteCustomIntegration: (id) => api.del(`/settings/integrations/custom/${id}`),
+
 
   // Holiday Calendar
   addHoliday: (holidayData) => api.post('/settings/holidays', holidayData),

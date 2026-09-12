@@ -1,5 +1,5 @@
 -- ==============================================================================
--- AI LIBRARY OS — GUEST MANAGEMENT ENTERPRISE MIGRATION
+-- LIBRARICORE — GUEST MANAGEMENT ENTERPRISE MIGRATION
 -- ==============================================================================
 
 -- 1. Extend guest_visitors

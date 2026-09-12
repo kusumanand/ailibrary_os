@@ -415,7 +415,7 @@ export default function KioskModule() {
 
       {/* Footer */}
       <footer className="text-center text-xs text-slate-500 py-2">
-        AI Library OS • Production Self-Service Kiosk v2.0 • Touch Enabled
+        LIBRARICORE • Production Self-Service Kiosk v2.0 • Touch Enabled
       </footer>
     </div>
   );

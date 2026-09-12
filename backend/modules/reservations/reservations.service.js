@@ -6,14 +6,27 @@ const { logAction } = require('../../utils/audit');
  * Single Responsibility: Business logic, queue validations, availability checks, communication events, and audit logging for reservations.
  */
 class ReservationsService {
-  async createReservation(tenantId, userId, { bookId, memberId }, ip) {
+  async createReservation(tenantId, userId, { bookId, memberId, pickupBranchId, copyId }, ip) {
     const bookExists = await reservationsRepository.checkBookExists(bookId, tenantId);
     if (!bookExists) {
       return { error: 'Book not found', status: 404 };
     }
 
-    const availableCount = await reservationsRepository.countAvailableCopies(bookId, tenantId);
-    if (availableCount > 0) {
+    const availableCountTotal = await reservationsRepository.countAvailableCopies(bookId, tenantId);
+    let transferRequired = false;
+
+    if (pickupBranchId) {
+      const availableAtPickup = await reservationsRepository.countAvailableCopies(bookId, tenantId, pickupBranchId);
+      if (availableAtPickup > 0) {
+        return {
+          error: 'This book currently has available copies at the selected pickup branch — issue it directly.',
+          status: 409
+        };
+      }
+      if (availableCountTotal > 0) {
+        transferRequired = true;
+      }
+    } else if (availableCountTotal > 0) {
       return {
         error: 'This book currently has available copies — issue it directly instead of reserving.',
         status: 409
@@ -28,7 +41,7 @@ class ReservationsService {
       };
     }
 
-    const reservation = await reservationsRepository.createReservation(tenantId, bookId, memberId);
+    const reservation = await reservationsRepository.createReservation(tenantId, bookId, memberId, pickupBranchId, copyId);
 
     const communicationService = require('../../services/communicationService');
     const bookTitle = await reservationsRepository.getBookTitle(bookId);
@@ -48,11 +61,11 @@ class ReservationsService {
       action: 'RESERVATION_CREATE',
       resourceType: 'reservations',
       resourceId: reservation.id,
-      details: { bookId, memberId },
+      details: { bookId, memberId, pickupBranchId, copyId, transferRequired },
       ipAddress: ip
     });
 
-    return { data: reservation, status: 201 };
+    return { data: { ...reservation, transferRequired }, status: 201 };
   }
 
   async listReservations(tenantId, memberId = null, branchId = null) {

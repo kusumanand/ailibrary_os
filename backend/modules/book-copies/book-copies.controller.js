@@ -7,7 +7,9 @@ const bookCopiesService = require('./book-copies.service');
 class BookCopiesController {
   async listCopies(req, res) {
     const { search, bookId, branchId, status, condition, page = 1, limit = 50 } = req.query;
-    const effectiveBranchId = branchId || (['librarian', 'assistant_librarian'].includes(req.user?.role) ? req.branchId : null);
+    const isBranchScopedStaff = ['librarian', 'assistant_librarian'].includes(req.user?.role);
+    const rawBranch = isBranchScopedStaff ? req.branchId : (branchId || req.branchId || null);
+    const effectiveBranchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
 
     try {
       const copies = await bookCopiesService.listCopies(req.tenantId, {

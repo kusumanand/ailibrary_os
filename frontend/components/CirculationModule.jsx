@@ -75,17 +75,38 @@ export default function CirculationModule({ circulation = [], refetchCirculation
   };
 
   const handleIssueBook = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
+    const barcodeToIssue = (scanBarcode || '').trim();
+    if (!barcodeToIssue || !scanMemberId || isSaving) return;
     setSaveError('');
     setIsSaving(true);
     try {
-      await api.post('/circulation/issue', {
-        barcode: scanBarcode,
+      const res = await api.post('/circulation/issue', {
+        barcode: barcodeToIssue,
         memberId: scanMemberId,
         borrowDays,
         holidayAware
       });
       await Promise.all([refetchCirculation?.(), refetchBooks?.()]);
+
+      const memberObj = memberList.find((m) => String(m.id) === String(scanMemberId));
+      const bookObj = books.find(
+        (b) =>
+          b.isbn === barcodeToIssue ||
+          (b.copies && b.copies.some((c) => c.barcode === barcodeToIssue))
+      );
+
+      setSelectedReceipt({
+        receiptNo: 'RCP-' + Math.floor(100000 + Math.random() * 900000),
+        type: 'ISSUE',
+        bookTitle: bookObj?.title || res?.bookTitle || `Item (${barcodeToIssue})`,
+        memberName: memberObj?.name || res?.memberName || 'Library Member',
+        barcode: barcodeToIssue,
+        transactionDate: new Date().toLocaleDateString(),
+        dueDate: res?.dueDate || calculateSmartDueDate(borrowDays),
+        tenantName: activeTenant?.name || 'LIBRARICORE'
+      });
+
       setScanBarcode('');
       setActiveSubTab('active');
     } catch (err) {
@@ -151,11 +172,14 @@ export default function CirculationModule({ circulation = [], refetchCirculation
 
       setSelectedReceipt({
         receiptNo: 'RCP-' + Math.floor(100000 + Math.random() * 900000),
+        type: 'RETURN',
         bookTitle: result.bookTitle || record.bookTitle,
         memberName: result.memberName || record.memberName,
+        barcode: record.barcode || '',
+        transactionDate: new Date().toLocaleDateString(),
         returnedAt: new Date().toLocaleDateString(),
         finePaid: parseFloat(result.accruedFine || 0),
-        tenantName: activeTenant?.name || 'AI Library OS'
+        tenantName: activeTenant?.name || 'LIBRARICORE'
       });
     } catch (err) {
       setSaveError(err.message || 'Failed to return book');

@@ -157,7 +157,7 @@ export default function MemberTable({
                         <button
                           onClick={() => onOpenCommModal && onOpenCommModal(m)}
                           className="p-1.5 rounded-lg text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40"
-                          title="Send Email / SMS Message"
+                          title="Send Email / WhatsApp Message"
                         >
                           <Mail size={15} />
                         </button>

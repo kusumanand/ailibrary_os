@@ -107,8 +107,8 @@ export default function Header({
   return (
     <>
       <header className="h-[72px] border-b border-slate-200/90 dark:border-[#26304a] bg-[var(--bg-header)] backdrop-blur-xl flex items-center justify-between px-3 sm:px-6 sticky top-0 z-40 transition-colors duration-200 gap-2 sm:gap-4">
-        {/* Left: Mobile Menu, Branding & Search Input */}
-        <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0 max-w-[500px]">
+        {/* Left: Mobile Menu, Mobile Branding & Search Input */}
+        <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0 max-w-[560px]">
           <IconButton
             icon={Menu}
             onClick={onToggleMobileNav}
@@ -116,22 +116,20 @@ export default function Header({
             className="lg:hidden shrink-0"
           />
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-purple-500/20 shrink-0">
-              <Layers size={18} className="sm:w-5 sm:h-5" />
+          {/* Show Brand Logo on Mobile Only */}
+          <div className="flex items-center gap-2 shrink-0 lg:hidden">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-purple-500/20 shrink-0">
+              <Layers size={16} />
             </div>
-            <div className="hidden xl:block shrink-0">
-              <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 leading-snug">
-                LIBRARIAN
-              </div>
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {activeTenant?.name || 'Dhaka University Library'}
+            <div className="min-w-0 max-w-[110px] hidden xs:block">
+              <div className="text-xs font-black tracking-tight text-slate-900 dark:text-white truncate">
+                {activeRole === 'librarian' ? 'LIBRARIAN' : activeRole === 'assistant_librarian' ? 'ASSISTANT' : 'AI LIBRARY'}
               </div>
             </div>
           </div>
 
-          {/* Reference Search Input */}
-          <div className="relative flex-1 min-w-0 max-w-[130px] xs:max-w-[170px] sm:max-w-[240px] md:max-w-[320px]">
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-0 max-w-[150px] xs:max-w-[200px] sm:max-w-[280px] md:max-w-[360px]">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
               type="text"

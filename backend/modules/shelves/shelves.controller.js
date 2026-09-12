@@ -163,6 +163,9 @@ class ShelvesController {
       if (result.error === 'SHELF_NOT_FOUND') {
         return res.status(404).json({ error: 'Target shelf not found' });
       }
+      if (result.error === 'CROSS_BRANCH_SHELF_MISMATCH') {
+        return res.status(400).json({ code: 'CROSS_BRANCH_SHELF_MISMATCH', error: result.message });
+      }
       if (result.error === 'SHELF_INACTIVE') {
         return res.status(400).json({ error: result.message });
       }

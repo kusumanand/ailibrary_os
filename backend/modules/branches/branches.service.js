@@ -11,8 +11,8 @@ class BranchesService {
     return branchesRepository.getDashboardMetrics(tenantId);
   }
 
-  async listTransfers(tenantId) {
-    return branchesRepository.listTransfers(tenantId);
+  async listTransfers(tenantId, branchId = null) {
+    return branchesRepository.listTransfers(tenantId, branchId);
   }
 
   async requestTransfer({ tenantId, userId, copyBarcode, copyId, toBranchId, reason, ipAddress }) {
@@ -30,11 +30,28 @@ class BranchesService {
         return { error: 'COPY_NOT_FOUND' };
       }
 
+      if (['lost', 'damaged', 'withdrawn'].includes(copy.condition) || ['lost', 'damaged', 'withdrawn'].includes(copy.status)) {
+        await client.query('ROLLBACK');
+        return {
+          error: 'COPY_NOT_TRANSFERRABLE',
+          message: `Book copy "${copy.bookTitle}" is marked as ${copy.condition || copy.status} and cannot be transferred.`
+        };
+      }
+
       if (copy.status !== 'available') {
         await client.query('ROLLBACK');
         return {
           error: 'COPY_NOT_AVAILABLE',
           message: `Book copy "${copy.bookTitle}" is currently ${copy.status} and cannot be transferred.`
+        };
+      }
+
+      const hasActiveTransfer = await branchesRepository.checkActiveTransferForCopy(tenantId, copy.id, client);
+      if (hasActiveTransfer) {
+        await client.query('ROLLBACK');
+        return {
+          error: 'DUPLICATE_ACTIVE_TRANSFER',
+          message: `An active transfer request already exists for book copy "${copy.bookTitle}".`
         };
       }
 
@@ -77,7 +94,7 @@ class BranchesService {
   }
 
   async updateTransferStatus({ tenantId, userId, transferId, status, ipAddress }) {
-    if (!['approved', 'in_transit', 'received', 'cancelled'].includes(status)) {
+    if (!['approved', 'in_transit', 'received', 'cancelled', 'rejected'].includes(status)) {
       return { error: 'INVALID_STATUS' };
     }
 
@@ -91,15 +108,34 @@ class BranchesService {
         return { error: 'NOT_FOUND' };
       }
 
+      if (['received', 'cancelled', 'rejected'].includes(transfer.status)) {
+        await client.query('ROLLBACK');
+        return {
+          error: 'TRANSFER_ALREADY_FINALIZED',
+          message: `Transfer is already finalized with status: ${transfer.status}`
+        };
+      }
+
+      if (status === 'received' && !['in_transit', 'approved', 'requested'].includes(transfer.status)) {
+        await client.query('ROLLBACK');
+        return {
+          error: 'INVALID_STATE_TRANSITION',
+          message: 'Transfer must be requested, approved, or in_transit before it can be marked received.'
+        };
+      }
+
       let updatedRecord;
       if (status === 'received') {
         updatedRecord = await branchesRepository.updateTransferStatus(tenantId, transferId, status, userId, client);
         await branchesRepository.relocateCopy(tenantId, transfer.copy_id, transfer.to_branch_id, client);
+      } else if (status === 'in_transit') {
+        updatedRecord = await branchesRepository.updateTransferStatus(tenantId, transferId, status, null, client);
+        await branchesRepository.setCopyInTransit(tenantId, transfer.copy_id, client);
+      } else if (status === 'cancelled' || status === 'rejected') {
+        updatedRecord = await branchesRepository.updateTransferStatus(tenantId, transferId, status, null, client);
+        await branchesRepository.makeCopyAvailable(tenantId, transfer.copy_id, client);
       } else {
         updatedRecord = await branchesRepository.updateTransferStatus(tenantId, transferId, status, null, client);
-        if (status === 'cancelled') {
-          await branchesRepository.makeCopyAvailable(tenantId, transfer.copy_id, client);
-        }
       }
 
       await client.query('COMMIT');

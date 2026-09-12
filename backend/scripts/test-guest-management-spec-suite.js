@@ -24,7 +24,7 @@ async function request(method, path, payload, token, extraHeaders = {}) {
 }
 
 async function runGuestTestSuite() {
-  console.log('👥 Starting AI Library OS — Guest Management Comprehensive Specification Test Suite...\n');
+  console.log('👥 Starting LIBRARICORE — Guest Management Comprehensive Specification Test Suite...\n');
   let pass = 0;
   let fail = 0;
 

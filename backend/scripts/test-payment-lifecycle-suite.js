@@ -205,7 +205,7 @@ async function runPaymentLifecycleSuite() {
   });
 
   assert(tenantOrder.orderId, 'Tenant payment order created');
-  assert(Number(tenantOrder.amount) === 18878.82, `Tenant Standard plan calculated accurately with 18% GST (Expected 18878.82, Got ${tenantOrder.amount})`);
+  assert(Number(tenantOrder.amount) === 352.82, `Tenant Standard plan calculated accurately with 18% GST (Expected 352.82, Got ${tenantOrder.amount})`);
 
   // Verify tenant is initially inactive
   const tCheck = await pool.query(`SELECT is_active FROM tenants WHERE id = $1`, [tenantOrder.tenantId]);

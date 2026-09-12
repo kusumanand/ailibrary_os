@@ -58,7 +58,7 @@ class EmailProvider extends CommunicationProvider {
   constructor() {
     super(process.env.EMAIL_PROVIDER || 'smtp_sandbox', 'email');
     this.apiKey = process.env.EMAIL_API_KEY || process.env.SMTP_PASSWORD;
-    this.fromEmail = process.env.EMAIL_FROM || 'no-reply@ailibraryos.com';
+    this.fromEmail = process.env.EMAIL_FROM || 'no-reply@libraricore.com';
     this.isLive = Boolean(process.env.EMAIL_API_KEY && !process.env.EMAIL_API_KEY.includes('mock'));
   }
 

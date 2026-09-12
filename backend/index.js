@@ -81,7 +81,7 @@ app.use(cors({
 
     // Allow this project's Vercel deployments
     if (
-      /^https:\/\/ailibrary-os-frontend(?:-[a-z0-9]+-[a-z0-9]+)?\.vercel\.app$/i.test(origin)
+      /^https:\/\/(?:libraricore-frontend|ailibrary-os-frontend)(?:-[a-z0-9]+-[a-z0-9]+)?\.vercel\.app$/i.test(origin)
     ) {
       return callback(null, true);
     }
@@ -130,7 +130,7 @@ app.get('/api/ready', async (req, res) => {
         latencyMs: latency,
         activeTenants: dbRes.rows[0]?.tenant_count || 0
       },
-      system: 'AI Library OS Production Core',
+      system: 'LIBRARICORE Production Core',
       timestamp: new Date().toISOString(),
       requestId: req.id
     });
@@ -218,7 +218,7 @@ app.use((err, req, res, next) => {
 });
 
 const server = app.listen(PORT, () => {
-  console.log(`🚀 AI Library OS Express Backend running on http://localhost:${PORT}`);
+  console.log(`🚀 LIBRARICORE Express Backend running on http://localhost:${PORT}`);
 });
 
 server.on('error', (err) => {

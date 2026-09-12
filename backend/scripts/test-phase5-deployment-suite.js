@@ -61,7 +61,7 @@ async function runPhase5DeploymentSuite() {
   assert(ciWorkflow.includes('npm run build'), 'CI/CD pipeline builds Next.js production bundle');
 
   const ecosystemConfig = fs.readFileSync(path.join(__dirname, '../ecosystem.config.js'), 'utf8');
-  assert(ecosystemConfig.includes('ai-library-os-backend'), 'PM2 ecosystem configures backend application');
+  assert(ecosystemConfig.includes('libraricore-backend'), 'PM2 ecosystem configures backend application');
   assert(ecosystemConfig.includes('exec_mode: \'cluster\''), 'PM2 ecosystem configures cluster execution mode');
 
   // -------------------------------------------------------------------------

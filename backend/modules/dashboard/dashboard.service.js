@@ -6,13 +6,14 @@ async function dashboardFor(user, range = '30d', page = 1, limit = 10, branchId 
   if (user.role === 'super_admin') return { role: user.role, platform: await repo.platformDashboard() };
   if (user.role === 'member') return { role: user.role, member: await repo.memberDashboard(user.tenantId, user.userId) };
 
-  const effectiveBranchId = branchId || user.branchId || null;
+  const isBranchScopedStaff = ['librarian', 'assistant_librarian'].includes(user.role);
+  const effectiveBranchId = isBranchScopedStaff ? (user.branchId || user.branch_id || branchId) : branchId;
   const days = VALID_RANGES[range] || 30;
 
   const [overview, activity, details, insights] = await Promise.all([
     repo.tenantOverview(user.tenantId, effectiveBranchId),
     repo.activity(user.tenantId, days),
-    repo.tenantDetails(user.tenantId, page, limit),
+    repo.tenantDetails(user.tenantId, page, limit, effectiveBranchId),
     aiInsights(user.tenantId)
   ]);
 

@@ -9,14 +9,14 @@ const emptyToNull = val => (val === '' || val === undefined ? null : val);
 const phoneValidator = z.preprocess(emptyToNull, z.string().refine(val => {
   if (!val) return true;
   const digits = String(val).replace(/\D/g, '');
-  return digits.length === 10 || (digits.length === 12 && digits.startsWith('91')) || (digits.length === 11 && digits.startsWith('0'));
-}, { message: 'Mobile number must be exactly 10 digits' }).optional().nullable());
+  return digits.length >= 7 && digits.length <= 15;
+}, { message: 'Please provide a valid phone number (7 to 15 digits)' }).optional().nullable());
 
 const memberCreateSchema = z.object({
   name: z.preprocess(emptyToNull, z.string().max(200).optional().nullable()),
   fullName: z.preprocess(emptyToNull, z.string().max(200).optional().nullable()),
   email: z.string({ required_error: 'Email is required' }).email('Please provide a valid email address').max(320),
-  password: z.string({ required_error: 'Password is required' }).min(6, 'Password must be at least 6 characters long').max(200),
+  password: z.preprocess(emptyToNull, z.string().min(6, 'Password must be at least 6 characters long').max(200).optional().nullable()),
   phone: phoneValidator,
   phoneNumber: phoneValidator,
   membershipPlanId: z.preprocess(emptyToNull, z.union([z.string().min(1), z.number().int()]).optional().nullable()),

@@ -657,7 +657,7 @@ export default function DrmReaderModal({
               {/* Footer of Page */}
               <div className="border-t border-current/10 pt-3 flex justify-between items-center text-[10px] opacity-60 font-mono">
                 <span>Licensed Member: {user?.email || 'Active User'}</span>
-                <span>AI Library OS Digital DRM Engine</span>
+                <span>LIBRARICORE Digital DRM Engine</span>
               </div>
             </div>
           )}

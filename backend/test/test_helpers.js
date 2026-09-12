@@ -1,5 +1,5 @@
 /**
- * Test Helper Utilities for AI Library OS Automated QA Suite
+ * Test Helper Utilities for LIBRARICORE Automated QA Suite
  */
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const pool = require('../db/pool');

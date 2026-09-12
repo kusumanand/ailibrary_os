@@ -5,8 +5,8 @@ const analyticsRepository = require('./analytics.repository');
  * Single Responsibility: Calculations, transformations, metrics synthesis, and export formatting.
  */
 class AnalyticsService {
-  async getOverview(tenantId, branchId, dateRange) {
-    const raw = await analyticsRepository.getOverviewData(tenantId, branchId, dateRange);
+  async getOverview(tenantId, branchId, dateRange, startDate = null) {
+    const raw = await analyticsRepository.getOverviewData(tenantId, branchId, dateRange, startDate);
 
     const totalBorrows = raw.branchRows.reduce((sum, r) => sum + parseInt(r.borrowCount, 10), 0);
     const branches = raw.branchRows.map(r => ({
@@ -51,16 +51,16 @@ class AnalyticsService {
     };
   }
 
-  async getCirculationReport(tenantId, branchId, dateRange) {
-    const rows = await analyticsRepository.getCirculationReport(tenantId, branchId, dateRange);
+  async getCirculationReport(tenantId, branchId, dateRange, startDate = null) {
+    const rows = await analyticsRepository.getCirculationReport(tenantId, branchId, dateRange, startDate);
     return rows.map(r => ({
       ...r,
       fineAmount: parseFloat(r.fineAmount) || 0
     }));
   }
 
-  async getInventoryReport(tenantId) {
-    return analyticsRepository.getInventoryReport(tenantId);
+  async getInventoryReport(tenantId, branchId = null) {
+    return analyticsRepository.getInventoryReport(tenantId, branchId);
   }
 
   async getBooksCatalogReport(tenantId) {

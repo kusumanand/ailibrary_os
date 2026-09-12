@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: 'ai-library-os-backend',
+      name: 'libraricore-backend',
       script: './index.js',
       instances: 'max',
       exec_mode: 'cluster',

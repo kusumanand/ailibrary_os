@@ -185,7 +185,7 @@ function RegisterFlow() {
           key: orderData.keyId,
           amount: Math.round(orderData.amount * 100),
           currency: orderData.currency,
-          name: 'AI Library OS',
+          name: 'LIBRARICORE',
           description: `${orderData.planName} Membership`,
           order_id: orderData.orderId,
           prefill: {
@@ -286,7 +286,7 @@ function RegisterFlow() {
             <BookOpen size={22} />
           </div>
           <div>
-            <span className="font-extrabold text-base tracking-tight block">AI Library OS</span>
+            <span className="font-extrabold text-base tracking-tight block">LIBRARICORE</span>
             <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">Member Registration & Payment</span>
           </div>
         </div>
@@ -772,7 +772,7 @@ function RegisterFlow() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 dark:border-white/10 py-6 text-center text-xs text-slate-500">
-        AI Library OS © 2026 • Multi-Tenant Library Management Platform
+        LIBRARICORE © 2026 • Multi-Tenant Library Management Platform
       </footer>
     </div>
   );

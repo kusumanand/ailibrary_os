@@ -518,7 +518,7 @@ export default function SettingsModule({ activeTenant }) {
           />
         )}
 
-        {activeTab === 'integrations' && <IntegrationsSettingsTab integrations={integrations} />}
+        {activeTab === 'integrations' && <IntegrationsSettingsTab />}
       </div>
 
 

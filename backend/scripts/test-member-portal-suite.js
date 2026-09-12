@@ -2,7 +2,7 @@ require('dotenv').config({ path: __dirname + '/../.env' });
 const pool = require('../db/pool');
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-jwt-key-for-ai-library-os-2025';
+const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-jwt-key-for-libraricore-2025';
 
 async function runTests() {
   console.log('🧪 Starting Member Portal Comprehensive Test Suite...\n');

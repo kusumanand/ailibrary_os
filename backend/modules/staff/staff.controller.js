@@ -10,7 +10,8 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 class StaffController {
   async getDashboard(req, res) {
     try {
-      const branchId = req.query.branchId || req.branchId || null;
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
       const data = await staffService.getDashboard(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
@@ -177,13 +178,15 @@ class StaffController {
 
   async listStaff(req, res) {
     try {
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchFilter = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
       const result = await staffService.listStaff({
         tenantId: req.tenantId,
         page: req.query.page,
         limit: req.query.limit,
         search: req.query.search || req.query.q,
         roleFilter: req.query.role,
-        branchFilter: req.query.branchId || req.branchId || null,
+        branchFilter,
         statusFilter: req.query.status
       });
       res.json(result);

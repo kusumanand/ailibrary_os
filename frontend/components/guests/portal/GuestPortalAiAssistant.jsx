@@ -25,7 +25,7 @@ export default function GuestPortalAiAssistant({
       {/* Section Header */}
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2">
-          <Sparkles className="text-indigo-500" size={24} /> AI Library Assistant & Natural Discovery
+          <Sparkles className="text-indigo-500" size={24} /> LIBRARICORE Assistant & Natural Discovery
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
           Ask questions about library hours, events, member plans, or search using conversational natural language.

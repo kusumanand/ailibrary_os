@@ -170,7 +170,7 @@ export default function TenantManagement({
                       <div className="flex items-center gap-1.5">
                         <Globe className="w-3.5 h-3.5 text-slate-500" />
                         <span>{t.subdomain}</span>
-                        <span className="text-slate-600">.ailibrary.io</span>
+                        <span className="text-slate-600">.libraricore.io</span>
                       </div>
                     </td>
 

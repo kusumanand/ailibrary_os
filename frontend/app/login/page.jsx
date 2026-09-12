@@ -20,7 +20,7 @@ import {
   Moon
 } from 'lucide-react';
 import { DEMO_ACCOUNTS } from '../../mock/data';
-import { api, saveAuth } from '../../lib/api';
+import { api, saveAuth, clearAuth } from '../../lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -93,7 +93,6 @@ export default function LoginPage() {
   const handleLogin = (e) => {
     e.preventDefault();
     setPendingPaymentInfo(null);
-    setActiveDemoRole(null);
     performLogin(email, password);
   };
 
@@ -105,7 +104,8 @@ export default function LoginPage() {
     setEmail(demo.email);
     setPassword(demo.password);
     setActiveDemoRole(demo.role);
-    performLogin(demo.email, demo.password);
+    setErrorMessage('');
+    setPendingPaymentInfo(null);
   };
 
   const getRoleIcon = (role) => {
@@ -143,7 +143,7 @@ export default function LoginPage() {
             <Layers size={24} />
           </div>
           <div>
-            <span className="text-lg font-black tracking-tight block text-slate-900 dark:text-white">AI Library OS</span>
+            <span className="text-lg font-black tracking-tight block text-slate-900 dark:text-white">LIBRARICORE</span>
             <span className="text-xs text-purple-600 dark:text-purple-300 font-medium">Enterprise SaaS Platform</span>
           </div>
         </div>
@@ -182,7 +182,7 @@ export default function LoginPage() {
         </div>
 
         <div className="pt-6 border-t border-slate-200 dark:border-[#26304a] flex items-center justify-between text-xs text-slate-500">
-          <span>© {new Date().getFullYear()} AI Library OS Inc.</span>
+          <span>© {new Date().getFullYear()} LIBRARICORE Inc.</span>
           <span className="flex items-center gap-1.5"><ShieldCheck size={14} className="text-emerald-500 dark:text-emerald-400" /> Enterprise SLA Guarantee</span>
         </div>
       </div>
@@ -195,7 +195,7 @@ export default function LoginPage() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white">
               <Layers size={22} />
             </div>
-            <span className="text-xl font-bold text-slate-900 dark:text-white">AI Library OS</span>
+            <span className="text-xl font-bold text-slate-900 dark:text-white">LIBRARICORE</span>
           </div>
 
           <div className="text-center mb-8">
@@ -222,7 +222,10 @@ export default function LoginPage() {
                   className="input-field w-full pl-11 bg-slate-50 dark:bg-[#0d1326] border-slate-200 dark:border-[#26304a] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30"
                   placeholder="admin@library.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (activeDemoRole) setActiveDemoRole(null);
+                  }}
                   required
                 />
               </div>
@@ -246,7 +249,10 @@ export default function LoginPage() {
                   className="input-field w-full pl-11 pr-11 bg-slate-50 dark:bg-[#0d1326] border-slate-200 dark:border-[#26304a] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30"
                   placeholder="••••••••••••"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (activeDemoRole) setActiveDemoRole(null);
+                  }}
                   required
                 />
                 <button
@@ -310,8 +316,8 @@ export default function LoginPage() {
                     type="button"
                     onClick={(e) => handleDemoLogin(e, demo)}
                     disabled={isSubmitting}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-all ${activeDemoRole === demo.role && isSubmitting
-                      ? 'bg-purple-600 text-white border-purple-500'
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-all ${activeDemoRole === demo.role
+                      ? 'bg-purple-600/15 border-purple-500 text-purple-600 dark:text-purple-300 font-bold shadow-sm'
                       : 'bg-slate-50 dark:bg-[#0d1326]/80 border-slate-200 dark:border-[#26304a] text-slate-700 dark:text-slate-200 hover:border-purple-500/50 hover:bg-purple-50 dark:hover:bg-[#151f38] hover:text-purple-600 dark:hover:text-white'
                       }`}
                   >
@@ -328,6 +334,17 @@ export default function LoginPage() {
             <Link href="/signup" className="text-purple-600 dark:text-purple-400 font-bold hover:underline hover:text-purple-500 dark:hover:text-purple-300">
               Create Tenant Account
             </Link>
+          </div>
+
+          <div className="mt-3 text-center">
+            <a
+              href="http://localhost:3001/login"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-purple-600 dark:hover:text-purple-300 transition-colors"
+            >
+              Super Admin Console (Port 3001) →
+            </a>
           </div>
         </div>
       </div>

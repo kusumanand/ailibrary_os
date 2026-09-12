@@ -40,6 +40,7 @@ export const DEMO_ACCOUNTS = [
 ];
 
 export const USER_ROLES = [
+  { id: 'super_admin', label: 'Super Admin', desc: 'Platform Owner - Global SaaS Management' },
   { id: 'tenant_admin', label: 'Tenant Admin', desc: 'Library Owner - Full Tenant Control' },
   { id: 'librarian', label: 'Librarian', desc: 'Manage Catalog, Issue/Return & ERP' },
   { id: 'assistant_librarian', label: 'Assistant Librarian', desc: 'Daily Circulation & Member Desk' },

@@ -170,7 +170,7 @@ export default function PlatformDashboard() {
           </div>
           <div>
             <div className="text-sm font-extrabold tracking-tight flex items-center gap-2">
-              AI Library OS <span className="badge badge-premium text-[10px]"><ShieldCheck size={12} /> Platform Console</span>
+              LIBRARICORE <span className="badge badge-premium text-[10px]"><ShieldCheck size={12} /> Platform Console</span>
             </div>
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Super Admin Multi-Tenant Governance & Intelligence

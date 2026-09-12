@@ -210,7 +210,7 @@ export default function GuestModule({ initialSubdomain = 'demo-basic' }) {
           </div>
           <div>
             <div className="text-base font-extrabold tracking-tight leading-none text-slate-900 dark:text-white">
-              {libraryInfo?.libraryName || 'AI Library OS'}
+              {libraryInfo?.libraryName || 'LIBRARICORE'}
             </div>
             <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
               <span>Public Discovery Catalog</span>

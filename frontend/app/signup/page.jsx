@@ -24,6 +24,7 @@ import {
   Receipt
 } from 'lucide-react';
 import { api, saveAuth } from '../../lib/api';
+import { PLANS_LIST } from '../../config/plans';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -102,7 +103,7 @@ export default function SignupPage() {
           key: orderData.keyId,
           amount: Math.round(orderData.amount * 100),
           currency: orderData.currency || 'INR',
-          name: 'AI Library OS',
+          name: 'LIBRARICORE',
           description: `${orderData.tierName} Workspace Provisioning`,
           order_id: orderData.orderId,
           prefill: {
@@ -187,7 +188,7 @@ export default function SignupPage() {
             <Layers size={24} />
           </div>
           <div>
-            <span className="text-lg font-black tracking-tight block text-slate-900 dark:text-white">AI Library OS</span>
+            <span className="text-lg font-black tracking-tight block text-slate-900 dark:text-white">LIBRARICORE</span>
             <span className="text-xs text-indigo-600 dark:text-indigo-300 font-medium">Tenant Provisioning Portal</span>
           </div>
         </div>
@@ -220,7 +221,7 @@ export default function SignupPage() {
         </div>
 
         <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <span>AI Library OS © 2026</span>
+          <span>LIBRARICORE © 2026</span>
           <span className="flex items-center gap-1"><ShieldCheck size={14} className="text-indigo-500" /> Enterprise SLA Guarantee</span>
         </div>
       </div>
@@ -283,7 +284,7 @@ export default function SignupPage() {
                       />
                     </div>
                     <span className="px-3 py-2.5 rounded-r-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/10 text-xs font-mono text-indigo-600 dark:text-indigo-300 font-bold">
-                      .ailibrary.os
+                      .libraricore.com
                     </span>
                   </div>
                 </div>
@@ -350,11 +351,7 @@ export default function SignupPage() {
                     Select Initial Subscription Plan *
                   </label>
                   <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: 'basic', name: 'Basic', price: '₹3,999/mo', branches: '1 Branch', desc: '5,000 Books' },
-                      { id: 'standard', name: 'Standard', price: '₹15,999/mo', branches: '5 Branches', desc: '25,000 Books', badge: 'Popular' },
-                      { id: 'premium', name: 'Premium', price: '₹39,999/mo', branches: 'Unlimited', desc: '100,000 Books' }
-                    ].map((tier) => {
+                    {PLANS_LIST.map((tier) => {
                       const isSelected = selectedTier === tier.id;
                       return (
                         <div
@@ -373,10 +370,10 @@ export default function SignupPage() {
                           )}
                           <div>
                             <div className="text-xs font-bold text-slate-900 dark:text-white">{tier.name}</div>
-                            <div className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{tier.price}</div>
+                            <div className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{tier.priceFormatted}</div>
                           </div>
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-2 font-medium">
-                            {tier.branches}
+                            {tier.limits.branches === 999 ? 'Unlimited Branches' : `${tier.limits.branches} ${tier.limits.branches === 1 ? 'Branch' : 'Branches'}`}
                           </div>
                         </div>
                       );
@@ -477,7 +474,7 @@ export default function SignupPage() {
                 </button>
 
                 <p className="text-center text-[11px] text-slate-400">
-                  Subdomain: <span className="font-mono text-indigo-500 font-bold">{orderData.subdomain}.ailibrary.os</span>
+                  Subdomain: <span className="font-mono text-indigo-500 font-bold">{orderData.subdomain}.libraricore.com</span>
                 </p>
               </div>
             </div>
@@ -492,7 +489,7 @@ export default function SignupPage() {
 
               <h2 className="text-2xl font-black text-slate-900 dark:text-white">Workspace Activated 🎉</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Your tenant workspace <span className="font-bold text-indigo-500">{verifiedResult.user?.subdomain}.ailibrary.os</span> is now live!
+                Your tenant workspace <span className="font-bold text-indigo-500">{verifiedResult.user?.subdomain}.libraricore.com</span> is now live!
               </p>
 
               <div className="my-5 p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-left space-y-2">

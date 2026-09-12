@@ -110,7 +110,7 @@ class DigitalRepository {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const defaultUrl = data.fileUrl || `https://storage.ailibraryos.internal/protected/${crypto.randomBytes(12).toString('hex')}.pdf`;
+      const defaultUrl = data.fileUrl || `https://storage.libraricore.internal/protected/${crypto.randomBytes(12).toString('hex')}.pdf`;
 
       const bookRes = await client.query(
         `INSERT INTO digital_books (tenant_id, title, author, isbn, category, description, file_url, file_format, max_seats, lease_hours, allow_download, allow_print, allow_copy, max_devices_per_user)

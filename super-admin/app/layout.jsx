@@ -1,7 +1,7 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'AI Powered Multi-Tenant Library Operating System',
+  title: 'LIBRARICORE — Platform Super Admin Console',
   description: 'Next.js & Tailwind CSS SaaS Enterprise Library Management System',
 };
 

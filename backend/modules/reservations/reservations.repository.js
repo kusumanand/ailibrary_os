@@ -13,11 +13,14 @@ class ReservationsRepository {
     return result.rows.length > 0;
   }
 
-  async countAvailableCopies(bookId, tenantId) {
-    const result = await pool.query(
-      `SELECT COUNT(*) AS available FROM book_copies WHERE book_id = $1 AND tenant_id = $2 AND status = 'available'`,
-      [bookId, tenantId]
-    );
+  async countAvailableCopies(bookId, tenantId, branchId = null) {
+    let query = `SELECT COUNT(*) AS available FROM book_copies WHERE book_id = $1 AND tenant_id = $2 AND status = 'available'`;
+    const params = [bookId, tenantId];
+    if (branchId) {
+      params.push(branchId);
+      query += ` AND branch_id = $3`;
+    }
+    const result = await pool.query(query, params);
     return parseInt(result.rows[0].available, 10) || 0;
   }
 
@@ -29,12 +32,12 @@ class ReservationsRepository {
     return result.rows.length > 0;
   }
 
-  async createReservation(tenantId, bookId, memberId) {
+  async createReservation(tenantId, bookId, memberId, pickupBranchId = null, copyId = null) {
     const result = await pool.query(
-      `INSERT INTO reservations (tenant_id, book_id, member_id, status)
-       VALUES ($1, $2, $3, 'pending')
-       RETURNING id, book_id AS "bookId", member_id AS "memberId", status, created_at AS "createdAt"`,
-      [tenantId, bookId, memberId]
+      `INSERT INTO reservations (tenant_id, book_id, member_id, pickup_branch_id, copy_id, status)
+       VALUES ($1, $2, $3, $4, $5, 'pending')
+       RETURNING id, book_id AS "bookId", member_id AS "memberId", pickup_branch_id AS "pickupBranchId", copy_id AS "copyId", status, created_at AS "createdAt"`,
+      [tenantId, bookId, memberId, pickupBranchId || null, copyId || null]
     );
     return result.rows[0];
   }
@@ -58,16 +61,19 @@ class ReservationsRepository {
     let branchFilter = '';
     if (bId) {
       params.push(bId);
-      branchFilter = `AND EXISTS (SELECT 1 FROM book_copies bc WHERE bc.book_id = r.book_id AND bc.branch_id = $${params.length})`;
+      branchFilter = `AND (r.pickup_branch_id = $${params.length} OR EXISTS (SELECT 1 FROM book_copies bc WHERE bc.book_id = r.book_id AND bc.branch_id = $${params.length}))`;
     }
 
     const result = await pool.query(
       `SELECT r.id, r.status, r.created_at AS "createdAt", r.fulfilled_at AS "fulfilledAt",
+              r.pickup_branch_id AS "pickupBranchId", brPick.name AS "pickupBranchName",
+              r.copy_id AS "copyId",
               b.id AS "bookId", b.title AS "bookTitle", b.author AS "bookAuthor",
               u.id AS "memberId", u.full_name AS "memberName"
        FROM reservations r
        JOIN books b ON b.id = r.book_id
        JOIN users u ON u.id = r.member_id
+       LEFT JOIN branches brPick ON brPick.id = r.pickup_branch_id
        WHERE r.tenant_id = $1 ${memberFilter} ${branchFilter}
        ORDER BY r.created_at DESC`,
       params

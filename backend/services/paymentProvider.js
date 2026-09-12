@@ -28,8 +28,8 @@ class PaymentProvider {
 class RazorpayProvider extends PaymentProvider {
   constructor() {
     super('razorpay');
-    this.keyId = process.env.RAZORPAY_KEY_ID || process.env.PAYMENT_GATEWAY_KEY_ID || 'rzp_test_ailibraryos';
-    this.keySecret = process.env.RAZORPAY_KEY_SECRET || process.env.PAYMENT_GATEWAY_KEY_SECRET || 'rzp_secret_ailibraryos_secure_key_2026';
+    this.keyId = process.env.RAZORPAY_KEY_ID || process.env.PAYMENT_GATEWAY_KEY_ID || 'rzp_test_libraricore';
+    this.keySecret = process.env.RAZORPAY_KEY_SECRET || process.env.PAYMENT_GATEWAY_KEY_SECRET || 'rzp_secret_libraricore_secure_key_2026';
     this.webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET || 'rzp_webhook_secret_secure_key_2026';
   }
 
@@ -40,6 +40,7 @@ class RazorpayProvider extends PaymentProvider {
     // If live credentials configured (non-dummy), integrate with live Razorpay API
     if (
       process.env.RAZORPAY_KEY_ID &&
+      !process.env.RAZORPAY_KEY_ID.startsWith('rzp_test_libraricore') &&
       !process.env.RAZORPAY_KEY_ID.startsWith('rzp_test_ailibraryos') &&
       process.env.RAZORPAY_KEY_SECRET
     ) {

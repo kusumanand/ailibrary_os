@@ -28,6 +28,7 @@ export default function HoldReservationsTable({
             <tr>
               <th>Reserved Book Title</th>
               <th>Member Name</th>
+              <th>Pickup Branch</th>
               <th>Status</th>
               <th>Requested At</th>
               <th className="text-right">Desk Actions</th>
@@ -36,7 +37,7 @@ export default function HoldReservationsTable({
           <tbody>
             {reservations.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-xs text-slate-400">
+                <td colSpan={6} className="py-8 text-center text-xs text-slate-400">
                   No book reservations currently in queue.
                 </td>
               </tr>
@@ -45,6 +46,11 @@ export default function HoldReservationsTable({
                 <tr key={r.id}>
                   <td className="font-bold text-slate-900 dark:text-white">{r.bookTitle}</td>
                   <td>{r.memberName}</td>
+                  <td>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40">
+                      🏢 {r.pickupBranchName || 'Main Branch'}
+                    </span>
+                  </td>
                   <td>
                     <span className={`badge ${r.status === 'ready' ? 'badge-standard' : r.status === 'approved' ? 'badge-purple' : r.status === 'fulfilled' ? 'badge-basic' : 'badge-danger'}`}>
                       {r.status}

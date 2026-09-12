@@ -10,7 +10,7 @@ class SettingsService {
   async getDashboard(tenantId) {
     const { settings: s, branchCount, planCount } = await settingsRepository.getDashboardData(tenantId);
     return {
-      libraryName: s.library_name || 'AI Library OS',
+      libraryName: s.library_name || 'LIBRARICORE',
       code: s.code || 'LIB-001',
       timezone: s.timezone || 'Asia/Kolkata',
       currency: s.currency || 'INR',

@@ -90,7 +90,7 @@ export default function CreateTenantModal({
               className="w-full pl-9 pr-28 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-white text-sm focus:outline-none focus:border-indigo-500 transition-colors font-mono"
             />
             <span className="absolute right-3 text-xs text-slate-500 font-mono select-none">
-              .ailibrary.io
+              .libraricore.io
             </span>
           </div>
         </div>

@@ -6,8 +6,8 @@ const { getDateRangeSql } = require('./analytics.helpers');
  * Single Responsibility: Database queries and telemetry aggregations for analytics domain.
  */
 class AnalyticsRepository {
-  async getOverviewData(tenantId, branchId, dateRange) {
-    const startDateSql = getDateRangeSql(dateRange);
+  async getOverviewData(tenantId, branchId, dateRange, startDate = null) {
+    const startDateSql = getDateRangeSql(dateRange, startDate);
     let branchWhere = '';
     const queryParams = [tenantId];
     if (branchId) {
@@ -27,12 +27,14 @@ class AnalyticsRepository {
 
     const invRes = await pool.query(
       `SELECT
-         (SELECT COUNT(*) FROM books WHERE tenant_id = $1 AND is_active = true) AS "totalBooks",
+         (SELECT COUNT(*) FROM books WHERE tenant_id = $1 AND is_active = true ${branchId ? `AND EXISTS (SELECT 1 FROM book_copies bc_t WHERE bc_t.book_id = books.id AND bc_t.branch_id = $2)` : ''}) AS "totalBooks",
          COUNT(*) AS "totalCopies",
          COUNT(*) FILTER (WHERE status = 'available') AS "availableCopies",
          COUNT(*) FILTER (WHERE status = 'issued') AS "issuedCopies",
-         COUNT(*) FILTER (WHERE status = 'lost') AS "lostCopies",
-         COUNT(*) FILTER (WHERE status = 'damaged') AS "damagedCopies"
+         COUNT(*) FILTER (WHERE status = 'reserved') AS "reservedCopies",
+         COUNT(*) FILTER (WHERE status = 'in_transit') AS "inTransitCopies",
+         COUNT(*) FILTER (WHERE status = 'lost' OR condition = 'lost') AS "lostCopies",
+         COUNT(*) FILTER (WHERE status = 'damaged' OR condition = 'damaged') AS "damagedCopies"
        FROM book_copies
        WHERE tenant_id = $1 ${branchWhere}`,
       queryParams
@@ -102,8 +104,8 @@ class AnalyticsRepository {
     };
   }
 
-  async getCirculationReport(tenantId, branchId, dateRange) {
-    const startDateSql = getDateRangeSql(dateRange);
+  async getCirculationReport(tenantId, branchId, dateRange, startDate = null) {
+    const startDateSql = getDateRangeSql(dateRange, startDate);
     let branchWhere = '';
     const queryParams = [tenantId];
     if (branchId) {
@@ -127,30 +129,40 @@ class AnalyticsRepository {
     return ledgerRes.rows;
   }
 
-  async getInventoryReport(tenantId) {
+  async getInventoryReport(tenantId, branchId = null) {
+    let branchWhere = '';
+    let shelfWhere = '';
+    const queryParams = [tenantId];
+    if (branchId) {
+      queryParams.push(branchId);
+      branchWhere = ' AND branch_id = $2';
+      shelfWhere = ' AND s.branch_id = $2';
+    }
+
     const summaryRes = await pool.query(
       `SELECT
          COUNT(*) AS "totalCopies",
          COUNT(*) FILTER (WHERE status = 'available') AS "available",
          COUNT(*) FILTER (WHERE status = 'issued') AS "issued",
          COUNT(*) FILTER (WHERE status = 'reserved') AS "reserved",
-         COUNT(*) FILTER (WHERE status = 'lost') AS "lost",
-         COUNT(*) FILTER (WHERE status = 'damaged') AS "damaged"
+         COUNT(*) FILTER (WHERE status = 'in_transit') AS "inTransit",
+         COUNT(*) FILTER (WHERE status = 'lost' OR condition = 'lost') AS "lost",
+         COUNT(*) FILTER (WHERE status = 'damaged' OR condition = 'damaged') AS "damaged"
        FROM book_copies
-       WHERE tenant_id = $1`,
-      [tenantId]
+       WHERE tenant_id = $1 ${branchWhere}`,
+      queryParams
     );
 
     const shelfRes = await pool.query(
       `SELECT s.id, s.name AS "shelfName", s.code AS "shelfCode",
               br.name AS "branchName", s.capacity,
-              (SELECT COUNT(*) FROM book_copies bc WHERE bc.shelf_id = s.id) AS "currentBooks",
-              (s.capacity - (SELECT COUNT(*) FROM book_copies bc WHERE bc.shelf_id = s.id)) AS "availableSpace"
+              (SELECT COUNT(*) FROM book_copies bc WHERE bc.shelf_id = s.id AND bc.tenant_id = $1) AS "currentBooks",
+              (s.capacity - (SELECT COUNT(*) FROM book_copies bc WHERE bc.shelf_id = s.id AND bc.tenant_id = $1)) AS "availableSpace"
        FROM shelves s
        LEFT JOIN branches br ON br.id = s.branch_id
-       WHERE s.tenant_id = $1
+       WHERE s.tenant_id = $1 ${shelfWhere}
        ORDER BY s.name ASC`,
-      [tenantId]
+      queryParams
     );
 
     return {
@@ -215,11 +227,11 @@ class AnalyticsRepository {
   async getStaffReport(tenantId) {
     const staffRes = await pool.query(
       `SELECT u.id, u.full_name AS "name", u.email, u.role, br.name AS "branchName",
-              COUNT(cr.id) AS "issuesProcessed"
+              COUNT(ce.id) AS "issuesProcessed"
        FROM users u
        LEFT JOIN branches br ON br.id = u.branch_id
-       LEFT JOIN circulation_records cr ON cr.tenant_id = u.tenant_id
-       WHERE u.tenant_id = $1 AND u.role IN ('tenant_admin', 'librarian', 'assistant')
+       LEFT JOIN circulation_events ce ON ce.actor_id = u.id AND ce.tenant_id = $1
+       WHERE u.tenant_id = $1 AND u.role IN ('tenant_admin', 'librarian', 'assistant_librarian')
        GROUP BY u.id, u.full_name, u.email, u.role, br.name
        ORDER BY "issuesProcessed" DESC`,
       [tenantId]
@@ -230,15 +242,13 @@ class AnalyticsRepository {
   async getBranchComparisonReport(tenantId) {
     const branchRes = await pool.query(
       `SELECT b.id, b.name AS "branchName", b.code AS "branchCode",
-              (SELECT COUNT(*) FROM book_copies bc WHERE bc.branch_id = b.id) AS "totalCopies",
-              (SELECT COUNT(*) FROM users u WHERE u.branch_id = b.id AND u.role = 'member') AS "membersCount",
-              COUNT(cr.id) AS "issuesCount",
-              COALESCE(SUM(cr.fine_paid), 0) AS "finesCollected"
+              (SELECT COUNT(*) FROM book_copies bc WHERE bc.branch_id = b.id AND bc.tenant_id = $1) AS "totalCopies",
+              (SELECT COUNT(*) FROM users u WHERE u.branch_id = b.id AND u.tenant_id = $1 AND u.role = 'member') AS "membersCount",
+              (SELECT COUNT(*) FROM circulation_records cr WHERE cr.branch_id = b.id AND cr.tenant_id = $1) AS "issuesCount",
+              (SELECT COALESCE(SUM(cr.fine_paid), 0) FROM circulation_records cr WHERE cr.branch_id = b.id AND cr.tenant_id = $1) AS "finesCollected"
        FROM branches b
-       LEFT JOIN circulation_records cr ON cr.branch_id = b.id AND cr.tenant_id = $1
        WHERE b.tenant_id = $1 AND b.is_active = true
-       GROUP BY b.id, b.name, b.code
-       ORDER BY "issuesCount" DESC`,
+       ORDER BY b.name ASC`,
       [tenantId]
     );
     return branchRes.rows;

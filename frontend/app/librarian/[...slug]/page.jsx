@@ -204,28 +204,30 @@ export default function LibrarianDynamicRoutePage() {
   };
 
   return (
-    <div className="h-screen max-h-screen flex flex-col bg-[var(--bg-main)] text-[var(--text-main)] overflow-hidden">
-      <Header
-        searchTerm={searchTerm}
-        setSearchTerm={setSearchTerm}
-        activeTenantTier={activeTenant.tier}
-        activeRole={activeRole}
-        setActiveRole={setActiveRole}
+    <div className="h-screen max-h-screen flex bg-[var(--bg-main)] text-[var(--text-main)] overflow-hidden">
+      <Navigation
         activeTab={activeTab}
         setActiveTab={handleTabChange}
+        activeTenantTier={activeTenant.tier}
         activeTenant={activeTenant}
-        setActiveTenant={setActiveTenant}
-        onOpenMobileNav={() => setMobileNavOpen(true)}
+        activeRole={activeRole}
+        mobileNavOpen={mobileNavOpen}
+        onCloseMobileNav={() => setMobileNavOpen(false)}
       />
 
-      <div className="flex-1 flex overflow-hidden min-h-0 relative">
-        <Navigation
-          activeTab={activeTab}
-          setActiveTab={handleTabChange}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <Header
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
           activeTenantTier={activeTenant.tier}
           activeRole={activeRole}
-          mobileNavOpen={mobileNavOpen}
-          onCloseMobileNav={() => setMobileNavOpen(false)}
+          setActiveRole={setActiveRole}
+          activeTab={activeTab}
+          setActiveTab={handleTabChange}
+          activeTenant={activeTenant}
+          setActiveTenant={setActiveTenant}
+          onToggleMobileNav={() => setMobileNavOpen(true)}
+          onNavigate={handleTabChange}
         />
 
         <main className="flex-1 h-full overflow-y-auto px-4 md:px-8 py-6 space-y-6 custom-scrollbar focus:outline-none">

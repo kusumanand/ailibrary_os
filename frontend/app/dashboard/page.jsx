@@ -315,26 +315,27 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="h-screen max-h-screen overflow-hidden flex flex-col bg-[var(--bg-main)]">
-      <Header
+    <div className="h-screen max-h-screen overflow-hidden flex bg-[var(--bg-main)]">
+      <Navigation 
+        activeTab={activeTab} 
+        setActiveTab={setActiveTab} 
+        activeTenantTier={activeTenant.tier}
         activeTenant={activeTenant}
         activeRole={activeRole}
-        searchTerm={searchTerm}
-        setSearchTerm={setSearchTerm}
-        notifications={notifications}
-        refetchNotifications={refetchNotifications}
-        onToggleMobileNav={() => setMobileNavOpen(!mobileNavOpen)}
-        onNavigate={setActiveTab}
+        mobileNavOpen={mobileNavOpen}
+        onCloseMobileNav={() => setMobileNavOpen(false)}
       />
 
-      <div className="flex flex-1 min-w-0 overflow-hidden">
-        <Navigation 
-          activeTab={activeTab} 
-          setActiveTab={setActiveTab} 
-          activeTenantTier={activeTenant.tier}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <Header
+          activeTenant={activeTenant}
           activeRole={activeRole}
-          mobileNavOpen={mobileNavOpen}
-          onCloseMobileNav={() => setMobileNavOpen(false)}
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
+          notifications={notifications}
+          refetchNotifications={refetchNotifications}
+          onToggleMobileNav={() => setMobileNavOpen(!mobileNavOpen)}
+          onNavigate={setActiveTab}
         />
 
         <main className="flex-1 h-full overflow-y-auto p-4 md:p-7 max-w-[1400px] w-full min-w-0 custom-scrollbar">

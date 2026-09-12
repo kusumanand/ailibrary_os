@@ -153,7 +153,7 @@ export default function TenantManagement({ tenants = [], refetchTenants }) {
                     </div>
                     <div className="min-w-0">
                       <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug truncate">{tenant.name}</h3>
-                      <span className="font-mono text-xs text-indigo-600 dark:text-cyan-400 block truncate">{tenant.subdomain}.ailibrary.os</span>
+                      <span className="font-mono text-xs text-indigo-600 dark:text-cyan-400 block truncate">{tenant.subdomain}.libraricore.com</span>
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">

@@ -7,9 +7,9 @@ const tenantService = require('./tenant.service');
 class TenantController {
   async switchSubscription(req, res) {
     try {
-      const result = await tenantService.switchSubscription(req.tenantId, req.user.userId, req.body.tier, req.ip);
+      const result = await tenantService.switchSubscription(req.tenantId, req.user, req.body.tier, req.ip);
       if (result.error) {
-        return res.status(result.status || 400).json({ error: result.error });
+        return res.status(result.status || 400).json({ error: result.error, code: result.code });
       }
       res.json(result.data);
     } catch (err) {

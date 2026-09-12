@@ -22,10 +22,14 @@ class PlatformTenantsRepository {
     `);
     await pool.query(`
       INSERT INTO subscription_plans (id, name, description, price, billing_period, max_branches, is_active) VALUES
-      ('basic', 'Basic Tier', 'Essential library operating system for single-branch libraries', 49.00, 'monthly', 1, true),
-      ('standard', 'Standard Tier', 'Multi-branch library operating system with ERP procurement', 149.00, 'monthly', 5, true),
-      ('premium', 'Premium Tier', 'Enterprise AI-powered library operating system with full telemetry & RFID', 399.00, 'monthly', 999, true)
-      ON CONFLICT (id) DO NOTHING;
+      ('basic', 'Basic', 'Single branch libraries & school reading rooms', 199.00, 'monthly', 1, true),
+      ('standard', 'Standard', 'Multi-branch public libraries & municipal networks', 299.00, 'monthly', 5, true),
+      ('premium', 'Premium', 'University systems & large multi-branch networks', 399.00, 'monthly', 999, true)
+      ON CONFLICT (id) DO UPDATE SET 
+        name = EXCLUDED.name,
+        description = EXCLUDED.description,
+        price = EXCLUDED.price,
+        max_branches = EXCLUDED.max_branches;
     `);
   }
 

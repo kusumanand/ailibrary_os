@@ -2,7 +2,7 @@ import './globals.css';
 import { BranchProvider } from '../context/BranchContext';
 
 export const metadata = {
-  title: 'AI Powered Multi-Tenant Library Operating System',
+  title: 'LIBRARICORE — AI Powered Multi-Tenant Library Operating System',
   description: 'Next.js & Tailwind CSS SaaS Enterprise Library Management System',
 };
 

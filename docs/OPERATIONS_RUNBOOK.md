@@ -1,4 +1,4 @@
-# AI Library OS — Operations & Production Runbook
+# LIBRARICORE — Operations & Production Runbook
 
 ## 1. Deployment Procedures
 - Pull latest production branch.

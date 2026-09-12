@@ -32,12 +32,13 @@ export const INITIAL_TENANTS = [
 ];
 
 export const DEMO_ACCOUNTS = [
-  { label: 'Super Admin', role: 'super_admin', email: 'super_admin@demo-library.com', password: 'Demo@12345' },
-  { label: 'Tenant Admin', role: 'tenant_admin', email: 'admin.standard@demo-library.com', password: 'Demo@12345' },
-  { label: 'Librarian', role: 'librarian', email: 'librarian@demo-library.com', password: 'Demo@12345' },
-  { label: 'Assistant Librarian', role: 'assistant_librarian', email: 'assistant@demo-library.com', password: 'Demo@12345' },
-  { label: 'Member', role: 'member', email: 'member@demo-library.com', password: 'Demo@12345' },
-  { label: 'Guest', role: 'guest', email: 'guest@demo-library.com', password: 'Demo@12345' }
+  { 
+    label: 'Super Admin (Root Authority)', 
+    role: 'super_admin', 
+    email: 'super_admin@demo-library.com', 
+    password: 'Demo@12345',
+    badge: 'Full Platform Access'
+  }
 ];
 
 export const USER_ROLES = [

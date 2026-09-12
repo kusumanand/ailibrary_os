@@ -1,5 +1,5 @@
 /**
- * Master Automated QA Test Runner for AI Library OS
+ * Master Automated QA Test Runner for LIBRARICORE
  * Executes all 7 test suites, reports detailed results, and computes pass rate.
  */
 const { pool, colors } = require('./test_helpers');
@@ -14,7 +14,7 @@ const suite07 = require('./07_user_journeys.test');
 
 async function runAllSuites() {
   console.log(`\n${colors.bright}${colors.magenta}╔══════════════════════════════════════════════════════════════════════════╗${colors.reset}`);
-  console.log(`${colors.bright}${colors.magenta}║       AI LIBRARY OS — MASTER PRODUCTION READINESS TEST SUITE             ║${colors.reset}`);
+  console.log(`${colors.bright}${colors.magenta}║       LIBRARICORE — MASTER PRODUCTION READINESS TEST SUITE               ║${colors.reset}`);
   console.log(`${colors.bright}${colors.magenta}╚══════════════════════════════════════════════════════════════════════════╝${colors.reset}\n`);
 
   const suites = [suite01, suite02, suite03, suite04, suite05, suite06, suite07];

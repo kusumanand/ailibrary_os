@@ -114,6 +114,7 @@ export default function BookCopyDrawer({
                     <tr>
                       <th className="p-2.5">Barcode</th>
                       <th className="p-2.5">Copy #</th>
+                      <th className="p-2.5">Branch</th>
                       <th className="p-2.5">Rack Location</th>
                       <th className="p-2.5">Condition</th>
                       <th className="p-2.5">Status</th>
@@ -125,6 +126,11 @@ export default function BookCopyDrawer({
                       <tr key={c.id}>
                         <td className="p-2.5 font-mono text-purple-600 dark:text-purple-400 font-bold">{c.barcode}</td>
                         <td className="p-2.5">Copy #{c.copyNumber || 1}</td>
+                        <td className="p-2.5 whitespace-nowrap">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40">
+                            🏢 {c.branchName || (c.branchId ? 'Assigned Branch' : 'Main Branch')}
+                          </span>
+                        </td>
                         <td className="p-2.5 text-slate-500">{c.rack || 'Unassigned'}</td>
                         <td className="p-2.5 capitalize">{c.condition || 'new'}</td>
                         <td className="p-2.5">

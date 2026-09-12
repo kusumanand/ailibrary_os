@@ -54,7 +54,7 @@ class CirculationRepository {
     const params = [tenantId];
     if (branchId) {
       params.push(branchId);
-      whereClause += ` AND cr.branch_id = $2`;
+      whereClause += ` AND (cr.branch_id = $2 OR cr.return_branch_id = $2)`;
     }
 
     const result = await pool.query(
@@ -62,6 +62,8 @@ class CirculationRepository {
          cr.id, b.title AS "bookTitle", bc.barcode, u.full_name AS "memberName",
          cr.member_id AS "memberId", cr.issued_at::date AS "issueDate",
          cr.due_date AS "dueDate", cr.returned_at::date AS "returnDate",
+         cr.branch_id AS "branchId", cr.branch_id AS "issueBranchId", brIssue.name AS "issueBranchName",
+         cr.return_branch_id AS "returnBranchId", brRet.name AS "returnBranchName",
          COALESCE(mp.fine_per_day, 2.00) AS "dailyFineRate",
          CASE
            WHEN cr.status = 'returned' THEN GREATEST(cr.fine_amount - cr.fine_paid, 0)
@@ -76,6 +78,8 @@ class CirculationRepository {
        JOIN book_copies bc ON bc.id = cr.copy_id
        JOIN books b ON b.id = bc.book_id
        JOIN users u ON u.id = cr.member_id
+       LEFT JOIN branches brIssue ON brIssue.id = cr.branch_id
+       LEFT JOIN branches brRet ON brRet.id = cr.return_branch_id
        LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
        ${whereClause}
        ORDER BY cr.issued_at DESC`,
@@ -98,6 +102,7 @@ class CirculationRepository {
          u.full_name AS "memberName", u.email AS "memberEmail", u.phone_number AS "memberPhone",
          cr.member_id AS "memberId", cr.issued_at::date AS "issueDate",
          cr.due_date AS "dueDate",
+         cr.branch_id AS "branchId", br.name AS "branchName",
          (CURRENT_DATE - cr.due_date) AS "overdueDays",
          (CURRENT_DATE - cr.due_date) * COALESCE(mp.fine_per_day, 2.00) AS "accruedFine",
          'overdue' AS status
@@ -105,6 +110,7 @@ class CirculationRepository {
        JOIN book_copies bc ON bc.id = cr.copy_id
        JOIN books b ON b.id = bc.book_id
        JOIN users u ON u.id = cr.member_id
+       LEFT JOIN branches br ON br.id = cr.branch_id
        LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
        ${whereClause}
        ORDER BY cr.due_date ASC`,

@@ -17,43 +17,44 @@ const securityFeatures = [
 
 export default function SecurityAndAnalytics() {
   return (
-    <section className="relative z-10 py-24 sm:py-28 px-4 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#070b18]/70 text-slate-900 dark:text-white overflow-hidden border-t border-b border-slate-200/80 dark:border-white/10 transition-colors duration-200">
+    <section className="relative z-10 py-16 sm:py-24 lg:py-28 px-4 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#070b18]/70 text-slate-900 dark:text-white overflow-hidden border-t border-b border-slate-200/80 dark:border-white/10 transition-colors duration-200">
       {/* Background glow accents */}
-      <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-purple-500/10 dark:bg-purple-600/10 rounded-full blur-[150px] pointer-events-none" />
-      <div className="absolute top-1/2 right-1/4 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-500/10 dark:bg-cyan-600/10 rounded-full blur-[150px] pointer-events-none" />
+      <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[350px] sm:w-[500px] h-[350px] sm:h-[500px] bg-purple-500/10 dark:bg-purple-600/10 rounded-full blur-[140px] sm:blur-[150px] pointer-events-none" />
+      <div className="absolute top-1/2 right-1/4 -translate-x-1/2 -translate-y-1/2 w-[350px] sm:w-[500px] h-[350px] sm:h-[500px] bg-cyan-500/10 dark:bg-cyan-600/10 rounded-full blur-[140px] sm:blur-[150px] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto">
-        <div className="grid lg:grid-cols-12 gap-8 sm:gap-10 items-stretch">
+        <div className="grid lg:grid-cols-12 gap-6 sm:gap-10 items-stretch">
 
           {/* ================= LEFT COLUMN: SECURITY COMPLIANCE ================= */}
-          <div className="lg:col-span-6 rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-6 sm:p-8 shadow-xl shadow-purple-500/5 dark:shadow-2xl flex flex-col justify-between">
+          <div className="lg:col-span-6 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-5 sm:p-8 shadow-xl shadow-purple-500/5 dark:shadow-2xl flex flex-col justify-between">
             <div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 dark:bg-[#0e122b]/90 border border-emerald-500/25 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold tracking-wide mb-4 shadow-sm backdrop-blur-md">
                 <ShieldCheck size={13} /> Enterprise Hardened
               </div>
 
-              <h3 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.2]">
+              <h3 className="text-xl sm:text-3xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.2]">
                 Your Data. Your Library. <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">Your Control.</span>
               </h3>
-              <p className="mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal">
+              <p className="mt-2 sm:mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal">
                 Enterprise-grade security architecture designed to safeguard institutional records, student privacy, and proprietary archives.
               </p>
 
               {/* 6 Security Grid Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-6">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 my-5 sm:my-6">
                 {securityFeatures.map((sec, i) => {
                   const Icon = sec.icon;
                   return (
                     <div
                       key={i}
-                      className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-[#080d1e]/80 hover:border-emerald-400/60 dark:hover:border-emerald-400/50 hover:bg-white dark:hover:bg-[#111a35] transition-all flex flex-col justify-between shadow-xs"
+                      className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-[#080d1e]/80 hover:border-emerald-400/60 dark:hover:border-emerald-400/50 hover:bg-white dark:hover:bg-[#111a35] transition-all flex flex-col justify-between shadow-xs"
                     >
-                      <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-white/5 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 shadow-xs">
-                        <Icon size={16} />
+                      <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-50 dark:bg-white/5 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1.5 sm:mb-2 shadow-xs">
+                        <Icon size={14} className="sm:hidden" />
+                        <Icon size={16} className="hidden sm:block" />
                       </div>
                       <div>
-                        <div className="text-xs font-extrabold text-slate-900 dark:text-white">{sec.label}</div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1 font-medium">{sec.title}</div>
+                        <div className="text-[11px] sm:text-xs font-extrabold text-slate-900 dark:text-white truncate">{sec.label}</div>
+                        <div className="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1 font-medium">{sec.title}</div>
                       </div>
                     </div>
                   );
@@ -61,16 +62,16 @@ export default function SecurityAndAnalytics() {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-              <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold">
-                <CheckCircle2 size={14} /> SOC2 Type II &amp; FERPA Ready
+            <div className="pt-3 sm:pt-4 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+              <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold text-[11px] sm:text-xs">
+                <CheckCircle2 size={13} /> SOC2 Type II &amp; FERPA Ready
               </span>
-              <span className="font-mono text-[11px] font-semibold">Zero Data Leaks</span>
+              <span className="font-mono text-[10px] sm:text-[11px] font-semibold">Zero Data Leaks</span>
             </div>
           </div>
 
           {/* ================= RIGHT COLUMN: ADVANCED ANALYTICS ================= */}
-          <div className="lg:col-span-6 rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-6 sm:p-8 shadow-xl shadow-purple-500/5 dark:shadow-2xl flex flex-col justify-between relative overflow-hidden">
+          <div className="lg:col-span-6 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/85 backdrop-blur-xl p-5 sm:p-8 shadow-xl shadow-purple-500/5 dark:shadow-2xl flex flex-col justify-between relative overflow-hidden">
             <div className="absolute top-0 right-0 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
 
             <div>
@@ -78,28 +79,28 @@ export default function SecurityAndAnalytics() {
                 <Activity size={13} /> Telemetry Stream
               </div>
 
-              <h3 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.2]">
+              <h3 className="text-xl sm:text-3xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.2]">
                 Powerful Analytics. <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">Smarter Decisions.</span>
               </h3>
-              <p className="mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal">
+              <p className="mt-2 sm:mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal">
                 Turn raw checkout telemetry into long-term institutional strategy with automated trend projections.
               </p>
 
               {/* Glowing SVG Wave Sparkline Chart */}
-              <div className="relative my-6 p-4 rounded-2xl bg-slate-100/90 dark:bg-[#080d1e] border border-slate-200 dark:border-white/10 overflow-hidden">
+              <div className="relative my-5 sm:my-6 p-3 sm:p-4 rounded-2xl bg-slate-100/90 dark:bg-[#080d1e] border border-slate-200 dark:border-white/10 overflow-hidden">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Circulation Velocity Over Time</span>
-                  <span className="text-[10px] font-mono text-cyan-700 dark:text-cyan-400 font-bold">LIVE TELEMETRY</span>
+                  <span className="text-[10px] sm:text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">Circulation Velocity</span>
+                  <span className="text-[9px] sm:text-[10px] font-mono text-cyan-700 dark:text-cyan-400 font-bold shrink-0">LIVE TELEMETRY</span>
                 </div>
 
-                <div className="h-32 w-full relative flex items-end">
+                <div className="h-24 sm:h-32 w-full relative flex items-end">
                   <svg className="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 400 120">
                     <defs>
-                      <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+                      <linearGradient id="areaGradient" x1="0%" y1="0%" x2="0%" y2="1">
                         <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.35" />
                         <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0.0" />
                       </linearGradient>
-                      <linearGradient id="lineGradient" x1="0" y1="0" x2="1" y2="0">
+                      <linearGradient id="lineGradient" x1="0%" y1="0%" x2="1" y2="0">
                         <stop offset="0%" stopColor="#8b5cf6" />
                         <stop offset="50%" stopColor="#38bdf8" />
                         <stop offset="100%" stopColor="#06b6d4" />
@@ -129,32 +130,38 @@ export default function SecurityAndAnalytics() {
               </div>
 
               {/* 3 Metric Summary Chips */}
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-2.5 rounded-2xl bg-slate-50/80 dark:bg-[#080d1e]/80 border border-slate-200/80 dark:border-white/10 shadow-xs">
-                  <div className="text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-0.5 font-mono">
-                    <TrendingUp size={13} /> +18.4%
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-center">
+                <div className="p-2 sm:p-2.5 rounded-xl sm:rounded-2xl bg-slate-50/80 dark:bg-[#080d1e]/80 border border-slate-200/80 dark:border-white/10 shadow-xs">
+                  <div className="text-[11px] sm:text-sm font-black text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-0.5 font-mono">
+                    <TrendingUp size={11} className="sm:hidden" />
+                    <TrendingUp size={13} className="hidden sm:block" />
+                    <span>+18.4%</span>
                   </div>
-                  <span className="text-[9px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium">Circulation Growth</span>
+                  <span className="text-[8px] sm:text-[9px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium truncate">Circulation</span>
                 </div>
 
-                <div className="p-2.5 rounded-2xl bg-slate-50/80 dark:bg-[#080d1e]/80 border border-slate-200/80 dark:border-white/10 shadow-xs">
-                  <div className="text-xs sm:text-sm font-black text-cyan-700 dark:text-cyan-400 flex items-center justify-center gap-0.5 font-mono">
-                    <Users size={13} /> +12.7%
+                <div className="p-2 sm:p-2.5 rounded-xl sm:rounded-2xl bg-slate-50/80 dark:bg-[#080d1e]/80 border border-slate-200/80 dark:border-white/10 shadow-xs">
+                  <div className="text-[11px] sm:text-sm font-black text-cyan-700 dark:text-cyan-400 flex items-center justify-center gap-0.5 font-mono">
+                    <Users size={11} className="sm:hidden" />
+                    <Users size={13} className="hidden sm:block" />
+                    <span>+12.7%</span>
                   </div>
-                  <span className="text-[9px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium">Membership Growth</span>
+                  <span className="text-[8px] sm:text-[9px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium truncate">Members</span>
                 </div>
 
-                <div className="p-2.5 rounded-2xl bg-slate-50/80 dark:bg-[#080d1e]/80 border border-slate-200/80 dark:border-white/10 shadow-xs">
-                  <div className="text-xs sm:text-sm font-black text-purple-700 dark:text-purple-400 flex items-center justify-center gap-0.5 font-mono">
-                    <Activity size={13} /> 94%
+                <div className="p-2 sm:p-2.5 rounded-xl sm:rounded-2xl bg-slate-50/80 dark:bg-[#080d1e]/80 border border-slate-200/80 dark:border-white/10 shadow-xs">
+                  <div className="text-[11px] sm:text-sm font-black text-purple-700 dark:text-purple-400 flex items-center justify-center gap-0.5 font-mono">
+                    <Activity size={11} className="sm:hidden" />
+                    <Activity size={13} className="hidden sm:block" />
+                    <span>94%</span>
                   </div>
-                  <span className="text-[9px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium">Collection Util</span>
+                  <span className="text-[8px] sm:text-[9px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium truncate">Collection</span>
                 </div>
               </div>
             </div>
 
-            <div className="pt-4 mt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-              <span>Predictive Models: <strong className="text-slate-900 dark:text-white font-bold">Auto-Recalibrating Daily</strong></span>
+            <div className="pt-3 sm:pt-4 mt-3 sm:mt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-[11px] sm:text-xs text-slate-600 dark:text-slate-400">
+              <span>Predictive Models: <strong className="text-slate-900 dark:text-white font-bold">Auto-Recalibrating</strong></span>
             </div>
           </div>
 

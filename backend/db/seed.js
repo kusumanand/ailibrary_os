@@ -138,29 +138,34 @@ async function seed() {
         tenantId = existing.rows[0].id;
       }
 
-      const branchResult = await client.query(
-        `INSERT INTO branches (tenant_id, name, code, address)
-         VALUES ($1, 'Main Branch', 'MAIN', 'Main library branch')
-         ON CONFLICT (tenant_id, code) DO NOTHING
+      // 1. Seed Main Branch
+      const mainResult = await client.query(
+        `INSERT INTO branches (tenant_id, name, code, address, is_active)
+         VALUES ($1, 'Main Branch', 'MAIN', 'Central Campus Main Library', true)
+         ON CONFLICT (tenant_id, code) DO UPDATE SET name = 'Main Branch', is_active = true
          RETURNING id`,
         [tenantId]
       );
+      const mainBranchId = mainResult.rows[0]?.id || (await client.query(`SELECT id FROM branches WHERE tenant_id = $1 AND code = 'MAIN'`, [tenantId])).rows[0].id;
 
-      let branchId;
-      if (branchResult.rows.length > 0) {
-        branchId = branchResult.rows[0].id;
-      } else {
-        const existingBranch = await client.query(`SELECT id FROM branches WHERE tenant_id = $1 AND code = 'MAIN'`, [tenantId]);
-        branchId = existingBranch.rows[0].id;
-      }
+      // 2. Seed Semi Branch
+      const semiResult = await client.query(
+        `INSERT INTO branches (tenant_id, name, code, address, is_active)
+         VALUES ($1, 'Semi Branch', 'SEMI', 'North Campus Semi Branch Annex', true)
+         ON CONFLICT (tenant_id, code) DO UPDATE SET name = 'Semi Branch', is_active = true
+         RETURNING id`,
+        [tenantId]
+      );
+      const semiBranchId = semiResult.rows[0]?.id || (await client.query(`SELECT id FROM branches WHERE tenant_id = $1 AND code = 'SEMI'`, [tenantId])).rows[0].id;
 
       for (const user of tenant.users) {
         const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+        const assignedBranchId = user.role === 'assistant_librarian' ? semiBranchId : mainBranchId;
         await client.query(
           `INSERT INTO users (tenant_id, branch_id, email, password_hash, full_name, role, is_active)
            VALUES ($1, $2, $3, $4, $5, $6, true)
-           ON CONFLICT (tenant_id, email) DO UPDATE SET is_active = true, password_hash = EXCLUDED.password_hash, role = EXCLUDED.role, full_name = EXCLUDED.full_name`,
-          [tenantId, branchId, user.email, passwordHash, user.fullName, user.role]
+           ON CONFLICT (tenant_id, email) DO UPDATE SET is_active = true, branch_id = $2, password_hash = EXCLUDED.password_hash, role = EXCLUDED.role, full_name = EXCLUDED.full_name`,
+          [tenantId, assignedBranchId, user.email, passwordHash, user.fullName, user.role]
         );
       }
 

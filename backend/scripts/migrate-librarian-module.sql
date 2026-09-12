@@ -1,4 +1,4 @@
--- AI Library OS: Librarian Module Enhancements & Indexes Migration
+-- LIBRARICORE: Librarian Module Enhancements & Indexes Migration
 
 -- 1. Branch-scoped performance indexes
 CREATE INDEX IF NOT EXISTS idx_circulation_branch_status ON circulation_records(tenant_id, branch_id, status);

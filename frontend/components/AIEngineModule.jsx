@@ -31,7 +31,7 @@ export default function AIEngineModule({ activeTenant }) {
   const [chatMessages, setChatMessages] = useState([
     {
       sender: 'ai',
-      text: 'Hello! I am your AI Library Assistant. Ask me anything about books in your catalog, request summaries, or ask for study flashcards!',
+      text: 'Hello! I am your LIBRARICORE AI Assistant. Ask me anything about books in your catalog, request summaries, or ask for study flashcards!',
       sources: []
     }
   ]);

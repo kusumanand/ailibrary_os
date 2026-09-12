@@ -6,7 +6,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/a
 
 function getAuth() {
   if (typeof window === 'undefined') return null;
-  const raw = localStorage.getItem('ailibrary_auth');
+  const raw = localStorage.getItem('libraricore_auth') || localStorage.getItem('ailibrary_auth');
   return raw ? JSON.parse(raw) : null;
 }
 
@@ -20,11 +20,29 @@ export function getAuthToken() {
   return auth?.tokens?.accessToken || auth?.token || auth?.accessToken || '';
 }
 
+export function isDemoTenantAdmin(user) {
+  if (!user) return false;
+  const role = (user.role || '').toLowerCase().trim();
+  const email = (user.email || '').toLowerCase().trim();
+  if (role !== 'tenant_admin') return false;
+  const DEMO_EMAILS = [
+    'admin.standard@demo-library.com',
+    'admin.basic@demo-library.com',
+    'admin.premium@demo-library.com'
+  ];
+  if (DEMO_EMAILS.includes(email)) return true;
+  if (email.endsWith('@demo-library.com') && (email.startsWith('admin.') || email.startsWith('admin@'))) return true;
+  return false;
+}
+
 export function saveAuth(user, tokens) {
-  localStorage.setItem('ailibrary_auth', JSON.stringify({ user, tokens }));
+  const data = JSON.stringify({ user, tokens });
+  localStorage.setItem('libraricore_auth', data);
+  localStorage.setItem('ailibrary_auth', data);
 }
 
 export function clearAuth() {
+  localStorage.removeItem('libraricore_auth');
   localStorage.removeItem('ailibrary_auth');
   currentActiveBranchId = '';
 }
@@ -56,12 +74,13 @@ export function setActiveBranchHeader(branchId) {
 }
 
 export function getActiveBranchHeader() {
-  if (currentActiveBranchId) return currentActiveBranchId;
+  if (currentActiveBranchId) return currentActiveBranchId === 'all' ? '' : currentActiveBranchId;
   if (typeof window !== 'undefined') {
     const user = getStoredUser();
     const tenantId = user?.tenant_id || user?.tenantId;
     const scopedKey = tenantId ? `ailibrary_active_branch_${tenantId}` : 'ailibrary_active_branch';
-    return localStorage.getItem(scopedKey) || localStorage.getItem('ailibrary_active_branch') || '';
+    const stored = localStorage.getItem(scopedKey) || localStorage.getItem('ailibrary_active_branch') || '';
+    return (stored && stored !== 'all') ? stored : '';
   }
   return '';
 }

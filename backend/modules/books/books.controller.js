@@ -13,7 +13,8 @@ const {
 class BooksController {
   async getDashboard(req, res) {
     try {
-      const branchId = req.query.branchId || req.branchId || null;
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
       const metrics = await booksService.getDashboardMetrics(req.tenantId, branchId);
       res.json(metrics);
     } catch (err) {
@@ -127,7 +128,8 @@ class BooksController {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
     const search = (req.query.search || req.query.q || '').trim();
     const category = (req.query.category || '').trim();
-    const branchId = (req.query.branchId || req.branchId || '').trim();
+    const rawBranch = req.query.branchId || req.branchId || '';
+    const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch.trim() : '';
 
     try {
       const catalog = await booksService.getBooksCatalog(req.tenantId, {

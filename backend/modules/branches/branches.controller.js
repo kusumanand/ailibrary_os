@@ -17,7 +17,9 @@ class BranchesController {
 
   async listTransfers(req, res) {
     try {
-      const transfers = await branchesService.listTransfers(req.tenantId);
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
+      const transfers = await branchesService.listTransfers(req.tenantId, branchId);
       res.json(transfers);
     } catch (err) {
       console.error('List transfers error:', err);
@@ -45,7 +47,13 @@ class BranchesController {
       if (result.error === 'COPY_NOT_FOUND') {
         return res.status(404).json({ error: 'Book copy not found' });
       }
+      if (result.error === 'COPY_NOT_TRANSFERRABLE') {
+        return res.status(400).json({ error: result.message });
+      }
       if (result.error === 'COPY_NOT_AVAILABLE') {
+        return res.status(409).json({ error: result.message });
+      }
+      if (result.error === 'DUPLICATE_ACTIVE_TRANSFER') {
         return res.status(409).json({ error: result.message });
       }
       if (result.error === 'SAME_BRANCH') {
@@ -72,10 +80,16 @@ class BranchesController {
       });
 
       if (result.error === 'INVALID_STATUS') {
-        return res.status(400).json({ error: 'Status must be one of: approved, in_transit, received, cancelled' });
+        return res.status(400).json({ error: 'Status must be one of: approved, in_transit, received, cancelled, rejected' });
       }
       if (result.error === 'NOT_FOUND') {
         return res.status(404).json({ error: 'Transfer record not found' });
+      }
+      if (result.error === 'TRANSFER_ALREADY_FINALIZED') {
+        return res.status(409).json({ error: result.message });
+      }
+      if (result.error === 'INVALID_STATE_TRANSITION') {
+        return res.status(400).json({ error: result.message });
       }
 
       res.json(result.data);

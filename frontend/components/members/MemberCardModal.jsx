@@ -13,7 +13,7 @@ export default function MemberCardModal({ member, activeTenant, onClose }) {
       <div className="w-full max-w-sm bg-white dark:bg-[#0b1120] rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-white/10 shadow-2xl text-center space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar my-auto">
         <div className="bg-gradient-to-br from-purple-600 via-indigo-700 to-indigo-900 rounded-2xl p-5 sm:p-6 border border-indigo-400/30 text-white shadow-xl">
           <div className="text-[10px] uppercase font-mono font-bold tracking-widest text-cyan-300">
-            {activeTenant?.name || 'AI Library OS'}
+            {activeTenant?.name || 'LIBRARICORE'}
           </div>
           <div className="text-xl font-extrabold mt-2 leading-tight">{member.name}</div>
           <div className="text-xs text-indigo-200 mt-0.5">{member.membershipPlan || 'Standard Member Pass'}</div>

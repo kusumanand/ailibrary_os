@@ -41,7 +41,7 @@ export default function SystemActivityFeed({ tenants = [], users = [] }) {
                   </div>
                   <div>
                     <h4 className="text-sm font-semibold text-white">{tenant.name}</h4>
-                    <p className="text-xs text-slate-400">{tenant.subdomain}.ailibrary.io</p>
+                    <p className="text-xs text-slate-400">{tenant.subdomain}.libraricore.io</p>
                   </div>
                 </div>
 

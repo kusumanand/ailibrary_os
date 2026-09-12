@@ -6,7 +6,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/a
 
 function getAuth() {
   if (typeof window === 'undefined') return null;
-  const raw = localStorage.getItem('ailibrary_auth');
+  const raw = localStorage.getItem('libraricore_auth') || localStorage.getItem('ailibrary_auth');
   return raw ? JSON.parse(raw) : null;
 }
 
@@ -21,10 +21,13 @@ export function getAuthToken() {
 }
 
 export function saveAuth(user, tokens) {
-  localStorage.setItem('ailibrary_auth', JSON.stringify({ user, tokens }));
+  const data = JSON.stringify({ user, tokens });
+  localStorage.setItem('libraricore_auth', data);
+  localStorage.setItem('ailibrary_auth', data);
 }
 
 export function clearAuth() {
+  localStorage.removeItem('libraricore_auth');
   localStorage.removeItem('ailibrary_auth');
 }
 

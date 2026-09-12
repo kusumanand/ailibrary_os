@@ -12,7 +12,8 @@ const {
 class MembersController {
   async getDashboard(req, res) {
     try {
-      const branchId = req.query.branchId || req.branchId || null;
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
       const stats = await membersService.getDashboardMetrics(req.tenantId, branchId);
       res.json(stats);
     } catch (err) {
@@ -66,7 +67,8 @@ class MembersController {
     const search = (req.query.search || req.query.q || '').trim();
     const statusFilter = (req.query.status || '').trim();
     const planFilter = (req.query.planId || '').trim();
-    const branchFilter = (req.query.branchId || req.branchId || '').trim();
+    const rawBranch = req.query.branchId || req.branchId || '';
+    const branchFilter = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch.trim() : '';
 
     try {
       const result = await membersService.listMembers(req.tenantId, {

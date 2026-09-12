@@ -13,7 +13,7 @@ function userHasPermission(req, permission) {
  */
 class ReservationsController {
   async createReservation(req, res) {
-    const { bookId, memberId } = req.body;
+    const { bookId, memberId, pickupBranchId, copyId } = req.body;
     const isSelfService = req.user.role === 'member';
     const requiredPermission = isSelfService ? 'BOOK_RESERVE' : 'RESERVATION_MANAGE';
 
@@ -33,7 +33,7 @@ class ReservationsController {
       const result = await reservationsService.createReservation(
         req.tenantId,
         req.user.userId,
-        { bookId, memberId: targetMemberId },
+        { bookId, memberId: targetMemberId, pickupBranchId: pickupBranchId || req.branchId || null, copyId: copyId || null },
         req.ip
       );
 

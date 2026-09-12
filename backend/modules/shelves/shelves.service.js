@@ -259,6 +259,14 @@ class ShelvesService {
         return { error: 'SHELF_NOT_FOUND' };
       }
 
+      if (copy.branch_id && copy.branch_id !== targetShelf.branch_id) {
+        await client.query('ROLLBACK');
+        return {
+          error: 'CROSS_BRANCH_SHELF_MISMATCH',
+          message: 'Cannot place a book copy onto a shelf belonging to a different branch. Initiate an inter-branch transfer first.'
+        };
+      }
+
       if (targetShelf.status === 'inactive') {
         await client.query('ROLLBACK');
         return {

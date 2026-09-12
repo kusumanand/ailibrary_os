@@ -77,7 +77,7 @@ export default function MemberProfileDrawer({
                     onClick={() => { onClose(); onOpenCommModal(member); }}
                     className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm"
                   >
-                    Send Email / SMS
+                    Send Email / WhatsApp
                   </button>
                 )}
                 <button

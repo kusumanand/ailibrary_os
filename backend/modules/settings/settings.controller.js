@@ -1,5 +1,25 @@
 const { z } = require('zod');
 const settingsService = require('./settings.service');
+const integrationsService = require('./integrations.service');
+
+const customIntegrationCreateSchema = z.object({
+  name: z.string().min(1, 'Integration name is required').max(150),
+  type: z.enum(['whatsapp', 'sms', 'email', 'payment', 'ai', 'webhook']),
+  provider: z.string().min(1, 'Provider is required').max(50),
+  endpointUrl: z.string().url('Invalid endpoint URL').optional().nullable().or(z.literal('')),
+  config: z.record(z.any()).optional().default({}),
+  credentials: z.record(z.any()).optional().default({}),
+  isEnabled: z.boolean().optional().default(true)
+});
+
+const customIntegrationUpdateSchema = z.object({
+  name: z.string().min(1).max(150).optional(),
+  provider: z.string().min(1).max(50).optional(),
+  endpointUrl: z.string().url().optional().nullable().or(z.literal('')),
+  config: z.record(z.any()).optional(),
+  credentials: z.record(z.any()).optional(),
+  isEnabled: z.boolean().optional()
+});
 
 const settingsUpdateSchema = z.object({
   // General Profile
@@ -268,6 +288,137 @@ class SettingsController {
       res.json(backup);
     } catch (err) {
       res.status(500).json({ error: 'Failed generating backup export' });
+    }
+  }
+
+  // ================= Custom Tenant Integrations =================
+  async getCustomIntegrations(req, res) {
+    try {
+      const list = await integrationsService.list(req.tenantId);
+      res.json(list);
+    } catch (err) {
+      console.error('Error fetching custom integrations:', err);
+      res.status(500).json({ error: 'Failed fetching custom integrations' });
+    }
+  }
+
+  async getCustomIntegrationById(req, res) {
+    try {
+      const result = await integrationsService.getById(req.tenantId, req.params.id);
+      if (result.error) {
+        return res.status(result.status || 404).json({ error: result.error });
+      }
+      res.json(result.data);
+    } catch (err) {
+      console.error('Error fetching integration:', err);
+      res.status(500).json({ error: 'Failed fetching integration details' });
+    }
+  }
+
+  async createCustomIntegration(req, res) {
+    const parsed = customIntegrationCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid integration parameters', details: parsed.error.flatten().fieldErrors });
+    }
+
+    try {
+      const result = await integrationsService.create(
+        req.tenantId,
+        req.user?.userId || req.user?.id || null,
+        parsed.data,
+        req.ip
+      );
+      if (result.error) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      res.status(201).json(result.data);
+    } catch (err) {
+      console.error('Error creating custom integration:', err);
+      res.status(400).json({ error: err.message || 'Failed creating custom integration' });
+    }
+  }
+
+  async updateCustomIntegration(req, res) {
+    const parsed = customIntegrationUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid integration parameters', details: parsed.error.flatten().fieldErrors });
+    }
+
+    try {
+      const result = await integrationsService.update(
+        req.tenantId,
+        req.user?.userId || req.user?.id || null,
+        req.params.id,
+        parsed.data,
+        req.ip
+      );
+      if (result.error) {
+        return res.status(result.status || 404).json({ error: result.error });
+      }
+      res.json(result.data);
+    } catch (err) {
+      console.error('Error updating custom integration:', err);
+      res.status(400).json({ error: err.message || 'Failed updating custom integration' });
+    }
+  }
+
+  async toggleCustomIntegration(req, res) {
+    const { isEnabled } = req.body;
+    if (typeof isEnabled !== 'boolean') {
+      return res.status(400).json({ error: 'isEnabled must be a boolean' });
+    }
+
+    try {
+      const result = await integrationsService.toggle(
+        req.tenantId,
+        req.user?.userId || req.user?.id || null,
+        req.params.id,
+        isEnabled,
+        req.ip
+      );
+      if (result.error) {
+        return res.status(result.status || 404).json({ error: result.error });
+      }
+      res.json(result.data);
+    } catch (err) {
+      console.error('Error toggling custom integration:', err);
+      res.status(500).json({ error: 'Failed toggling custom integration' });
+    }
+  }
+
+  async deleteCustomIntegration(req, res) {
+    try {
+      const result = await integrationsService.delete(
+        req.tenantId,
+        req.user?.userId || req.user?.id || null,
+        req.params.id,
+        req.ip
+      );
+      if (result.error) {
+        return res.status(result.status || 404).json({ error: result.error });
+      }
+      res.json(result);
+    } catch (err) {
+      console.error('Error deleting custom integration:', err);
+      res.status(500).json({ error: 'Failed deleting custom integration' });
+    }
+  }
+
+  async testCustomIntegration(req, res) {
+    try {
+      const result = await integrationsService.testConnection(
+        req.tenantId,
+        req.user?.userId || req.user?.id || null,
+        req.params.id,
+        req.ip
+      );
+      if (result.error) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      res.json(result.data);
+    } catch (err) {
+      console.error('Error testing custom integration:', err);
+      res.status(500).json({ error: err.message || 'Failed testing connection' });
     }
   }
 }

@@ -20,6 +20,7 @@ export default function ActiveLoansTable({
               <th>Issued Book Title</th>
               <th>Barcode</th>
               <th>Member Name</th>
+              <th>Branch</th>
               <th>Issue Date</th>
               <th>Smart Due Date</th>
               <th>Fine Balance</th>
@@ -30,7 +31,7 @@ export default function ActiveLoansTable({
           <tbody>
             {loans.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-xs text-slate-400">
+                <td colSpan={9} className="py-8 text-center text-xs text-slate-400">
                   No active loan records currently logged.
                 </td>
               </tr>
@@ -44,6 +45,11 @@ export default function ActiveLoansTable({
                     </code>
                   </td>
                   <td className="whitespace-nowrap">{item.memberName}</td>
+                  <td className="whitespace-nowrap">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40">
+                      🏢 {item.issueBranchName || item.branchName || 'Main Branch'}
+                    </span>
+                  </td>
                   <td className="text-slate-500 text-xs whitespace-nowrap">{item.issueDate ? new Date(item.issueDate).toLocaleDateString() : ''}</td>
                   <td>
                     <span className={`flex items-center gap-1 font-semibold text-xs whitespace-nowrap ${item.status === 'overdue' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>

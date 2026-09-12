@@ -34,6 +34,7 @@ export default function Navigation({
   activeTab, 
   setActiveTab, 
   activeTenantTier, 
+  activeTenant,
   activeRole,
   mobileNavOpen,
   onCloseMobileNav
@@ -236,23 +237,38 @@ export default function Navigation({
 
   const renderNavContent = () => (
     <>
+      {/* Brand Header */}
+      <div className="flex items-center gap-2.5 px-1 py-1.5 mb-2 border-b border-[#1f2d4d]/80 pb-3 shrink-0">
+        <div className="w-9.5 h-9.5 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-purple-500/25 shrink-0">
+          <Layers size={18} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-black tracking-tight text-white flex items-center gap-2 leading-snug">
+            {normRole === 'librarian' ? 'LIBRARIAN' : normRole === 'assistant_librarian' ? 'ASSISTANT' : normRole === 'member' ? 'MEMBER PORTAL' : 'LIBRARICORE'}
+          </div>
+          <div className="text-[11px] font-semibold text-slate-400 truncate" title={activeTenant?.name || 'Dhaka University Library'}>
+            {activeTenant?.name || 'Dhaka University Library'}
+          </div>
+        </div>
+      </div>
+
       {/* Active Workspace Banner */}
-      <div className="p-3 mb-3 bg-slate-50 dark:bg-[#0d1326] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl flex flex-col gap-2 shadow-xs overflow-hidden">
+      <div className="p-3 mb-3 bg-[#0d152a] border border-[#1f2d4d] rounded-2xl flex flex-col gap-2 shadow-xs overflow-hidden shrink-0">
         <div className="flex items-center justify-between gap-1.5 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span className="text-[11px] font-extrabold text-slate-900 dark:text-white tracking-tight truncate" title={activeBranch?.name || 'All Branches Context'}>
+            <span className="text-[11px] font-extrabold text-white tracking-tight truncate" title={activeBranch?.name || 'All Branches Context'}>
               🏢 {activeBranch?.name || 'All Branches Context'}
             </span>
           </div>
-          <span className="text-[9px] font-mono font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-md border border-emerald-500/25 shrink-0 whitespace-nowrap">
+          <span className="text-[9px] font-mono font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 px-2 py-0.5 rounded-md border border-emerald-500/25 shrink-0 whitespace-nowrap">
             Active
           </span>
         </div>
 
-        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-t border-slate-200/60 dark:border-slate-800/60 pt-2 mt-0.5 min-w-0">
-          <span className="truncate pr-1">Role: <strong className="text-purple-700 dark:text-purple-400 capitalize">{normRole.replace(/_/g, ' ')}</strong></span>
-          <span className="font-mono text-[9px] font-extrabold text-purple-700 dark:text-purple-300 bg-purple-500/10 px-1.5 py-0.5 rounded border border-purple-500/20 uppercase shrink-0 whitespace-nowrap">
+        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400 border-t border-[#1f2d4d]/70 pt-2 mt-0.5 min-w-0">
+          <span className="truncate pr-1">Role: <strong className="text-purple-400 capitalize">{normRole.replace(/_/g, ' ')}</strong></span>
+          <span className="font-mono text-[9px] font-extrabold text-purple-300 bg-purple-500/15 px-1.5 py-0.5 rounded border border-purple-500/25 uppercase shrink-0 whitespace-nowrap">
             {activeTenantTier || 'basic'}
           </span>
         </div>
@@ -271,7 +287,7 @@ export default function Navigation({
 
           return (
             <div key={sec.title} className="space-y-1">
-              <div className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400 px-3.5 pt-3 pb-1.5">
+              <div className="text-[11px] font-black uppercase tracking-wide text-slate-400 px-3.5 pt-3 pb-1.5">
                 {sec.title}
               </div>
               {visibleItems.map((item) => {
@@ -289,29 +305,29 @@ export default function Navigation({
                     }}
                     className={`w-full relative flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs sm:text-[13px] transition-all duration-200 group cursor-pointer ${
                       isActive
-                        ? 'bg-purple-100/90 dark:bg-purple-950/60 text-black dark:text-white font-extrabold border-l-[3.5px] border-purple-600 dark:border-purple-500 shadow-sm'
-                        : 'bg-transparent text-black dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-purple-950/40 hover:text-black dark:hover:text-white font-bold'
+                        ? 'bg-purple-950/70 text-white font-extrabold border-l-[3.5px] border-purple-500 shadow-md'
+                        : 'bg-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white font-bold'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all ${
                         isActive
-                          ? 'bg-gradient-to-br from-purple-600 to-violet-600 text-white shadow-md shadow-purple-500/20'
-                          : 'bg-purple-50 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-800/30 text-purple-700 dark:text-purple-400 group-hover:bg-purple-100/90 dark:group-hover:bg-purple-900/40'
+                          ? 'bg-gradient-to-br from-purple-600 to-violet-600 text-white shadow-md shadow-purple-500/30'
+                          : 'bg-purple-950/40 border border-purple-800/40 text-purple-300 group-hover:bg-purple-900/50 group-hover:text-white'
                       }`}>
                         <Icon size={15} />
                       </div>
-                      <span className={`truncate tracking-tight ${isActive ? 'font-black text-black dark:text-white' : 'font-bold text-black dark:text-slate-200'}`}>
+                      <span className={`truncate tracking-tight ${isActive ? 'font-black text-white' : 'font-bold text-slate-300 group-hover:text-white'}`}>
                         {item.label}
                       </span>
                     </div>
 
                     {isLocked ? (
-                      <span className="flex items-center gap-1 text-[9px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded-md border border-amber-500/20 shrink-0">
+                      <span className="flex items-center gap-1 text-[9px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded-md border border-amber-500/20 shrink-0">
                         <Lock size={10} /> {access.requiredPlan}
                       </span>
                     ) : isActive ? (
-                      <ChevronRight size={16} className="text-purple-700 dark:text-purple-400 shrink-0 font-extrabold" />
+                      <ChevronRight size={16} className="text-purple-400 shrink-0 font-extrabold" />
                     ) : null}
                   </button>
                 );
@@ -322,10 +338,10 @@ export default function Navigation({
       </div>
 
       {/* Footer System Info */}
-      <div className="mt-auto pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-1 px-1">
-        <div className="flex items-center justify-between px-3.5 py-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-          <span className="font-bold text-slate-700 dark:text-slate-300">AI Library OS</span>
-          <span className="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 px-2 py-0.5 rounded-full text-purple-700 dark:text-purple-300 font-bold">v2.5.0</span>
+      <div className="mt-auto pt-3 border-t border-[#1f2d4d] space-y-1 px-1">
+        <div className="flex items-center justify-between px-3.5 py-1 text-[10px] text-slate-400 font-mono">
+          <span className="font-bold text-slate-300">LIBRARICORE</span>
+          <span className="bg-[#101935] border border-[#1f2d4d] px-2 py-0.5 rounded-full text-purple-300 font-bold">v2.5.0</span>
         </div>
       </div>
     </>
@@ -334,18 +350,18 @@ export default function Navigation({
   return (
     <>
       {/* Desktop Fixed Sidebar Matching Reference */}
-      <aside className="hidden lg:flex w-64 shrink-0 bg-[var(--bg-sidebar)] backdrop-blur-xl border-r border-slate-200/90 dark:border-slate-800/90 flex-col h-full px-3.5 py-4 space-y-2 overflow-y-auto custom-scrollbar">
+      <aside className="hidden lg:flex w-64 shrink-0 bg-[#090d1f] border-r border-[#1f2d4d]/90 flex-col h-full px-3.5 py-4 space-y-2 overflow-y-auto custom-scrollbar text-white">
         {renderNavContent()}
       </aside>
 
       {/* Mobile Drawer Overlay */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden bg-[#070913]/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-[280px] max-w-[80vw] bg-[var(--bg-sidebar)] backdrop-blur-xl border-r border-slate-200/90 dark:border-slate-800/90 flex flex-col h-full p-4 shadow-2xl">
-            <div className="flex justify-between items-center pb-3 mb-2 border-b border-slate-200 dark:border-[#26304a]">
-              <span className="font-extrabold text-sm text-slate-900 dark:text-white">Workspace Menu</span>
+        <div className="fixed inset-0 z-50 flex lg:hidden bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-[280px] max-w-[80vw] bg-[#090d1f] border-r border-[#1f2d4d] flex flex-col h-full p-4 shadow-2xl text-white">
+            <div className="flex justify-between items-center pb-3 mb-2 border-b border-[#1f2d4d]">
+              <span className="font-extrabold text-sm text-white">Workspace Menu</span>
               <button 
-                className="btn btn-secondary text-xs p-1.5 rounded-lg border-slate-200 dark:border-[#26304a] bg-white dark:bg-[#111a30] text-slate-700 dark:text-slate-300"
+                className="text-xs p-1.5 rounded-lg border border-[#1f2d4d] bg-[#101935] text-slate-300 hover:bg-[#172346] hover:text-white cursor-pointer transition-all"
                 onClick={onCloseMobileNav}
               >
                 <X size={16} />
