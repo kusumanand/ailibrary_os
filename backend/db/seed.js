@@ -219,7 +219,7 @@ async function seed() {
           `INSERT INTO events (tenant_id, branch_id, title, description, event_date, event_time, location, organizer, category, is_public)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)
            ON CONFLICT DO NOTHING`,
-          [tenantId, branchId, ev.title, ev.description, ev.date, ev.time, ev.location, ev.organizer, ev.category]
+          [tenantId, mainBranchId, ev.title, ev.description, ev.date, ev.time, ev.location, ev.organizer, ev.category]
         );
       }
 
