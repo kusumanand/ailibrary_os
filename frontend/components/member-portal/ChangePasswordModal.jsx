@@ -27,12 +27,13 @@ export default function ChangePasswordModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="change-password-form" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4 text-xs">
+        <form id="change-password-form" autoComplete="off" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4 text-xs">
           <div>
             <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Current Password *</label>
             <input
               type="password"
               required
+              autoComplete="current-password"
               value={passwordForm.currentPassword}
               onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
               className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white"
@@ -45,6 +46,7 @@ export default function ChangePasswordModal({
               type="password"
               required
               minLength={6}
+              autoComplete="new-password"
               value={passwordForm.newPassword}
               onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
               className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white"
@@ -57,6 +59,7 @@ export default function ChangePasswordModal({
               type="password"
               required
               minLength={6}
+              autoComplete="new-password"
               value={passwordForm.confirmPassword}
               onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
               className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white"

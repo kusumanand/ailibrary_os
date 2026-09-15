@@ -27,7 +27,7 @@ export default function SubmitReviewModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="submit-review-form" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4 text-xs">
+        <form id="submit-review-form" autoComplete="off" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4 text-xs">
           <p className="font-bold text-slate-800 dark:text-slate-200">{showReviewModal.title}</p>
 
           <div>

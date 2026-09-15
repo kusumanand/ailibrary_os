@@ -92,6 +92,7 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
     category: 'General',
     description: '',
     fileUrl: '',
+    storageKey: '',
     fileFormat: 'pdf',
     maxSeats: 5,
     leaseHours: 24,
@@ -267,6 +268,7 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
       category: 'General',
       description: '',
       fileUrl: '',
+      storageKey: '',
       fileFormat: 'pdf',
       maxSeats: 5,
       leaseHours: 24,
@@ -277,10 +279,40 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
     setFormError('');
   };
 
+  const resetLicenseForm = () => {
+    setLicenseForm({ digitalBookId: '', totalSeats: 5 });
+    setFormError('');
+  };
+
   // Add Digital Book Submit
   const handleAddSubmit = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     setFormError('');
+
+    if (!formData.title || !formData.title.trim()) {
+      setFormError('Publication Title is required.');
+      return;
+    }
+    if (!formData.author || !formData.author.trim()) {
+      setFormError('Author / Creator is required.');
+      return;
+    }
+    const hasAsset = Boolean(formData.fileUrl?.trim() || formData.storageKey?.trim());
+    if (!hasAsset) {
+      setFormError('Digital Asset is required: Please provide either a File URL or a Storage Key.');
+      return;
+    }
+    const seats = parseInt(formData.maxSeats, 10);
+    if (isNaN(seats) || seats < 1 || seats > 1000) {
+      setFormError('DRM Settings error: Max Concurrent Reader Seats must be between 1 and 1000.');
+      return;
+    }
+    const hours = parseInt(formData.leaseHours, 10);
+    if (isNaN(hours) || hours < 1 || hours > 720) {
+      setFormError('DRM Settings error: Lease Duration must be between 1 and 720 hours.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await digitalApi.createBook(formData);
@@ -304,7 +336,7 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
     try {
       await digitalApi.createLicense(licenseForm);
       setShowLicenseModal(false);
-      setLicenseForm({ digitalBookId: '', totalSeats: 5 });
+      resetLicenseForm();
       refreshAll();
       setSuccessMessage('Digital license seats allocated successfully.');
       setTimeout(() => setSuccessMessage(''), 4000);
@@ -706,7 +738,10 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
               Allocated Digital Publication Licenses
             </h3>
             <button
-              onClick={() => setShowLicenseModal(true)}
+              onClick={() => {
+                resetLicenseForm();
+                setShowLicenseModal(true);
+              }}
               className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-purple-600 text-white flex items-center gap-1.5"
             >
               <KeyRound size={13} /> Allocate Seats
@@ -830,10 +865,14 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
       {isStaff && (
         <UploadDigitalBookModal
           isOpen={showAddModal}
-          onClose={() => setShowAddModal(false)}
+          onClose={() => {
+            setShowAddModal(false);
+            resetFormData();
+          }}
           formData={formData}
           setFormData={setFormData}
           formError={formError}
+          setFormError={setFormError}
           isSubmitting={isSubmitting}
           onSubmit={handleAddSubmit}
         />
@@ -843,7 +882,10 @@ export default function DigitalLibrary({ activeTenant, books = [], user, activeR
       {isStaff && (
         <AddLicenseModal
           isOpen={showLicenseModal}
-          onClose={() => setShowLicenseModal(false)}
+          onClose={() => {
+            setShowLicenseModal(false);
+            resetLicenseForm();
+          }}
           digitalList={digitalList}
           licenseForm={licenseForm}
           setLicenseForm={setLicenseForm}

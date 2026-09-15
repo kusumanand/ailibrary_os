@@ -1,5 +1,5 @@
 'use client';
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { 
   BookOpen, 
   Users, 
@@ -41,6 +41,31 @@ export default function Navigation({
   onCloseMobileNav
 }) {
   const { activeBranch } = useBranch();
+  const desktopNavScrollRef = useRef(null);
+  const mobileNavScrollRef = useRef(null);
+
+  // Automatically scroll sidebar to active navigation item whenever route or tab changes
+  useEffect(() => {
+    const scrollToActive = () => {
+      const scrollContainers = [desktopNavScrollRef.current, mobileNavScrollRef.current].filter(Boolean);
+      
+      scrollContainers.forEach((container) => {
+        const activeBtn = container.querySelector('[data-active-nav="true"]');
+        if (activeBtn) {
+          activeBtn.scrollIntoView({
+            behavior: 'smooth',
+            block: 'nearest',
+            inline: 'nearest'
+          });
+        }
+      });
+    };
+
+    // Trigger immediate & delayed frames to handle modal and drawer mount transitions
+    const timer = setTimeout(scrollToActive, 60);
+    return () => clearTimeout(timer);
+  }, [activeTab, mobileNavOpen]);
+
   const normRole = (activeRole || 'tenant_admin').toLowerCase();
 
   let sections = [];
@@ -236,7 +261,7 @@ export default function Navigation({
     ];
   }
 
-  const renderNavContent = () => (
+  const renderNavContent = (isMobile = false) => (
     <>
       {/* Brand Header */}
       <div className="flex items-center gap-2.5 px-1 py-1.5 mb-2 border-b border-[#1f2d4d]/80 pb-3 shrink-0">
@@ -274,7 +299,10 @@ export default function Navigation({
       </div>
 
       {/* Navigation Sections */}
-      <div className="flex-1 overflow-y-auto pr-1 space-y-4 custom-scrollbar">
+      <div 
+        ref={isMobile ? mobileNavScrollRef : desktopNavScrollRef} 
+        className="flex-1 overflow-y-auto pr-1 space-y-4 custom-scrollbar"
+      >
         {sections.map((sec) => {
           const visibleItems = sec.items.filter((item) => {
             if (item.id === 'dashboard') return normRole !== 'guest';
@@ -293,11 +321,13 @@ export default function Navigation({
                 const Icon = item.icon;
                 const access = checkTabAccess(normRole, activeTenantTier, item.permission, item.feature);
                 const isLocked = !access.allowed && access.reason === 'FEATURE_NOT_AVAILABLE';
-                const isActive = activeTab === item.id;
+                const isActive = activeTab === item.id || (item.id === 'guest_management' && typeof activeTab === 'string' && (activeTab.startsWith('guest_') || activeTab === 'guests' || activeTab === 'guest-management'));
 
                 return (
                   <button
                     key={item.id}
+                    data-nav-id={item.id}
+                    data-active-nav={isActive ? 'true' : 'false'}
                     onClick={() => {
                       setActiveTab(item.id);
                       if (onCloseMobileNav) onCloseMobileNav();
@@ -337,7 +367,7 @@ export default function Navigation({
       </div>
 
       {/* Footer System Info */}
-      <div className="mt-auto pt-3 border-t border-[#1f2d4d] space-y-1 px-1">
+      <div className="mt-auto pt-3 border-t border-[#1f2d4d] space-y-1 px-1 shrink-0">
         <div className="flex items-center justify-between px-3.5 py-1 text-[10px] text-slate-400 font-mono">
           <span className="font-bold text-slate-300">LIBRARICORE</span>
           <span className="bg-[#101935] border border-[#1f2d4d] px-2 py-0.5 rounded-full text-purple-300 font-bold">v2.5.0</span>
@@ -349,15 +379,15 @@ export default function Navigation({
   return (
     <>
       {/* Desktop Fixed Sidebar Matching Reference */}
-      <aside className="hidden lg:flex w-64 shrink-0 bg-[#090d1f] border-r border-[#1f2d4d]/90 flex-col h-full px-3.5 py-4 space-y-2 overflow-y-auto custom-scrollbar text-white">
-        {renderNavContent()}
+      <aside className="hidden lg:flex w-64 shrink-0 bg-[#090d1f] border-r border-[#1f2d4d]/90 flex-col h-full px-3.5 py-4 space-y-2 overflow-hidden text-white">
+        {renderNavContent(false)}
       </aside>
 
       {/* Mobile Drawer Overlay */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="w-[280px] max-w-[80vw] bg-[#090d1f] border-r border-[#1f2d4d] flex flex-col h-full p-4 shadow-2xl text-white">
-            <div className="flex justify-between items-center pb-3 mb-2 border-b border-[#1f2d4d]">
+            <div className="flex justify-between items-center pb-3 mb-2 border-b border-[#1f2d4d] shrink-0">
               <span className="font-extrabold text-sm text-white">Workspace Menu</span>
               <button 
                 className="text-xs p-1.5 rounded-lg border border-[#1f2d4d] bg-[#101935] text-slate-300 hover:bg-[#172346] hover:text-white cursor-pointer transition-all"
@@ -366,7 +396,7 @@ export default function Navigation({
                 <X size={16} />
               </button>
             </div>
-            {renderNavContent()}
+            {renderNavContent(true)}
           </div>
           <div className="flex-1" onClick={onCloseMobileNav} />
         </div>

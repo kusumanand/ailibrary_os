@@ -213,6 +213,37 @@ class MemberPortalController {
       res.status(500).json({ error: 'Internal server error submitting review' });
     }
   }
+
+  async getRecommendations(req, res) {
+    try {
+      const data = await memberPortalService.getRecommendations(req.user.userId, req.tenantId);
+      res.json(data);
+    } catch (err) {
+      console.error('Get recommendations error:', err);
+      res.status(500).json({ error: 'Internal server error fetching recommendations' });
+    }
+  }
+
+  async getPreferences(req, res) {
+    try {
+      const prefs = await memberPortalService.getPreferences(req.user.userId, req.tenantId);
+      res.json(prefs);
+    } catch (err) {
+      console.error('Get preferences error:', err);
+      res.status(500).json({ error: 'Internal server error fetching notification preferences' });
+    }
+  }
+
+  async updatePreferences(req, res) {
+    try {
+      const updated = await memberPortalService.updatePreferences(req.user.userId, req.tenantId, req.body, req.ip);
+      res.json({ message: 'Notification preferences updated successfully', preferences: updated });
+    } catch (err) {
+      console.error('Update preferences error:', err);
+      res.status(500).json({ error: 'Internal server error updating notification preferences' });
+    }
+  }
 }
 
 module.exports = new MemberPortalController();
+

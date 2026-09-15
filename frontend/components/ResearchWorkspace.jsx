@@ -329,7 +329,7 @@ export default function ResearchWorkspace() {
 
           {savedBibliography.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-400 font-medium">
-              No saved citations in your current research session. Click "Save" on any generated citation to store it here.
+              No saved citations in your current research session. Click &quot;Save&quot; on any generated citation to store it here.
             </div>
           ) : (
             <div className="space-y-3">

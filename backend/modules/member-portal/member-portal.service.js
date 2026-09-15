@@ -166,6 +166,29 @@ class MemberPortalService {
   async submitBookReview(bookId, memberId, tenantId, data) {
     return memberPortalRepository.submitBookReview(bookId, memberId, tenantId, data);
   }
+
+  async getRecommendations(memberId, tenantId) {
+    return memberPortalRepository.getPersonalizedRecommendations(memberId, tenantId);
+  }
+
+  async getPreferences(memberId, tenantId) {
+    return memberPortalRepository.getPreferences(memberId, tenantId);
+  }
+
+  async updatePreferences(memberId, tenantId, preferences, ip) {
+    const updated = await memberPortalRepository.updatePreferences(memberId, tenantId, preferences);
+    await logAction({
+      tenantId,
+      userId: memberId,
+      action: 'MEMBER_PREFERENCES_UPDATE',
+      resourceType: 'notification_preferences',
+      resourceId: memberId,
+      details: preferences,
+      ipAddress: ip
+    });
+    return updated;
+  }
 }
 
 module.exports = new MemberPortalService();
+

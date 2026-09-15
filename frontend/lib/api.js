@@ -2,7 +2,8 @@
 // Reads the JWT stored at login and attaches it to every request.
 // Supports automatic token refresh when the access token expires.
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = rawApiUrl.replace(/\/+$/, '');
 
 function getAuth() {
   if (typeof window === 'undefined') return null;
@@ -99,23 +100,61 @@ async function request(path, options = {}, retry = true) {
     headers['X-Branch-Id'] = activeBranchId;
   }
 
-  const signal = options.signal || (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined);
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const isAuthEndpoint = normalizedPath.startsWith('/auth/login') || normalizedPath.startsWith('/auth/refresh') || normalizedPath.startsWith('/auth/register');
+  const timeoutMs = options.timeoutMs || (isAuthEndpoint ? 15000 : 30000);
+  const timeoutSignal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined;
+  const signal = options.signal || timeoutSignal;
+
   let res;
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, signal });
+    res = await fetch(`${API_BASE_URL}${normalizedPath}`, { ...options, headers, signal });
   } catch (err) {
-    if (err.name === 'TypeError' && (err.message.includes('fetch') || err.message.includes('NetworkError'))) {
+    if (
+      err.name === 'TimeoutError' ||
+      err.name === 'AbortError' ||
+      err.message?.toLowerCase().includes('timed out') ||
+      err.message?.toLowerCase().includes('timeout') ||
+      err.message?.toLowerCase().includes('aborted')
+    ) {
+      const timeoutErr = new Error('The request timed out. The server took too long to respond. Please check your network connection or verify the backend is running.');
+      timeoutErr.status = 408;
+      timeoutErr.code = 'TIMEOUT';
+      throw timeoutErr;
+    }
+    if (
+      err.name === 'TypeError' ||
+      err.message?.includes('fetch') ||
+      err.message?.includes('NetworkError') ||
+      err.message?.includes('Failed to fetch') ||
+      err.message?.includes('Network request failed')
+    ) {
       const netErr = new Error('Unable to connect to the library server. Please check if the backend is running.');
       netErr.status = 0;
+      netErr.code = 'NETWORK_ERROR';
       throw netErr;
     }
     throw err;
   }
+
   const contentType = res.headers.get('content-type') || '';
-  const body = contentType.includes('application/json') ? await res.json() : null;
+  let body = null;
+  if (contentType.includes('application/json')) {
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+  } else {
+    try {
+      const text = await res.text();
+      if (text) body = { error: text };
+    } catch {
+      body = null;
+    }
+  }
 
   // Never attempt token refresh on login or refresh endpoints themselves
-  const isAuthEndpoint = path.startsWith('/auth/login') || path.startsWith('/auth/refresh');
   const auth = getAuth();
 
   // Trigger refresh on 401 Unauthorized
@@ -140,7 +179,8 @@ async function request(path, options = {}, retry = true) {
       const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: auth.tokens.refreshToken })
+        body: JSON.stringify({ refreshToken: auth.tokens.refreshToken }),
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
       });
       const refreshBody = await refreshRes.json();
 
@@ -166,7 +206,22 @@ async function request(path, options = {}, retry = true) {
   }
 
   if (!res.ok) {
-    let message = body?.error || `Request failed with status ${res.status}`;
+    let message = body?.error || body?.message;
+    if (!message) {
+      if (res.status === 401) {
+        message = 'Invalid email or password.';
+      } else if (res.status === 403) {
+        message = 'Access denied. You do not have permission to access this resource.';
+      } else if (res.status === 404) {
+        message = 'The requested resource was not found.';
+      } else if (res.status === 429) {
+        message = 'Too many requests. Please wait a moment and try again.';
+      } else if (res.status >= 500) {
+        message = 'The library server encountered an error. Please try again shortly.';
+      } else {
+        message = `Request failed with status ${res.status}`;
+      }
+    }
     if (body?.details) {
       if (typeof body.details === 'object' && Object.keys(body.details).length > 0) {
         const detailMsgs = Object.entries(body.details)
@@ -185,6 +240,9 @@ async function request(path, options = {}, retry = true) {
     error.status = res.status;
     error.code = body?.code;
     error.details = body?.details;
+    error.userId = body?.userId;
+    error.tenantId = body?.tenantId;
+    error.subdomain = body?.subdomain;
     throw error;
   }
 
@@ -239,7 +297,7 @@ export async function logout() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: auth.tokens.refreshToken })
       });
-    } catch (e) {
+    } catch {
       // ignore — we clear local state regardless
     }
   }

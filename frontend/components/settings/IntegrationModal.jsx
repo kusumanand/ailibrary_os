@@ -187,7 +187,7 @@ export default function IntegrationModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form autoComplete="off" onSubmit={handleSubmit} className="space-y-5">
           {/* Integration Type Selector (only on create) */}
           {!editingIntegration && (
             <div>

@@ -36,7 +36,7 @@ export default function ShelfMoveCopyModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="shelf-move-form" onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
+        <form id="shelf-move-form" onSubmit={onSubmit} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-300 space-y-1">
             <p className="font-bold">{movingCopy.bookTitle}</p>
             <p className="font-mono text-purple-600 dark:text-purple-400">Barcode: {movingCopy.barcode}</p>

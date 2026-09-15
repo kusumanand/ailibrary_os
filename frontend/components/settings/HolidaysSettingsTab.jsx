@@ -41,7 +41,7 @@ export default function HolidaysSettingsTab({
       </div>
 
       {/* Add Holiday Form */}
-      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2 bg-slate-50 dark:bg-[#0b1329] p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+      <form autoComplete="off" onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2 bg-slate-50 dark:bg-[#0b1329] p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
         <input
           type="date"
           required

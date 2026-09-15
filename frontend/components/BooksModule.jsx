@@ -47,7 +47,8 @@ export default function BooksModule({
   activeTenantTier,
   activeRole,
   searchTerm = '',
-  branches: propBranches = []
+  branches: propBranches = [],
+  onNavigate = () => {}
 }) {
   const { activeBranchId, branches: ctxBranches } = useBranch();
   const [dashboardStats, setDashboardStats] = useState(null);
@@ -249,6 +250,30 @@ export default function BooksModule({
     setLookupResult(null);
   };
 
+  const resetAddCopyForm = (defaultBookId = '') => {
+    setAddCopyBookId(defaultBookId || '');
+    setAddCopyBranchId(activeBranchId || (branches[0]?.id || ''));
+    setAddCopyShelfId('');
+    setAddCopyRack('Floor 1 / Rack A-1 / Shelf 2');
+    setAddCopyCondition('new');
+    setAddCopyCount(1);
+    setAddCopyCustomBarcode('');
+    setAddCopyError('');
+  };
+
+  const resetCsvForm = () => {
+    setCsvFile(null);
+    setCsvRows([]);
+    setCsvError('');
+    setCsvResult(null);
+  };
+
+  const resetBarcodeForm = () => {
+    setSelectedCopyForBarcode(null);
+    setNewBarcodeVal('');
+    setReplaceBarcodeError('');
+  };
+
   // Pure External ISBN/Title Bibliographic Lookup (Google Books & Open Library ONLY)
   // NEVER searches or returns existing tenant account catalog records
   const handleIsbnLookup = async () => {
@@ -377,8 +402,8 @@ export default function BooksModule({
         const updated = await api.get(`/books/${addCopyBookId}`).catch(() => null);
         if (updated) setSelectedBook(updated);
       }
+      resetAddCopyForm();
       setShowAddCopyModal(false);
-      setAddCopyCustomBarcode('');
     } catch (err) {
       setAddCopyError(err.message || 'Failed to add physical copy');
     } finally {
@@ -747,7 +772,7 @@ export default function BooksModule({
         onClearFilters={() => { setSearchQuery(''); setSelectedBranch(''); setSelectedCategory(''); setSelectedAvailability(''); }}
         onOpenAddModal={() => { resetAddForm(); setShowAddModal(true); }}
         onSelectBook={(b) => { setSelectedBook(b); setDetailTab('info'); }}
-        onOpenAddCopy={(b) => { setAddCopyBookId(b.id); setShowAddCopyModal(true); setAddCopyError(''); }}
+        onOpenAddCopy={(b) => { resetAddCopyForm(b?.id); setShowAddCopyModal(true); }}
         onOpenPrint={handleOpenPrintModal}
         onOpenEdit={openEditModal}
         onArchive={handleArchiveBook}
@@ -845,10 +870,22 @@ export default function BooksModule({
         onSubmit={handleSaveEditBook}
       />
 
+      {/* Modal 3: Book Details & Physical Copies Drawer */}
+      <BookCopyDrawer
+        book={selectedBook}
+        onClose={() => setSelectedBook(null)}
+        canUpdate={canUpdate}
+        activeRole={activeRole}
+        activeTenant={activeTenant}
+        onOpenAddCopy={(bookId) => { resetAddCopyForm(bookId); setShowAddCopyModal(true); }}
+        onOpenReplaceBarcode={(copy) => { setSelectedCopyForBarcode(copy); setNewBarcodeVal(copy.barcode); setShowReplaceBarcodeModal(true); }}
+        onNavigate={onNavigate}
+      />
+
       {/* Modal 2: Add Physical Copy (Extracted for strict SRP) */}
       <BookAddCopyModal
         isOpen={showAddCopyModal}
-        onClose={() => setShowAddCopyModal(false)}
+        onClose={() => { resetAddCopyForm(); setShowAddCopyModal(false); }}
         books={books}
         branches={branches}
         availableShelves={availableShelves}
@@ -868,30 +905,20 @@ export default function BooksModule({
         onSubmit={handleAddCopySubmit}
       />
 
-      {/* Modal 3: Book Details & Physical Copies Drawer */}
-      <BookCopyDrawer
-        book={selectedBook}
-        onClose={() => setSelectedBook(null)}
-        canUpdate={canUpdate}
-        activeTenant={activeTenant}
-        onOpenAddCopy={(bookId) => { setAddCopyBookId(bookId); setShowAddCopyModal(true); }}
-        onOpenReplaceBarcode={(copy) => { setSelectedCopyForBarcode(copy); setNewBarcodeVal(copy.barcode); setShowReplaceBarcodeModal(true); }}
-      />
-
       {/* Modal 4: Replace Barcode */}
       {showReplaceBarcodeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
           <div className="w-full max-w-sm max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-[#111a30] border border-slate-200 dark:border-[#1e293b] rounded-2xl shadow-xl overflow-hidden">
             <div className="px-6 py-4 flex items-center justify-between border-b border-slate-100 dark:border-[#1e293b] shrink-0">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Barcode size={16} className="text-purple-600" /> Replace Barcode Tag
               </h2>
-              <button onClick={() => setShowReplaceBarcodeModal(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
+              <button onClick={() => { resetBarcodeForm(); setShowReplaceBarcodeModal(false); }} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
                 <X size={16} />
               </button>
             </div>
 
-            <form id="replace-barcode-form" onSubmit={handleReplaceBarcodeSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3">
+            <form id="replace-barcode-form" onSubmit={handleReplaceBarcodeSubmit} autoComplete="off" className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3">
               {replaceBarcodeError && (
                 <div className="p-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold">
                   {replaceBarcodeError}
@@ -905,6 +932,7 @@ export default function BooksModule({
                 <input
                   type="text"
                   required
+                  autoComplete="off"
                   className="input-field py-2 text-xs font-mono w-full"
                   placeholder="BAR-NEW-881920"
                   value={newBarcodeVal}
@@ -916,7 +944,7 @@ export default function BooksModule({
             <div className="px-6 py-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-[#1e293b] bg-slate-50 dark:bg-[#0b1329]/60 shrink-0">
               <button
                 type="button"
-                onClick={() => setShowReplaceBarcodeModal(false)}
+                onClick={() => { resetBarcodeForm(); setShowReplaceBarcodeModal(false); }}
                 className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
               >
                 Cancel
@@ -945,7 +973,7 @@ export default function BooksModule({
       {/* Modal 6: CSV Bulk Import */}
       <BookCsvImportModal
         isOpen={showCsvModal}
-        onClose={() => setShowCsvModal(false)}
+        onClose={() => { resetCsvForm(); setShowCsvModal(false); }}
         csvError={csvError}
         csvResult={csvResult}
         csvRows={csvRows}

@@ -180,6 +180,14 @@ export default function MembersModule({ activeTenant }) {
     }
   };
 
+  const resetMemberForm = () => {
+    setFormData({
+      name: '', email: '', password: '', phone: '', membershipPlanId: '', branchId: activeBranchId || '',
+      address: '', city: '', state: '', pincode: '', dateOfBirth: '', expiryDate: ''
+    });
+    setFormError('');
+  };
+
   // Create Member Submit
   const handleAddSubmit = async (e) => {
     e.preventDefault();
@@ -201,11 +209,8 @@ export default function MembersModule({ activeTenant }) {
         expiryDate: formData.expiryDate || null
       };
       await api.post('/members', payload);
+      resetMemberForm();
       setShowAddModal(false);
-      setFormData({
-        name: '', email: '', password: '', phone: '', membershipPlanId: '', branchId: '',
-        address: '', city: '', state: '', pincode: '', dateOfBirth: '', expiryDate: ''
-      });
       await loadOptionsAndStats();
       await loadMembers(1);
     } catch (err) {
@@ -389,8 +394,7 @@ export default function MembersModule({ activeTenant }) {
           </button>
           <button
             onClick={() => {
-              setFormData({ name: '', email: '', password: '', phone: '', membershipPlanId: '', branchId: '', address: '', city: '', state: '', pincode: '', dateOfBirth: '', expiryDate: '' });
-              setFormError('');
+              resetMemberForm();
               setShowAddModal(true);
             }}
             className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center gap-2 whitespace-nowrap"
@@ -586,7 +590,7 @@ export default function MembersModule({ activeTenant }) {
         plans={plans}
         branches={branches}
         isSubmitting={isSubmitting}
-        onClose={() => { setShowAddModal(false); setShowEditModal(null); }}
+        onClose={() => { resetMemberForm(); setShowAddModal(false); setShowEditModal(null); }}
         onSubmit={showAddModal ? handleAddSubmit : handleEditSubmit}
       />
 
@@ -597,7 +601,7 @@ export default function MembersModule({ activeTenant }) {
         setCsvText={setCsvText}
         importSummary={importSummary}
         isSubmitting={isSubmitting}
-        onClose={() => setShowImportModal(false)}
+        onClose={() => { setCsvText(''); setImportSummary(null); setFormError(''); setShowImportModal(false); }}
         onSubmit={handleBulkImportSubmit}
       />
 

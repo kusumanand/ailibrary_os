@@ -28,7 +28,7 @@ export default function MemberImportModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="import-form" onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0">
+        <form id="import-form" onSubmit={onSubmit} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0">
           <p className="text-xs text-slate-500">Paste CSV rows in the format: <code>Full Name, Email, Phone, Plan ID</code></p>
 
           <textarea

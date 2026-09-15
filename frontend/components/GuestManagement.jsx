@@ -215,31 +215,55 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
     }
   };
 
+  const resetGuestForm = () => {
+    setForm({
+      fullName: '',
+      email: '',
+      phone: '',
+      guestType: 'general',
+      institution: '',
+      purposeOfVisit: '',
+      permittedAreas: ['reading_room'],
+      identificationType: 'government_id',
+      identificationNumber: '',
+      validHours: '24',
+      branchId: activeBranchId || ''
+    });
+  };
+
   const handleAddGuest = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
+
+    const idNumber = (form.identificationNumber || form.governmentId || '').trim();
+    if (!idNumber) {
+      alert('Government ID is required for visitor registration.');
+      return;
+    }
+
+    if (form.phone && form.phone.trim().length > 0) {
+      const cleanPhone = form.phone.trim().replace(/\D/g, '');
+      if (cleanPhone.length !== 10) {
+        alert('Phone Number must be exactly 10 digits (0–9).');
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
+      const cleanPhone = form.phone ? form.phone.trim().replace(/\D/g, '').slice(0, 10) : '';
       const payload = {
         ...form,
+        identificationNumber: idNumber,
+        governmentId: idNumber,
+        identificationType: form.identificationType || 'government_id',
+        phone: cleanPhone || null,
         branchId: form.branchId || activeBranchId || null
       };
       await api.post('/guests', payload);
       setShowAddModal(false);
       setActionSuccess('Guest registered successfully!');
       setTimeout(() => setActionSuccess(''), 3000);
-      setForm({
-        fullName: '',
-        email: '',
-        phone: '',
-        guestType: 'general',
-        institution: '',
-        purposeOfVisit: '',
-        permittedAreas: ['reading_room'],
-        identificationType: 'government_id',
-        identificationNumber: '',
-        validHours: '24',
-        branchId: activeBranchId || ''
-      });
+      resetGuestForm();
       await loadData();
     } catch (err) {
       alert(err.message || 'Failed to register guest.');
@@ -327,7 +351,10 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
             </button>
           )}
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              resetGuestForm();
+              setShowAddModal(true);
+            }}
             className="btn btn-primary text-xs rounded-xl flex items-center gap-1.5 shadow-md"
           >
             <UserPlus size={14} /> + Register Walk-in
@@ -565,7 +592,10 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
         branches={branches}
         activeBranchId={activeBranchId}
         submitting={submitting}
-        onClose={() => setShowAddModal(false)}
+        onClose={() => {
+          setShowAddModal(false);
+          resetGuestForm();
+        }}
         onSubmit={handleAddGuest}
       />
 

@@ -197,7 +197,7 @@ export default function AIEngineModule({ activeTenant }) {
                 }}
                 className="text-[11px] px-3 py-1 rounded-full bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 font-semibold border border-purple-500/20 transition cursor-pointer"
               >
-                "{p}"
+                &quot;{p}&quot;
               </button>
             ))}
           </div>

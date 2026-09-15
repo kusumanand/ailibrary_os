@@ -23,7 +23,8 @@ import {
   Check,
   Clock,
   BookOpen,
-  DollarSign
+  DollarSign,
+  Zap
 } from 'lucide-react';
 import BrandLogo from '../../components/ui/BrandLogo';
 import { api, saveAuth } from '../../lib/api';

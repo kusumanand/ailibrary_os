@@ -36,16 +36,31 @@ class GuestService {
       guestType,
       institution,
       permittedAreas,
-      identificationType,
-      identificationNumber,
       branchId,
       validHours
     } = payload;
 
     const purposeOfVisit = payload.purposeOfVisit || payload.purpose;
+    const identificationNumber = (payload.identificationNumber || payload.governmentId || payload.government_id || payload.idNumber || '').trim();
+    const identificationType = (payload.identificationType || payload.idType || 'government_id').trim();
 
-    if (!fullName || !purposeOfVisit) {
-      throw { statusCode: 400, message: 'Full name and purpose of visit are required.' };
+    if (!fullName || !fullName.trim()) {
+      throw { statusCode: 400, message: 'Full name is required.' };
+    }
+
+    if (!purposeOfVisit || !purposeOfVisit.trim()) {
+      throw { statusCode: 400, message: 'Purpose of visit is required.' };
+    }
+
+    if (!identificationNumber) {
+      throw { statusCode: 400, message: 'Government ID is required for walk-in visitor registration.' };
+    }
+
+    if (phone !== undefined && phone !== null && String(phone).trim() !== '') {
+      const cleanPhone = String(phone).trim();
+      if (!/^\d{10}$/.test(cleanPhone)) {
+        throw { statusCode: 400, message: 'Invalid phone number: Must be exactly 10 digits (0–9) with no alphabets or special characters.' };
+      }
     }
 
     const guestCode = `GST-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -95,6 +110,13 @@ class GuestService {
   }
 
   async updateProfile(id, tenantId, userId, payload) {
+    if (payload.phone !== undefined && payload.phone !== null && String(payload.phone).trim() !== '') {
+      const cleanPhone = String(payload.phone).trim();
+      if (!/^\d{10}$/.test(cleanPhone)) {
+        throw { statusCode: 400, message: 'Invalid phone number: Must be exactly 10 digits (0–9) with no alphabets or special characters.' };
+      }
+    }
+
     const guest = await guestRepo.updateVisitorProfile(id, tenantId, payload);
     if (!guest) {
       throw { statusCode: 404, message: 'Guest not found' };

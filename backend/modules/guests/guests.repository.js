@@ -169,7 +169,16 @@ class GuestRepository {
     };
   }
 
-  async updateVisitorProfile(id, tenantId, { fullName, email, phone, guestType, institution, purposeOfVisit }) {
+  async updateVisitorProfile(id, tenantId, payload) {
+    const fullName = payload.fullName || null;
+    const email = payload.email || null;
+    const phone = payload.phone || null;
+    const guestType = payload.guestType || null;
+    const institution = payload.institution || null;
+    const purposeOfVisit = payload.purposeOfVisit || null;
+    const identificationType = payload.identificationType || null;
+    const identificationNumber = payload.identificationNumber || payload.governmentId || payload.government_id || null;
+
     const res = await pool.query(
       `UPDATE guest_visitors
        SET full_name = COALESCE($1, full_name),
@@ -178,10 +187,12 @@ class GuestRepository {
            guest_type = COALESCE($4, guest_type),
            institution = COALESCE($5, institution),
            purpose_of_visit = COALESCE($6, purpose_of_visit),
+           identification_type = COALESCE($7, identification_type),
+           identification_number = COALESCE($8, identification_number),
            updated_at = NOW()
-       WHERE id = $7 AND tenant_id = $8
+       WHERE id = $9 AND tenant_id = $10
        RETURNING *`,
-      [fullName, email, phone, guestType, institution, purposeOfVisit, id, tenantId]
+      [fullName, email, phone, guestType, institution, purposeOfVisit, identificationType, identificationNumber, id, tenantId]
     );
     return res.rows[0] || null;
   }

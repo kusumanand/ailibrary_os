@@ -112,7 +112,7 @@ export default function MemberFormModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="member-form" onSubmit={handleFormSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0">
+        <form id="member-form" onSubmit={handleFormSubmit} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0">
           {formError && (
             <div className="p-3.5 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/80 flex items-start gap-2.5">
               <AlertCircle size={16} className="shrink-0 mt-0.5" />
@@ -129,6 +129,7 @@ export default function MemberFormModal({
               <input
                 type="text"
                 required
+                autoComplete="off"
                 value={formData.name || ''}
                 onChange={(e) => handleChange('name', e.target.value)}
                 onBlur={() => handleBlur('name')}
@@ -148,6 +149,7 @@ export default function MemberFormModal({
               <input
                 type="email"
                 required
+                autoComplete="off"
                 value={formData.email || ''}
                 onChange={(e) => handleChange('email', e.target.value)}
                 onBlur={() => handleBlur('email')}
@@ -165,6 +167,7 @@ export default function MemberFormModal({
               <input
                 type="tel"
                 maxLength={10}
+                autoComplete="off"
                 value={formData.phone || ''}
                 onChange={(e) => {
                   const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
@@ -219,6 +222,7 @@ export default function MemberFormModal({
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required={!isEdit}
+                  autoComplete="new-password"
                   value={formData.password || ''}
                   onChange={(e) => handleChange('password', e.target.value)}
                   onBlur={() => handleBlur('password')}

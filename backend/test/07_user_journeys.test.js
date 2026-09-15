@@ -185,7 +185,8 @@ suite.test('Journey 7: Guest Visitor Self Check-In', async () => {
     body: {
       fullName: 'Visitor Robert Vance',
       email: `visitor_${Date.now()}@openresearch.org`,
-      purpose: 'Public Science Fair'
+      purpose: 'Public Science Fair',
+      governmentId: 'GOV-QA-8822'
     }
   });
   assert(guestRes.status === 200 || guestRes.status === 201, `Guest registration failed: ${JSON.stringify(guestRes.body)}`);

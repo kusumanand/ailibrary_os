@@ -62,7 +62,23 @@ class DigitalController {
   }
 
   async createBook(req, res) {
-    const { title, author, isbn, category, description, fileUrl, fileFormat, maxSeats, leaseHours, allowDownload, allowPrint, allowCopy, maxDevicesPerUser } = req.body;
+    const {
+      title,
+      author,
+      isbn,
+      category,
+      description,
+      fileUrl,
+      storageKey,
+      fileFormat,
+      maxSeats,
+      leaseHours,
+      allowDownload,
+      allowPrint,
+      allowCopy,
+      maxDevicesPerUser
+    } = req.body;
+
     if (!title || typeof title !== 'string' || !title.trim()) {
       return res.status(400).json({ error: 'Valid title is required' });
     }
@@ -70,8 +86,40 @@ class DigitalController {
       return res.status(400).json({ error: 'Valid author is required' });
     }
 
-    const seats = maxSeats ? parseInt(maxSeats, 10) : 5;
-    const hours = leaseHours ? parseInt(leaseHours, 10) : 24;
+    const cleanFileUrl = typeof fileUrl === 'string' ? fileUrl.trim() : '';
+    const cleanStorageKey = typeof storageKey === 'string' ? storageKey.trim() : '';
+    const effectiveAsset = cleanFileUrl || cleanStorageKey;
+
+    if (!effectiveAsset) {
+      return res.status(400).json({
+        error: 'Digital Asset is required: Please provide either a File URL or a Storage Key'
+      });
+    }
+
+    if (maxSeats === undefined || maxSeats === null || maxSeats === '') {
+      return res.status(400).json({
+        error: 'DRM Settings error: maxSeats (concurrent reader seats) is required'
+      });
+    }
+    const seats = parseInt(maxSeats, 10);
+    if (isNaN(seats) || seats < 1 || seats > 1000) {
+      return res.status(400).json({
+        error: 'DRM Settings error: maxSeats must be an integer between 1 and 1000'
+      });
+    }
+
+    if (leaseHours === undefined || leaseHours === null || leaseHours === '') {
+      return res.status(400).json({
+        error: 'DRM Settings error: leaseHours is required'
+      });
+    }
+    const hours = parseInt(leaseHours, 10);
+    if (isNaN(hours) || hours < 1 || hours > 720) {
+      return res.status(400).json({
+        error: 'DRM Settings error: leaseHours must be an integer between 1 and 720'
+      });
+    }
+
     const devices = maxDevicesPerUser ? parseInt(maxDevicesPerUser, 10) : 3;
 
     try {
@@ -81,10 +129,11 @@ class DigitalController {
         isbn: isbn ? String(isbn).trim().slice(0, 50) : null,
         category: category ? String(category).trim().slice(0, 100) : 'General',
         description: description ? String(description).trim().slice(0, 2000) : null,
-        fileUrl,
-        fileFormat: ['pdf', 'epub', 'mobi', 'docx', 'audio', 'video', 'research_paper', 'dataset', 'interactive'].includes(fileFormat) ? fileFormat : 'pdf',
-        maxSeats: Math.max(1, Math.min(1000, seats)),
-        leaseHours: Math.max(1, Math.min(720, hours)),
+        fileUrl: effectiveAsset,
+        storageKey: cleanStorageKey || null,
+        fileFormat: ['pdf', 'epub', 'mobi', 'docx', 'audio', 'video', 'research_paper', 'dataset', 'interactive'].includes(fileFormat) ? fileFormat : (fileFormat ? String(fileFormat).trim().slice(0, 20) : 'pdf'),
+        maxSeats: seats,
+        leaseHours: hours,
         allowDownload: Boolean(allowDownload),
         allowPrint: Boolean(allowPrint),
         allowCopy: Boolean(allowCopy),

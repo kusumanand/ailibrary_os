@@ -121,29 +121,43 @@ export default function DashboardPage() {
     (async () => {
       try {
         const fetchSafe = (path) => api.get(path).catch(() => []);
+        const isMember = (storedUser.role || '').toLowerCase() === 'member';
 
-        const [booksData, membersData, circulationData, notificationsData, vendorsData, poData, auditData, staffData, branchesData] = await Promise.all([
-          fetchSafe('/books'),
-          fetchSafe('/members'),
-          fetchSafe('/circulation'),
-          fetchSafe('/notifications'),
-          fetchSafe('/erp/vendors'),
-          fetchSafe('/erp/purchase-orders'),
-          fetchSafe('/audit-logs'),
-          fetchSafe('/staff'),
-          fetchSafe('/branches')
-        ]);
-        setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
-        setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
-        setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
-        setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
-        setVendors(Array.isArray(vendorsData) ? vendorsData : (vendorsData?.data || []));
-        setPurchaseOrders(Array.isArray(poData) ? poData : (poData?.data || []));
-        setAuditLogs(Array.isArray(auditData) ? auditData : (auditData?.data || []));
-        setStaff(Array.isArray(staffData) ? staffData : (staffData?.data || []));
-        const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
-        setBranches(bList);
-        if (typeof setBranchesList === 'function') setBranchesList(bList);
+        if (isMember) {
+          const [booksData, notificationsData, branchesData] = await Promise.all([
+            fetchSafe('/books'),
+            fetchSafe('/notifications'),
+            fetchSafe('/branches')
+          ]);
+          setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
+          setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
+          const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
+          setBranches(bList);
+          if (typeof setBranchesList === 'function') setBranchesList(bList);
+        } else {
+          const [booksData, membersData, circulationData, notificationsData, vendorsData, poData, auditData, staffData, branchesData] = await Promise.all([
+            fetchSafe('/books'),
+            fetchSafe('/members'),
+            fetchSafe('/circulation'),
+            fetchSafe('/notifications'),
+            fetchSafe('/erp/vendors'),
+            fetchSafe('/erp/purchase-orders'),
+            fetchSafe('/audit-logs'),
+            fetchSafe('/staff'),
+            fetchSafe('/branches')
+          ]);
+          setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
+          setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
+          setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
+          setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
+          setVendors(Array.isArray(vendorsData) ? vendorsData : (vendorsData?.data || []));
+          setPurchaseOrders(Array.isArray(poData) ? poData : (poData?.data || []));
+          setAuditLogs(Array.isArray(auditData) ? auditData : (auditData?.data || []));
+          setStaff(Array.isArray(staffData) ? staffData : (staffData?.data || []));
+          const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
+          setBranches(bList);
+          if (typeof setBranchesList === 'function') setBranchesList(bList);
+        }
       } catch (err) {
         if (err.status === 401) {
           clearAuth();
@@ -167,7 +181,7 @@ export default function DashboardPage() {
   const tabConfig = TAB_CONFIGS[activeTab] || TAB_CONFIGS.books;
   const getRequiredPermission = () => {
     if ((activeRole || '').toLowerCase() === 'member') {
-      if (activeTab === 'dashboard' || activeTab === 'members') return 'MY_PROFILE';
+      if (['dashboard', 'members', 'profile', 'digital_pass', 'support', 'fines', 'wishlist', 'reservations', 'reading_history'].includes(activeTab)) return 'MY_PROFILE';
       if (activeTab === 'circulation') return 'MY_BORROWED_BOOKS';
       if (activeTab === 'books') return 'BOOK_VIEW';
       if (activeTab === 'digital_library') return 'DIGITAL_LIBRARY_VIEW';
@@ -188,9 +202,31 @@ export default function DashboardPage() {
   };
 
   const renderActiveModule = () => {
-    // If member role is active and viewing dashboard or members tab, render MemberPortal
-    if (activeRole === 'member' && (activeTab === 'dashboard' || activeTab === 'members')) {
-      return <MemberPortal activeTenant={activeTenant} user={user} onNavigate={setActiveTab} />;
+    // If member role is active and viewing any member-portal section, render MemberPortal with the correct initial tab
+    if (activeRole === 'member') {
+      const memberTabMap = {
+        dashboard: 'overview',
+        circulation: 'loans',
+        members: 'digital_pass',
+        reservations: 'reservations',
+        wishlist: 'wishlist',
+        fines: 'fines',
+        support: 'support',
+        profile: 'profile',
+        digital_pass: 'digital_pass',
+        reading_history: 'reading_history'
+      };
+
+      if (memberTabMap[activeTab]) {
+        return (
+          <MemberPortal
+            activeTenant={activeTenant}
+            user={user}
+            initialTab={memberTabMap[activeTab]}
+            onNavigate={setActiveTab}
+          />
+        );
+      }
     }
 
     if (activeTab === 'dashboard') {

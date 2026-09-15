@@ -37,7 +37,7 @@ export default function BranchFormModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="branch-form" onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
+        <form id="branch-form" onSubmit={onSubmit} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
           {formError && (
             <div className="p-3 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50">
               {formError}
@@ -50,6 +50,7 @@ export default function BranchFormModal({
               <input
                 type="text"
                 required
+                autoComplete="off"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder="City Central Branch"
@@ -61,6 +62,7 @@ export default function BranchFormModal({
               <input
                 type="text"
                 required
+                autoComplete="off"
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                 placeholder="BR-CITY01"

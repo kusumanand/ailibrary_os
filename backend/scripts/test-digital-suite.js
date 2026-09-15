@@ -73,7 +73,43 @@ async function runHardenedDigitalSuite() {
       statsRes.status === 200 && typeof statsRes.body?.totalDigitalBooks === 'number'
     );
 
-    // 3. Add a Protected Digital Publication with strict DRM rules & max 2 devices
+    // 3a. Rejection when Digital Asset (File URL & Storage Key) is missing
+    const missingAssetRes = await request(
+      'POST',
+      '/digital/books',
+      {
+        title: 'Missing Asset Book',
+        author: 'Unknown Author',
+        fileFormat: 'pdf',
+        maxSeats: 3,
+        leaseHours: 24
+      },
+      adminToken
+    );
+    assert(
+      'Test 3a: Block Publication Creation without File URL or Storage Key (400 Bad Request)',
+      missingAssetRes.status === 400 && missingAssetRes.body?.error?.includes('Digital Asset is required')
+    );
+
+    // 3b. Rejection when DRM Settings (maxSeats / leaseHours) are missing or invalid
+    const missingDrmRes = await request(
+      'POST',
+      '/digital/books',
+      {
+        title: 'Missing DRM Book',
+        author: 'Unknown Author',
+        fileUrl: 'https://storage.demo-library.internal/assets/doc.pdf',
+        fileFormat: 'pdf',
+        maxSeats: 0
+      },
+      adminToken
+    );
+    assert(
+      'Test 3b: Block Publication Creation without Valid DRM Seats (400 Bad Request)',
+      missingDrmRes.status === 400 && missingDrmRes.body?.error?.includes('DRM Settings error')
+    );
+
+    // 3c. Add a Protected Digital Publication with valid File URL & DRM rules
     const bookTitle = `Enterprise Hardened Architecture ${Date.now().toString().slice(-4)}`;
     const createRes = await request(
       'POST',
@@ -82,6 +118,7 @@ async function runHardenedDigitalSuite() {
         title: bookTitle,
         author: 'Dr. Martin Fowler',
         category: 'Software Engineering',
+        fileUrl: 'https://storage.demo-library.internal/assets/enterprise-arch.pdf',
         fileFormat: 'pdf',
         maxSeats: 3,
         leaseHours: 24,
@@ -94,8 +131,29 @@ async function runHardenedDigitalSuite() {
     );
     const digitalBookId = createRes.body?.id;
     assert(
-      'Test 3: Add Digital Publication Asset with DRM Rules & Device Constraints',
+      'Test 3c: Add Digital Publication Asset with File URL & DRM Rules',
       createRes.status === 201 && Boolean(digitalBookId)
+    );
+
+    // 3d. Add a Digital Publication with Storage Key
+    const storageKeyTitle = `Cloud Storage Asset ${Date.now().toString().slice(-4)}`;
+    const createStorageRes = await request(
+      'POST',
+      '/digital/books',
+      {
+        title: storageKeyTitle,
+        author: 'Cloud Architect',
+        category: 'Computer Science & IT',
+        storageKey: 's3://library-vault/books/cloud-storage-asset.pdf',
+        fileFormat: 'pdf',
+        maxSeats: 5,
+        leaseHours: 48
+      },
+      adminToken
+    );
+    assert(
+      'Test 3d: Add Digital Publication with Storage Key Reference',
+      createStorageRes.status === 201 && Boolean(createStorageRes.body?.id)
     );
 
     // 4. Allocate Digital License Seats

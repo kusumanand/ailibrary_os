@@ -102,7 +102,7 @@ export default function ErpPurchaseOrderModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="erp-po-form" onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
+        <form id="erp-po-form" onSubmit={onSubmit} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
           {/* Budget Commitment */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

@@ -197,6 +197,18 @@ export default function StaffModule({ currentUserId }) {
     }
   };
 
+  const resetStaffForm = () => {
+    setFormData({
+      name: '',
+      email: '',
+      password: '',
+      role: 'librarian',
+      branchId: activeBranchId || (branches[0]?.id || ''),
+      branchIds: activeBranchId ? [activeBranchId] : (branches[0]?.id ? [branches[0].id] : [])
+    });
+    setFormError('');
+  };
+
   // Invite Staff Submit
   const handleInviteSubmit = async (e) => {
     e.preventDefault();
@@ -206,14 +218,14 @@ export default function StaffModule({ currentUserId }) {
       await api.post('/staff/invite', {
         name: formData.name,
         email: formData.email,
+        phone: formData.phone,
         role: formData.role,
-        branchId: formData.branchId
+        branchId: formData.branchId || null
       });
+      resetStaffForm();
       setShowInviteModal(false);
-      setFormData({ name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: [] });
       await loadOptionsAndStats();
-      if (activeTab === 'invitations') loadInvitations();
-      alert(`Invitation token generated and sent to ${formData.email}!`);
+      await loadInvitations();
     } catch (err) {
       setFormError(err.message || 'Failed to send invitation');
     } finally {
@@ -228,8 +240,8 @@ export default function StaffModule({ currentUserId }) {
     setIsSubmitting(true);
     try {
       await api.post('/staff', formData);
+      resetStaffForm();
       setShowAddModal(false);
-      setFormData({ name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: [] });
       await loadOptionsAndStats();
       await loadStaff(1);
     } catch (err) {
@@ -454,8 +466,7 @@ export default function StaffModule({ currentUserId }) {
           </button>
           <button
             onClick={() => {
-              setFormData({ name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: [] });
-              setFormError('');
+              resetStaffForm();
               setShowInviteModal(true);
             }}
             className="px-3.5 py-2 rounded-xl text-xs font-bold bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-200 border border-purple-200 dark:border-purple-800/40 transition-all flex items-center gap-2"
@@ -464,8 +475,7 @@ export default function StaffModule({ currentUserId }) {
           </button>
           <button
             onClick={() => {
-              setFormData({ name: '', email: '', password: '', role: 'librarian', branchId: '', branchIds: [] });
-              setFormError('');
+              resetStaffForm();
               setShowAddModal(true);
             }}
             className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center gap-2"
@@ -587,7 +597,7 @@ export default function StaffModule({ currentUserId }) {
         staffRoles={STAFF_ROLES}
         branches={branches}
         isSubmitting={isSubmitting}
-        onClose={() => { setShowInviteModal(false); setShowAddModal(false); setFormError(''); }}
+        onClose={() => { resetStaffForm(); setShowInviteModal(false); setShowAddModal(false); }}
         onSubmit={showInviteModal ? handleInviteSubmit : handleAddSubmit}
       />
 

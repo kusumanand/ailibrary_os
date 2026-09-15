@@ -29,7 +29,7 @@ export default function MembershipPlanModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="membership-plan-form" onSubmit={onSave} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3.5 text-xs">
+        <form id="membership-plan-form" autoComplete="off" onSubmit={onSave} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3.5 text-xs">
           <div>
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Plan Name *</label>
             <input

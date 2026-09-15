@@ -11,6 +11,16 @@ export default function MemberCommModal({ isOpen, onClose, member, onSuccess }) 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  React.useEffect(() => {
+    if (isOpen) {
+      setChannel('email');
+      setSubject('Notice from Library Circulation Desk');
+      setMessage('');
+      setError('');
+      setSuccessMsg('');
+    }
+  }, [isOpen, member]);
+
   if (!isOpen || !member) return null;
 
   const handleSend = async (e) => {
@@ -68,7 +78,7 @@ export default function MemberCommModal({ isOpen, onClose, member, onSuccess }) 
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="comm-form" onSubmit={handleSend} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0">
+        <form id="comm-form" onSubmit={handleSend} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0">
           {error && (
             <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />

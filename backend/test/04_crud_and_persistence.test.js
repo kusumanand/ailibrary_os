@@ -203,9 +203,10 @@ suite.test('Guests: Visitor Registration and Visit Logging with DB Verification'
     body: {
       fullName: 'David Guest Researcher',
       email: guestEmail,
-      phone: '+1-555-4433',
+      phone: '9876543210',
       institution: 'State Research Institute',
-      purpose: 'Archive Thesis Research'
+      purpose: 'Archive Thesis Research',
+      governmentId: 'GOV-QA-8821'
     }
   });
   assert(guestRes.status === 200 || guestRes.status === 201, `Guest creation failed: ${JSON.stringify(guestRes.body)}`);

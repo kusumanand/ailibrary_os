@@ -27,7 +27,7 @@ export default function CreateSupportTicketModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="create-ticket-form" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4 text-xs">
+        <form id="create-ticket-form" autoComplete="off" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4 text-xs">
           <div>
             <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Issue Category *</label>
             <select
@@ -36,11 +36,13 @@ export default function CreateSupportTicketModal({
               className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white font-medium"
             >
               <option value="general">General Inquiry / Assistance</option>
+              <option value="loan_issue">Borrowing & Circulation Issue</option>
               <option value="lost_book">Report Lost Book Copy</option>
               <option value="damaged_book">Report Damaged Book Condition</option>
               <option value="fine_dispute">Fine Calculation Dispute</option>
               <option value="digital_drm">DRM Digital Reader License Issue</option>
-              <option value="membership_card">Membership Pass Replacement</option>
+              <option value="membership_card">Membership Pass Assistance</option>
+              <option value="book_recommendation">Recommend a Book / Resource</option>
             </select>
           </div>
 

@@ -73,6 +73,7 @@ export default function GuestDirectoryTable({
               <tr>
                 <th className="w-24">Guest Code</th>
                 <th>Visitor Name</th>
+                <th>Government ID</th>
                 <th>Contact</th>
                 <th>Type & Institution</th>
                 <th>Purpose</th>
@@ -84,7 +85,7 @@ export default function GuestDirectoryTable({
             <tbody>
               {visitors.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400 font-medium">
+                  <td colSpan={9} className="py-8 text-center text-slate-400 font-medium">
                     No guest visitors found matching your search.
                   </td>
                 </tr>
@@ -96,8 +97,13 @@ export default function GuestDirectoryTable({
                     </td>
                     <td>
                       <div className="font-bold text-slate-900 dark:text-white">{g.full_name}</div>
-                      <div className="text-[10px] text-slate-400">
-                        {g.identification_type}: {g.identification_number || 'N/A'}
+                    </td>
+                    <td>
+                      <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                        {g.identification_number || g.government_id || 'N/A'}
+                      </div>
+                      <div className="text-[10px] text-purple-600 dark:text-purple-400 capitalize font-medium">
+                        {g.identification_type ? g.identification_type.replace(/_/g, ' ') : 'Government ID'}
                       </div>
                     </td>
                     <td>

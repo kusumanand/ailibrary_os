@@ -11,13 +11,14 @@ const suite04 = require('./04_crud_and_persistence.test');
 const suite05 = require('./05_circulation_and_concurrency.test');
 const suite06 = require('./06_security_and_negative.test');
 const suite07 = require('./07_user_journeys.test');
+const suite08 = require('./08_member_portal.test');
 
 async function runAllSuites() {
   console.log(`\n${colors.bright}${colors.magenta}╔══════════════════════════════════════════════════════════════════════════╗${colors.reset}`);
   console.log(`${colors.bright}${colors.magenta}║       LIBRARICORE — MASTER PRODUCTION READINESS TEST SUITE               ║${colors.reset}`);
   console.log(`${colors.bright}${colors.magenta}╚══════════════════════════════════════════════════════════════════════════╝${colors.reset}\n`);
 
-  const suites = [suite01, suite02, suite03, suite04, suite05, suite06, suite07];
+  const suites = [suite01, suite02, suite03, suite04, suite05, suite06, suite07, suite08];
   const results = [];
 
   const globalStart = Date.now();

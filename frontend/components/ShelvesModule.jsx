@@ -137,6 +137,19 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
     setFormError('');
   };
 
+  const resetAddShelfForm = () => {
+    setFormBranchId(activeBranchId || (branches[0]?.id || ''));
+    setFormFloor('Ground Floor');
+    setFormSection('General Stack');
+    setFormRackNumber('Rack A-1');
+    setFormName('');
+    setFormCode('');
+    setFormCapacity(100);
+    setFormStatus('active');
+    setFormDescription('');
+    setFormError('');
+  };
+
   // Create Shelf
   const handleCreateShelf = async (e) => {
     e.preventDefault();
@@ -155,11 +168,8 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
         description: formDescription || null
       });
 
+      resetAddShelfForm();
       setShowAddModal(false);
-      setFormName('');
-      setFormCode('');
-      setFormCapacity(100);
-      setFormDescription('');
       await loadData();
     } catch (err) {
       setFormError(err.message || 'Failed to create shelf');
@@ -251,8 +261,8 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
       <ShelfMetricsCards
         canCreate={canCreate}
         onOpenAddModal={() => {
+          resetAddShelfForm();
           setShowAddModal(true);
-          setFormError('');
         }}
         totalShelvesCount={totalShelvesCount}
         activeShelvesCount={activeShelvesCount}
@@ -283,8 +293,8 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
         canUpdate={canUpdate}
         canDelete={canDelete}
         onOpenAddModal={() => {
+          resetAddShelfForm();
           setShowAddModal(true);
-          setFormError('');
         }}
         onViewShelf={handleViewShelf}
         onEditShelf={openEditShelfModal}
@@ -318,7 +328,7 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
         isSaving={isSaving}
         onAutoCodeGenerate={handleAutoCodeGenerate}
         onSubmit={handleCreateShelf}
-        onClose={() => setShowAddModal(false)}
+        onClose={() => { resetAddShelfForm(); setShowAddModal(false); }}
       />
 
       {/* Edit Shelf Modal */}
@@ -346,8 +356,9 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
         onClose={() => setSelectedShelf(null)}
         onStartMoveCopy={(copy) => {
           setMovingCopy(copy);
-          setShowMoveModal(true);
+          setTargetShelfId('');
           setMoveError('');
+          setShowMoveModal(true);
         }}
       />
 
@@ -361,7 +372,7 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
         moveError={moveError}
         isMoving={isMoving}
         onSubmit={handleMoveCopySubmit}
-        onClose={() => setShowMoveModal(false)}
+        onClose={() => { setMovingCopy(null); setTargetShelfId(''); setMoveError(''); setShowMoveModal(false); }}
       />
     </div>
   );

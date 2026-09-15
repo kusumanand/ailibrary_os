@@ -37,7 +37,7 @@ export default function StaffInviteModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="staff-invite-form" onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
+        <form id="staff-invite-form" onSubmit={onSubmit} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
           {formError && (
             <div className="p-3 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50">
               {formError}
@@ -50,6 +50,7 @@ export default function StaffInviteModal({
               <input
                 type="text"
                 required
+                autoComplete="off"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -60,6 +61,7 @@ export default function StaffInviteModal({
               <input
                 type="email"
                 required
+                autoComplete="off"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -69,6 +71,7 @@ export default function StaffInviteModal({
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
               <input
                 type="tel"
+                autoComplete="off"
                 placeholder="+1 (555) 000-0000"
                 value={formData.phone || ''}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -81,6 +84,7 @@ export default function StaffInviteModal({
                 <input
                   type="password"
                   required
+                  autoComplete="new-password"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"

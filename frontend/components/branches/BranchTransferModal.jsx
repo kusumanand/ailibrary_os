@@ -35,7 +35,7 @@ export default function BranchTransferModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="branch-transfer-form" onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
+        <form id="branch-transfer-form" onSubmit={onSubmit} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
           {formError && (
             <div className="p-3 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50">
               {formError}
@@ -48,6 +48,7 @@ export default function BranchTransferModal({
               <input
                 type="text"
                 required
+                autoComplete="off"
                 value={transferForm.copyBarcode}
                 onChange={(e) => setTransferForm({ ...transferForm, copyBarcode: e.target.value })}
                 placeholder="Scan or enter barcode (e.g. BAR-DEMO-2403)"

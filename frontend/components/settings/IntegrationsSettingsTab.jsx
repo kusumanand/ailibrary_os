@@ -156,7 +156,7 @@ export default function IntegrationsSettingsTab() {
               </h3>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Your organization's private API keys, SMTP credentials, WhatsApp tokens, and webhooks with AES-256-GCM encryption at rest.
+              Your organization&apos;s private API keys, SMTP credentials, WhatsApp tokens, and webhooks with AES-256-GCM encryption at rest.
             </p>
           </div>
 

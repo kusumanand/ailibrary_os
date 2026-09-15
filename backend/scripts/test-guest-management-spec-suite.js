@@ -55,18 +55,56 @@ async function runGuestTestSuite() {
   const metricsRes = await request('GET', '/guest-management/metrics', null, adminToken);
   test('GET /api/guest-management/metrics (Telemetry)', metricsRes.status === 200 && metricsRes.body.totalGuests !== undefined, JSON.stringify(metricsRes.body));
 
-  // 3. Register Walk-In Guest
+  // 3a. Rejection when Government ID is missing
+  const missingGovIdRes = await request('POST', '/guests', {
+    fullName: 'No Gov ID Visitor',
+    phone: '9876543210',
+    purposeOfVisit: 'Testing Gov ID requirement'
+  }, adminToken);
+  test('POST /api/guests (Reject when Government ID is missing)', missingGovIdRes.status === 400 && missingGovIdRes.body?.error?.includes('Government ID is required'), JSON.stringify(missingGovIdRes.body));
+
+  // 3b. Rejection when phone has letters or special characters
+  const invalidPhoneRes1 = await request('POST', '/guests', {
+    fullName: 'Invalid Phone Visitor',
+    identificationNumber: 'GOV-TEST-101',
+    phone: '987-abc-1234',
+    purposeOfVisit: 'Testing phone validation'
+  }, adminToken);
+  test('POST /api/guests (Reject letters/special chars in phone)', invalidPhoneRes1.status === 400 && invalidPhoneRes1.body?.error?.includes('10 digits'), JSON.stringify(invalidPhoneRes1.body));
+
+  // 3c. Rejection when phone has fewer than 10 digits
+  const invalidPhoneRes2 = await request('POST', '/guests', {
+    fullName: 'Incomplete Phone Visitor',
+    identificationNumber: 'GOV-TEST-102',
+    phone: '9876543',
+    purposeOfVisit: 'Testing phone validation'
+  }, adminToken);
+  test('POST /api/guests (Reject incomplete phone < 10 digits)', invalidPhoneRes2.status === 400 && invalidPhoneRes2.body?.error?.includes('10 digits'), JSON.stringify(invalidPhoneRes2.body));
+
+  // 3d. Rejection when phone has more than 10 digits
+  const invalidPhoneRes3 = await request('POST', '/guests', {
+    fullName: 'Too Long Phone Visitor',
+    identificationNumber: 'GOV-TEST-103',
+    phone: '9876543210123',
+    purposeOfVisit: 'Testing phone validation'
+  }, adminToken);
+  test('POST /api/guests (Reject phone > 10 digits)', invalidPhoneRes3.status === 400 && invalidPhoneRes3.body?.error?.includes('10 digits'), JSON.stringify(invalidPhoneRes3.body));
+
+  // 3e. Register Walk-In Guest with valid Government ID and 10-digit phone
   const uniqueCode = `test-guest-${Date.now()}`;
+  const testGovId = `GOV-${Math.floor(100000 + Math.random() * 900000)}`;
   const regRes = await request('POST', '/guests', {
     fullName: `Visitor ${uniqueCode}`,
     email: `${uniqueCode}@sample.org`,
-    phone: '+1 555 999 1122',
+    phone: '9876543210',
+    identificationType: 'national_id',
+    identificationNumber: testGovId,
     guestType: 'researcher',
     institution: 'Oxford Humanities Institute',
     purposeOfVisit: 'Archival manuscript consultation and AI catalog research',
     validHours: 48
   }, adminToken);
-  test('POST /api/guests (Register Walk-In Guest)', regRes.status === 201 && regRes.body?.guest?.id, JSON.stringify(regRes.body));
+  test('POST /api/guests (Register Walk-In Guest with Gov ID & 10-digit phone)', regRes.status === 201 && regRes.body?.guest?.id && regRes.body?.guest?.identification_number === testGovId, JSON.stringify(regRes.body));
   const guestId = regRes.body?.guest?.id;
 
   // 4. Search & Directory

@@ -1,4 +1,5 @@
-import React from 'react';
+'use client';
+import React, { useRef, useEffect } from 'react';
 import {
   LayoutDashboard,
   Building2,
@@ -25,6 +26,20 @@ export default function AdminSidebar({
   onSelectTab,
   metrics,
 }) {
+  const navContainerRef = useRef(null);
+
+  useEffect(() => {
+    if (!navContainerRef.current) return;
+    const activeBtn = navContainerRef.current.querySelector('[data-active-nav="true"]');
+    if (activeBtn) {
+      activeBtn.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'nearest'
+      });
+    }
+  }, [activeTab]);
+
   return (
     <aside className="w-64 shrink-0 bg-[#090d1f] border-r border-[#1f2d4d] p-4 flex flex-col justify-between hidden md:flex min-h-[calc(100vh-73px)] text-white">
       <div className="space-y-6">
@@ -34,7 +49,7 @@ export default function AdminSidebar({
           </p>
         </div>
 
-        <nav className="space-y-1">
+        <nav ref={navContainerRef} className="space-y-1 overflow-y-auto max-h-[calc(100vh-280px)] custom-scrollbar">
           {tabs.map((tab) => {
             const Icon = ICON_MAP[tab.icon] || LayoutDashboard;
             const isActive = activeTab === tab.id;
@@ -42,6 +57,8 @@ export default function AdminSidebar({
             return (
               <button
                 key={tab.id}
+                data-nav-id={tab.id}
+                data-active-nav={isActive ? 'true' : 'false'}
                 onClick={() => onSelectTab(tab.id)}
                 className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group cursor-pointer ${
                   isActive

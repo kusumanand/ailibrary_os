@@ -30,12 +30,13 @@ export default function ErpPublisherModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="erp-pub-form" onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
+        <form id="erp-pub-form" onSubmit={onSubmit} autoComplete="off" className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0 text-xs">
           <div>
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Publisher Name *</label>
             <input
               type="text"
               required
+              autoComplete="off"
               value={pubForm.name}
               onChange={(e) => setPubForm({ ...pubForm, name: e.target.value })}
               placeholder="Pearson Education"
@@ -47,6 +48,7 @@ export default function ErpPublisherModal({
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Contact Email</label>
             <input
               type="email"
+              autoComplete="off"
               value={pubForm.email}
               onChange={(e) => setPubForm({ ...pubForm, email: e.target.value })}
               placeholder="orders@pearson.com"

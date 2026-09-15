@@ -91,7 +91,8 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Branch-Id', 'X-Tenant-Id', 'x-branch-id', 'x-tenant-id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Branch-Id', 'X-Tenant-Id', 'X-Request-Id', 'x-branch-id', 'x-tenant-id', 'x-request-id'],
+  exposedHeaders: ['X-Request-Id']
 }));
 
 app.use(express.json());

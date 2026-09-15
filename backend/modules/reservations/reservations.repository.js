@@ -90,12 +90,13 @@ class ReservationsRepository {
   }
 
   async updateReservationStatus(id, tenantId, status) {
+    const isFulfilled = status === 'fulfilled';
     const result = await pool.query(
       `UPDATE reservations
-       SET status = $1, fulfilled_at = CASE WHEN $1 = 'fulfilled' THEN CURRENT_TIMESTAMP ELSE fulfilled_at END
-       WHERE id = $2 AND tenant_id = $3
+       SET status = $1, fulfilled_at = CASE WHEN $2::boolean = true THEN CURRENT_TIMESTAMP ELSE fulfilled_at END
+       WHERE id = $3 AND tenant_id = $4
        RETURNING id, status, fulfilled_at AS "fulfilledAt"`,
-      [status, id, tenantId]
+      [status, isFulfilled, id, tenantId]
     );
     return result.rows[0] || null;
   }

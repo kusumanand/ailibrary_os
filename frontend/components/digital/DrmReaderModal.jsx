@@ -744,7 +744,7 @@ export default function DrmReaderModal({
                             <span>{r.chapterTitle}</span>
                             <span className="font-mono">Page {r.pageNumber}</span>
                           </div>
-                          <p className="text-xs opacity-80 italic line-clamp-2">"{r.matchedSnippet}"</p>
+                          <p className="text-xs opacity-80 italic line-clamp-2">&quot;{r.matchedSnippet}&quot;</p>
                         </div>
                       ))}
                     </div>

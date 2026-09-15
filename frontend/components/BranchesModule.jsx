@@ -131,6 +131,27 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
     }
   };
 
+  const resetBranchForm = () => {
+    setFormData({
+      name: '',
+      code: '',
+      address: '',
+      contactPhone: '',
+      city: '',
+      state: '',
+      pincode: '',
+      branchType: 'academic',
+      managerId: '',
+      operatingHours: '09:00 AM - 06:00 PM'
+    });
+    setFormError('');
+  };
+
+  const resetTransferForm = () => {
+    setTransferForm({ copyBarcode: '', toBranchId: '', reason: '' });
+    setFormError('');
+  };
+
   // Create Branch Submit
   const handleAddSubmit = async (e) => {
     e.preventDefault();
@@ -138,19 +159,8 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
     setIsSubmitting(true);
     try {
       await api.post('/branches', formData);
+      resetBranchForm();
       setShowAddModal(false);
-      setFormData({
-        name: '',
-        code: '',
-        address: '',
-        contactPhone: '',
-        city: '',
-        state: '',
-        pincode: '',
-        branchType: 'academic',
-        managerId: '',
-        operatingHours: '09:00 AM - 06:00 PM'
-      });
       await loadOptionsAndStats();
       await loadBranches();
       if (refetchBranches) await refetchBranches();
@@ -202,8 +212,8 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
     setIsSubmitting(true);
     try {
       await api.post('/branches/transfers', transferForm);
+      resetTransferForm();
       setShowTransferModal(false);
-      setTransferForm({ copyBarcode: '', toBranchId: '', reason: '' });
       await loadOptionsAndStats();
       if (activeTab === 'transfers') loadTransfers();
       alert('Book copy transfer requested successfully!');
@@ -247,24 +257,11 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
         setActiveTab={setActiveTab}
         onExportCsv={handleExportCsv}
         onOpenTransferModal={() => {
-          setTransferForm({ copyBarcode: '', toBranchId: '', reason: '' });
-          setFormError('');
+          resetTransferForm();
           setShowTransferModal(true);
         }}
         onOpenAddModal={() => {
-          setFormData({
-            name: '',
-            code: '',
-            address: '',
-            contactPhone: '',
-            city: '',
-            state: '',
-            pincode: '',
-            branchType: 'academic',
-            managerId: '',
-            operatingHours: '09:00 AM - 06:00 PM'
-          });
-          setFormError('');
+          resetBranchForm();
           setShowAddModal(true);
         }}
       />
@@ -296,7 +293,10 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
       {activeTab === 'transfers' && (
         <BranchTransfersTab
           transfers={transfers}
-          onOpenTransferModal={() => setShowTransferModal(true)}
+          onOpenTransferModal={() => {
+            resetTransferForm();
+            setShowTransferModal(true);
+          }}
           onTransferStatusChange={handleTransferStatusChange}
         />
       )}
@@ -324,6 +324,7 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
         isSubmitting={isSubmitting}
         onSubmit={showAddModal ? handleAddSubmit : handleEditSubmit}
         onClose={() => {
+          resetBranchForm();
           setShowAddModal(false);
           setEditingBranch(null);
         }}
@@ -338,7 +339,10 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
         formError={formError}
         isSubmitting={isSubmitting}
         onSubmit={handleTransferSubmit}
-        onClose={() => setShowTransferModal(false)}
+        onClose={() => {
+          resetTransferForm();
+          setShowTransferModal(false);
+        }}
       />
     </div>
   );

@@ -30,7 +30,7 @@ export default function AddLicenseModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="add-license-form" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4">
+        <form id="add-license-form" onSubmit={onSubmit} autoComplete="off" className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-4">
           {formError && (
             <div className="p-3 rounded-xl text-xs font-bold bg-rose-50 text-rose-600">
               {formError}

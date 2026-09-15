@@ -32,4 +32,9 @@ router.post('/security/change-password', (req, res) => memberPortalController.ch
 router.get('/reviews/:bookId', (req, res) => memberPortalController.getReviews(req, res));
 router.post('/reviews/:bookId', (req, res) => memberPortalController.submitReview(req, res));
 
+router.get('/recommendations', (req, res) => memberPortalController.getRecommendations(req, res));
+router.get('/preferences', (req, res) => memberPortalController.getPreferences(req, res));
+router.patch('/preferences', (req, res) => memberPortalController.updatePreferences(req, res));
+
 module.exports = router;
+

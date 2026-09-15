@@ -30,9 +30,14 @@ import {
   Printer,
   Layers,
   Heart,
-  BookMarked
+  BookMarked,
+  Bell,
+  Sliders,
+  LogOut,
+  Building2,
+  Check
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, clearAuth } from '../lib/api';
 import PayFineModal from './member-portal/PayFineModal';
 import ReceiptInvoiceModal from './member-portal/ReceiptInvoiceModal';
 import CreateSupportTicketModal from './member-portal/CreateSupportTicketModal';
@@ -53,8 +58,8 @@ const MEMBER_TABS = [
   { id: 'profile', label: 'Profile & Security', icon: User }
 ];
 
-export default function MemberPortal({ activeTenant, user, onNavigate = () => {} }) {
-  const [activeTab, setActiveTab] = useState('overview');
+export default function MemberPortal({ activeTenant, user, initialTab = 'overview', onNavigate = () => {} }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [dashboardData, setDashboardData] = useState(null);
   const [loans, setLoans] = useState([]);
   const [wishlist, setWishlist] = useState([]);
@@ -63,7 +68,15 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
   const [tickets, setTickets] = useState([]);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [ticketMessages, setTicketMessages] = useState([]);
+  const [preferences, setPreferences] = useState({
+    inAppEnabled: true,
+    emailEnabled: true,
+    whatsappEnabled: true,
+    pushEnabled: true,
+    smsEnabled: false
+  });
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
 
@@ -74,26 +87,34 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [ticketForm, setTicketForm] = useState({ category: 'general', subject: '', description: '', priority: 'normal' });
   const [replyText, setReplyText] = useState('');
-  const [showPassModal, setShowPassModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [showReviewModal, setShowReviewModal] = useState(null);
   const [reviewForm, setReviewForm] = useState({ rating: 5, reviewTitle: '', reviewText: '' });
 
-  // Profile Edit
+  // Profile & Preferences Edit
   const [profileForm, setProfileForm] = useState({ phone: '', address: '', city: '', state: '', pincode: '' });
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
+  const [isSavingPreferences, setIsSavingPreferences] = useState(false);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   const loadPortalData = useCallback(async () => {
     setIsLoading(true);
+    setLoadError('');
     try {
-      const [dashRes, loansRes, wishRes, finesRes, historyRes, ticketsRes] = await Promise.all([
-        api.get('/member/dashboard').catch(() => null),
+      const [dashRes, loansRes, wishRes, finesRes, historyRes, ticketsRes, prefRes] = await Promise.all([
+        api.get('/member/dashboard').catch((err) => { throw err; }),
         api.get('/member/loans').catch(() => []),
         api.get('/member/wishlist').catch(() => []),
         api.get('/member/fines').catch(() => ({ fines: [], payments: [] })),
         api.get('/member/reading-history').catch(() => ({ data: [], pagination: {} })),
-        api.get('/member/support-tickets').catch(() => [])
+        api.get('/member/support-tickets').catch(() => []),
+        api.get('/member/preferences').catch(() => null)
       ]);
 
       if (dashRes) {
@@ -113,8 +134,18 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
       if (finesRes) setFinesData(finesRes);
       if (historyRes) setReadingHistory(historyRes);
       if (Array.isArray(ticketsRes)) setTickets(ticketsRes);
+      if (prefRes) {
+        setPreferences({
+          inAppEnabled: prefRes.inAppEnabled ?? true,
+          emailEnabled: prefRes.emailEnabled ?? true,
+          whatsappEnabled: prefRes.whatsappEnabled ?? true,
+          pushEnabled: prefRes.pushEnabled ?? true,
+          smsEnabled: prefRes.smsEnabled ?? false
+        });
+      }
     } catch (err) {
       console.error('Error loading member portal data:', err);
+      setLoadError(err.message || 'Failed to load member portal data. Please check your connection and retry.');
     } finally {
       setIsLoading(false);
     }
@@ -141,10 +172,26 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
     if (!confirm('Are you sure you want to cancel this book reservation?')) return;
     try {
       await api.delete(`/reservations/${reservationId}`);
-      setActionMessage('Reservation cancelled.');
+      setActionMessage('Reservation cancelled successfully.');
       await loadPortalData();
     } catch (err) {
       setActionError(err.message || 'Failed to cancel reservation');
+    }
+  };
+
+  const handleToggleWishlist = async (bookId) => {
+    const isInWishlist = wishlist.some(item => item.bookId === bookId);
+    try {
+      if (isInWishlist) {
+        await api.delete(`/member/wishlist/${bookId}`);
+        setActionMessage('Removed from wishlist');
+      } else {
+        await api.post(`/member/wishlist/${bookId}`);
+        setActionMessage('Added to your wishlist!');
+      }
+      await loadPortalData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to update wishlist');
     }
   };
 
@@ -175,12 +222,24 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
     }
   };
 
+  const resetTicketForm = () => {
+    setTicketForm({ category: 'general', subject: '', description: '', priority: 'normal' });
+  };
+
+  const resetPasswordForm = () => {
+    setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  };
+
+  const resetReviewForm = () => {
+    setReviewForm({ rating: 5, reviewTitle: '', reviewText: '' });
+  };
+
   const handleCreateTicket = async (e) => {
     e.preventDefault();
     try {
       await api.post('/member/support-tickets', ticketForm);
       setShowTicketModal(false);
-      setTicketForm({ category: 'general', subject: '', description: '', priority: 'normal' });
+      resetTicketForm();
       setActionMessage('Support ticket created! A librarian will review your request.');
       await loadPortalData();
     } catch (err) {
@@ -225,6 +284,19 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
     }
   };
 
+  const handleSavePreferences = async (e) => {
+    e.preventDefault();
+    setIsSavingPreferences(true);
+    try {
+      await api.patch('/member/preferences', preferences);
+      setActionMessage('Notification preferences saved successfully!');
+    } catch (err) {
+      setActionError(err.message || 'Failed saving notification preferences');
+    } finally {
+      setIsSavingPreferences(false);
+    }
+  };
+
   const handleChangePassword = async (e) => {
     e.preventDefault();
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
@@ -237,7 +309,7 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
         newPassword: passwordForm.newPassword
       });
       setShowPasswordModal(false);
-      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      resetPasswordForm();
       alert('Password updated successfully!');
     } catch (err) {
       alert(err.message || 'Failed to update password');
@@ -250,13 +322,55 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
     try {
       await api.post(`/member/reviews/${showReviewModal.bookId}`, reviewForm);
       setShowReviewModal(null);
-      setReviewForm({ rating: 5, reviewTitle: '', reviewText: '' });
-      setActionMessage('Thank you! Your book review and rating has been published.');
+      resetReviewForm();
+      setActionMessage('Thank you! Your book review and rating has been recorded.');
       await loadPortalData();
     } catch (err) {
       alert(err.message || 'Failed submitting review');
     }
   };
+
+  const handleLogout = () => {
+    clearAuth();
+    window.location.href = '/login';
+  };
+
+  // Skeleton Loading State
+  if (isLoading && !dashboardData) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-28 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {[...Array(6)].map((_, i) => (
+            <div key={i} className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          ))}
+        </div>
+        <div className="h-12 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-80 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+      </div>
+    );
+  }
+
+  // Error State with Retry
+  if (loadError && !dashboardData) {
+    return (
+      <div className="min-h-[400px] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-rose-500/10 border border-rose-500/20 rounded-3xl p-8 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-500 flex items-center justify-center mx-auto">
+            <AlertTriangle size={28} />
+          </div>
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">Failed to Load Member Portal</h3>
+          <p className="text-xs text-rose-600 dark:text-rose-300">{loadError}</p>
+          <button
+            onClick={loadPortalData}
+            className="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 transition shadow-md flex items-center gap-2 mx-auto"
+          >
+            <RefreshCw size={14} /> Retry Loading
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const metrics = dashboardData?.metrics || {
     totalBorrowed: 0,
@@ -269,6 +383,8 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
   };
 
   const profile = dashboardData?.profile || {};
+  const recommendations = dashboardData?.recommendations || [];
+  const recentDigitalReads = dashboardData?.recentDigitalReads || [];
 
   return (
     <div className="space-y-6">
@@ -301,6 +417,9 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/20 border border-white/30 text-white backdrop-blur-md">
               {profile.membershipPlan || 'Standard Member'}
             </span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${profile.isActive ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/30' : 'bg-rose-500/30 text-rose-200'}`}>
+              {profile.isActive ? 'Active' : 'Inactive'}
+            </span>
           </div>
           <p className="text-xs text-slate-200">
             Card ID: <span className="font-mono font-bold text-cyan-300">{profile.cardNumber || 'LC-98214'}</span> &nbsp;|&nbsp; Branch: <span className="font-semibold text-white">{profile.branchName || 'Main Campus'}</span> &nbsp;|&nbsp; Borrow Limit: <span className="font-bold text-cyan-200">{profile.allowedBooks || 5} Books</span>
@@ -310,13 +429,13 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
         <div className="flex items-center gap-2 shrink-0 flex-wrap z-10">
           <button
             onClick={() => onNavigate('books')}
-            className="btn bg-white text-indigo-900 hover:bg-slate-100 text-xs font-semibold rounded-lg flex items-center gap-1.5"
+            className="px-3.5 py-2 bg-white text-indigo-900 hover:bg-slate-100 text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-sm transition"
           >
             <Search size={13} /> Search Catalog
           </button>
           <button
             onClick={() => setActiveTab('digital_pass')}
-            className="btn bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-semibold rounded-lg flex items-center gap-1.5 backdrop-blur-md"
+            className="px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-semibold rounded-lg flex items-center gap-1.5 backdrop-blur-md transition"
           >
             <QrCode size={13} /> View Digital Pass
           </button>
@@ -376,6 +495,51 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
         />
       </div>
 
+      {/* Quick Actions Bar */}
+      <div className="bg-white dark:bg-[#111a30] p-3 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-xs">
+        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 px-1">
+          Quick Actions
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+          <button
+            onClick={() => onNavigate('books')}
+            className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0b1329] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold border border-slate-200 dark:border-slate-800 transition flex items-center gap-2 justify-center"
+          >
+            <Search size={14} className="text-indigo-500" /> Search Catalog
+          </button>
+          <button
+            onClick={() => setActiveTab('loans')}
+            className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0b1329] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold border border-slate-200 dark:border-slate-800 transition flex items-center gap-2 justify-center"
+          >
+            <BookOpen size={14} className="text-indigo-500" /> My Borrowings
+          </button>
+          <button
+            onClick={() => onNavigate('books')}
+            className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0b1329] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold border border-slate-200 dark:border-slate-800 transition flex items-center gap-2 justify-center"
+          >
+            <Clock size={14} className="text-purple-500" /> Reserve a Book
+          </button>
+          <button
+            onClick={() => setActiveTab('loans')}
+            className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0b1329] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold border border-slate-200 dark:border-slate-800 transition flex items-center gap-2 justify-center"
+          >
+            <RefreshCw size={14} className="text-emerald-500" /> Renew Loan
+          </button>
+          <button
+            onClick={() => onNavigate('digital_library')}
+            className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0b1329] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold border border-slate-200 dark:border-slate-800 transition flex items-center gap-2 justify-center"
+          >
+            <FileText size={14} className="text-cyan-500" /> Digital Library
+          </button>
+          <button
+            onClick={() => setActiveTab('fines')}
+            className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0b1329] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold border border-slate-200 dark:border-slate-800 transition flex items-center gap-2 justify-center"
+          >
+            <DollarSign size={14} className="text-rose-500" /> View Fines
+          </button>
+        </div>
+      </div>
+
       {/* Sub-Navigation Strip */}
       <div className="flex flex-wrap items-center gap-1.5 bg-white dark:bg-[#111a30] p-1.5 rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-xs text-xs font-bold overflow-x-auto">
         {MEMBER_TABS.map((t) => {
@@ -421,6 +585,55 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
               >
                 Manage Loans →
               </button>
+            </div>
+          )}
+
+          {/* Continue Reading Section (if active digital progress exists) */}
+          {recentDigitalReads.length > 0 && (
+            <div className="bg-white dark:bg-[#111a30] rounded-3xl p-5 border border-slate-200 dark:border-[#1e293b] shadow-xs space-y-3">
+              <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                <h3 className="font-extrabold text-xs text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                  <BookOpen size={14} className="text-cyan-500" /> Continue Reading (Digital E-Books)
+                </h3>
+                <button onClick={() => onNavigate('digital_library')} className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline">
+                  All E-Books →
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {recentDigitalReads.map((read) => {
+                  const progressPct = read.totalPages ? Math.round((read.currentPage / read.totalPages) * 100) : 0;
+                  return (
+                    <div key={read.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0b1329] border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-10 h-14 bg-indigo-50 dark:bg-indigo-950/40 rounded-lg overflow-hidden shrink-0 flex items-center justify-center font-bold text-indigo-400 text-xs border border-indigo-200 dark:border-indigo-800/40">
+                          {read.coverUrl ? <img src={read.coverUrl} alt={read.title} className="w-full h-full object-cover" /> : read.title.charAt(0)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h5 className="font-bold text-xs text-slate-900 dark:text-white line-clamp-1">{read.title}</h5>
+                          <p className="text-[10px] text-slate-500 line-clamp-1">{read.author}</p>
+                          <p className="text-[10px] text-cyan-600 dark:text-cyan-400 font-bold mt-1">Page {read.currentPage || 1} of {read.totalPages || '?'}</p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 pt-1">
+                        <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                          <div className="bg-cyan-500 h-full rounded-full transition-all" style={{ width: `${progressPct}%` }} />
+                        </div>
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="text-slate-400">{progressPct}% completed</span>
+                          <button
+                            onClick={() => onNavigate('digital_library')}
+                            className="font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-0.5"
+                          >
+                            Resume <ArrowRight size={10} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -515,6 +728,73 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
               </div>
             </div>
           </div>
+
+          {/* Personalized Book Recommendations Section */}
+          {recommendations.length > 0 && (
+            <div className="bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-xs space-y-4">
+              <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                    <Sparkles size={16} className="text-amber-500" /> Recommended for You
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Curated from your borrowing history and favorite categories</p>
+                </div>
+                <button onClick={() => onNavigate('books')} className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                  Browse Catalog →
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                {recommendations.map((book) => {
+                  const isInWishlist = wishlist.some(w => w.bookId === book.id);
+                  return (
+                    <div key={book.id} className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0b1329] border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-2 hover:border-indigo-500/40 transition">
+                      <div className="space-y-2">
+                        <div className="w-full h-32 bg-slate-200 dark:bg-slate-800 rounded-xl overflow-hidden flex items-center justify-center font-bold text-slate-400 text-xs">
+                          {book.coverUrl ? <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" /> : book.title.charAt(0)}
+                        </div>
+                        <div>
+                          <h5 className="font-bold text-xs text-slate-900 dark:text-white line-clamp-1">{book.title}</h5>
+                          <p className="text-[10px] text-slate-500 line-clamp-1">{book.author}</p>
+                          <div className="flex items-center justify-between mt-1 text-[10px]">
+                            <span className="font-semibold text-indigo-600 dark:text-indigo-400">{book.category}</span>
+                            <span className="flex items-center gap-0.5 font-bold text-amber-500">
+                              <Star size={10} className="fill-amber-400 text-amber-400" /> {book.avgRating || 4.5}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <button
+                          onClick={() => handleToggleWishlist(book.id)}
+                          className={`p-1.5 rounded-lg transition ${isInWishlist ? 'text-rose-500 bg-rose-500/10' : 'text-slate-400 hover:text-rose-500'}`}
+                          title={isInWishlist ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                        >
+                          <Heart size={14} className={isInWishlist ? 'fill-rose-500' : ''} />
+                        </button>
+                        {book.isDigital ? (
+                          <button
+                            onClick={() => onNavigate('digital_library')}
+                            className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-cyan-600 text-white hover:bg-cyan-500"
+                          >
+                            Read E-Book
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => onNavigate('books')}
+                            className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-indigo-600 text-white hover:bg-indigo-500"
+                          >
+                            View Book
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -615,6 +895,9 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
               <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider">My Active Book Reservations & Waitlist Queue</h3>
               <p className="text-xs text-slate-500 mt-0.5">When reserved titles are returned, notifications are dispatched for immediate counter pickup</p>
             </div>
+            <button onClick={() => onNavigate('books')} className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 flex items-center gap-1">
+              <Search size={13} /> Find Books to Hold
+            </button>
           </div>
 
           <div className="overflow-x-auto">
@@ -716,7 +999,7 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
                       onClick={() => onNavigate(item.isDigital ? 'digital_library' : 'books')}
                       className="px-3 py-1 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500"
                     >
-                      {item.isDigital ? 'Read Online' : 'View Details'}
+                      {item.isDigital ? 'Read Online' : 'View in Catalog'}
                     </button>
                   </div>
                 </div>
@@ -961,10 +1244,13 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
           <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
             <div>
               <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider">Member Helpdesk & Ticket Center</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Submit inquiries, report lost or damaged books, dispute fine calculations, or contact library staff</p>
+              <p className="text-xs text-slate-500 mt-0.5">Submit inquiries, report lost/damaged books, dispute fines, or recommend new catalog titles</p>
             </div>
             <button
-              onClick={() => setShowTicketModal(true)}
+              onClick={() => {
+                resetTicketForm();
+                setShowTicketModal(true);
+              }}
               className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 flex items-center gap-1.5"
             >
               <HelpCircle size={14} /> New Support Ticket
@@ -1021,19 +1307,20 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
       {/* TAB 9: PROFILE & SECURITY                                                 */}
       {/* ========================================================================= */}
       {activeTab === 'profile' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="md:col-span-2 bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-xs space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Personal & Contact Details */}
+          <div className="lg:col-span-2 bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-xs space-y-4">
             <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-3">
-              Member Contact Information
+              Personal & Contact Information
             </h3>
             <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1 text-slate-500">Full Name</label>
+                  <label className="block font-bold mb-1 text-slate-500">Full Name (Locked)</label>
                   <input type="text" disabled value={profile.name || ''} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 font-bold" />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-slate-500">Email Address</label>
+                  <label className="block font-bold mb-1 text-slate-500">Email Address (Locked)</label>
                   <input type="email" disabled value={profile.email || ''} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 font-bold" />
                 </div>
                 <div>
@@ -1063,24 +1350,116 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                <button type="submit" disabled={isUpdatingProfile} className="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500">
+                <button type="submit" disabled={isUpdatingProfile} className="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 shadow-md">
                   {isUpdatingProfile ? 'Saving...' : 'Save Profile Changes'}
                 </button>
               </div>
             </form>
           </div>
 
+          {/* Membership Metadata, Notification Preferences & Security */}
           <div className="space-y-6">
-            <div className="bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-xs space-y-4">
-              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-3">
-                Security & Credentials
+            {/* Membership Overview Card */}
+            <div className="bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-xs space-y-3 text-xs">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2">
+                Membership Summary
+              </h3>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Plan:</span>
+                  <span className="font-bold text-indigo-600 dark:text-indigo-400">{profile.membershipPlan || 'Standard Scholar'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Branch:</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{profile.branchName || 'Main Campus'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Card ID:</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">{profile.cardNumber || 'LC-98214'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Max Allowed Books:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{profile.allowedBooks || 5}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Expiry Date:</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{profile.expiryDate ? new Date(profile.expiryDate).toLocaleDateString() : 'Annual Active'}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Notification Preferences Card */}
+            <div className="bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-xs space-y-3 text-xs">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center gap-1.5">
+                <Bell size={15} className="text-indigo-600" /> Notification Channels
+              </h3>
+              <form onSubmit={handleSavePreferences} className="space-y-2.5">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={preferences.inAppEnabled}
+                    onChange={(e) => setPreferences({ ...preferences, inAppEnabled: e.target.checked })}
+                    className="rounded text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>In-App Alerts (Due soon, Overdue, Reservations)</span>
+                </label>
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={preferences.emailEnabled}
+                    onChange={(e) => setPreferences({ ...preferences, emailEnabled: e.target.checked })}
+                    className="rounded text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>Email Notifications & Invoices</span>
+                </label>
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={preferences.whatsappEnabled}
+                    onChange={(e) => setPreferences({ ...preferences, whatsappEnabled: e.target.checked })}
+                    className="rounded text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>WhatsApp Pickup & Return Reminders</span>
+                </label>
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={preferences.smsEnabled}
+                    onChange={(e) => setPreferences({ ...preferences, smsEnabled: e.target.checked })}
+                    className="rounded text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>SMS Critical Alerts</span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={isSavingPreferences}
+                  className="w-full mt-2 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                >
+                  {isSavingPreferences ? 'Saving...' : 'Save Preferences'}
+                </button>
+              </form>
+            </div>
+
+            {/* Password & Security Actions */}
+            <div className="bg-white dark:bg-[#111a30] rounded-3xl p-6 border border-slate-200 dark:border-[#1e293b] shadow-xs space-y-3">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2">
+                Account Security
               </h3>
               <p className="text-xs text-slate-500">Protect your library account with strong password credentials.</p>
               <button
-                onClick={() => setShowPasswordModal(true)}
-                className="w-full py-2.5 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 flex items-center justify-center gap-1.5"
+                onClick={() => {
+                  resetPasswordForm();
+                  setShowPasswordModal(true);
+                }}
+                className="w-full py-2.5 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 flex items-center justify-center gap-1.5 transition"
               >
                 <Lock size={14} /> Change Account Password
+              </button>
+              <button
+                onClick={handleLogout}
+                className="w-full py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center gap-1.5 transition"
+              >
+                <LogOut size={14} /> Sign Out of Member Account
               </button>
             </div>
           </div>
@@ -1104,7 +1483,10 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
 
       <CreateSupportTicketModal
         isOpen={showTicketModal}
-        onClose={() => setShowTicketModal(false)}
+        onClose={() => {
+          setShowTicketModal(false);
+          resetTicketForm();
+        }}
         ticketForm={ticketForm}
         setTicketForm={setTicketForm}
         onSubmit={handleCreateTicket}
@@ -1121,7 +1503,10 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
 
       <ChangePasswordModal
         isOpen={showPasswordModal}
-        onClose={() => setShowPasswordModal(false)}
+        onClose={() => {
+          setShowPasswordModal(false);
+          resetPasswordForm();
+        }}
         passwordForm={passwordForm}
         setPasswordForm={setPasswordForm}
         onSubmit={handleChangePassword}
@@ -1129,7 +1514,10 @@ export default function MemberPortal({ activeTenant, user, onNavigate = () => {}
 
       <SubmitReviewModal
         showReviewModal={showReviewModal}
-        onClose={() => setShowReviewModal(null)}
+        onClose={() => {
+          setShowReviewModal(null);
+          resetReviewForm();
+        }}
         reviewForm={reviewForm}
         setReviewForm={setReviewForm}
         onSubmit={handleReviewSubmit}

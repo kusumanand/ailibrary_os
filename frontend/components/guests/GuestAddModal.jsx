@@ -1,9 +1,9 @@
-import React from 'react';
-import { UserPlus, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { UserPlus, X, AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
 
 /**
  * GuestAddModal
- * Single Responsibility: Modal form for registering a new walk-in guest visitor.
+ * Single Responsibility: Modal form for registering a new walk-in guest visitor with mandatory Government ID and strict 10-digit phone number validation.
  */
 export default function GuestAddModal({
   isOpen,
@@ -15,7 +15,62 @@ export default function GuestAddModal({
   branches,
   activeBranchId
 }) {
+  const [localError, setLocalError] = useState('');
+
   if (!isOpen) return null;
+
+  const handlePhoneChange = (e) => {
+    const rawVal = e.target.value;
+    // Allow digits only (0–9), maximum of 10 digits
+    const digitsOnly = rawVal.replace(/\D/g, '').slice(0, 10);
+    setForm({ ...form, phone: digitsOnly });
+    if (localError) setLocalError('');
+  };
+
+  const handlePhonePaste = (e) => {
+    e.preventDefault();
+    const pastedText = e.clipboardData.getData('text');
+    // Allow digits only (0–9), maximum of 10 digits
+    const digitsOnly = pastedText.replace(/\D/g, '').slice(0, 10);
+    setForm({ ...form, phone: digitsOnly });
+    if (localError) setLocalError('');
+  };
+
+  const handleFormSubmit = (e) => {
+    e.preventDefault();
+    setLocalError('');
+
+    // Full name validation
+    if (!form.fullName || !form.fullName.trim()) {
+      setLocalError('Full Name is required.');
+      return;
+    }
+
+    // Government ID validation (Mandatory)
+    const idVal = form.identificationNumber || form.governmentId || '';
+    if (!idVal || !idVal.trim()) {
+      setLocalError('Government ID is required for walk-in visitor registration.');
+      return;
+    }
+
+    // Phone validation: if provided, must be exactly 10 digits
+    if (form.phone && form.phone.trim().length > 0) {
+      if (form.phone.trim().length !== 10 || !/^\d{10}$/.test(form.phone.trim())) {
+        setLocalError('Phone Number must be exactly 10 digits (0–9). Letters and special characters are not allowed.');
+        return;
+      }
+    }
+
+    // Purpose of visit validation
+    if (!form.purposeOfVisit || !form.purposeOfVisit.trim()) {
+      setLocalError('Purpose of Visit is required.');
+      return;
+    }
+
+    onSubmit(e);
+  };
+
+  const phoneLen = (form.phone || '').length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto">
@@ -31,7 +86,14 @@ export default function GuestAddModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form id="guest-add-form" onSubmit={onSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3 text-xs">
+        <form id="guest-add-form" autoComplete="off" onSubmit={handleFormSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 space-y-3.5 text-xs">
+          {localError && (
+            <div className="p-3 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center gap-2 shadow-sm animate-shake">
+              <AlertCircle size={15} className="shrink-0" />
+              <span>{localError}</span>
+            </div>
+          )}
+
           <div>
             <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Full Name *</label>
             <input
@@ -39,9 +101,58 @@ export default function GuestAddModal({
               required
               placeholder="Visitor full name"
               value={form.fullName}
-              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, fullName: e.target.value });
+                if (localError) setLocalError('');
+              }}
               className="input-field text-xs w-full"
             />
+          </div>
+
+          {/* Government ID & Identification Type (MANDATORY) */}
+          <div className="p-3.5 rounded-2xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-purple-700 dark:text-purple-300 font-bold">
+              <ShieldCheck size={14} className="text-purple-600" />
+              <span>Government ID & Identity Verification *</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">ID Document Type *</label>
+                <select
+                  value={form.identificationType || 'government_id'}
+                  onChange={(e) => {
+                    setForm({ ...form, identificationType: e.target.value });
+                    if (localError) setLocalError('');
+                  }}
+                  className="input-field text-xs w-full font-semibold bg-white dark:bg-[#111a30]"
+                >
+                  <option value="government_id">Government Issued ID</option>
+                  <option value="national_id">National ID / Aadhaar</option>
+                  <option value="passport">Passport</option>
+                  <option value="driving_license">Driver&apos;s License</option>
+                  <option value="voter_id">Voter ID</option>
+                  <option value="student_id">Institutional / Student ID</option>
+                  <option value="other">Other Official ID</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Government ID Number *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. GOV-8941204 or DL-XXXX"
+                  value={form.identificationNumber || form.governmentId || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setForm({ ...form, identificationNumber: val, governmentId: val });
+                    if (localError) setLocalError('');
+                  }}
+                  className="input-field text-xs w-full font-mono bg-white dark:bg-[#111a30]"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -51,19 +162,43 @@ export default function GuestAddModal({
                 type="email"
                 placeholder="visitor@domain.com"
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, email: e.target.value });
+                  if (localError) setLocalError('');
+                }}
                 className="input-field text-xs w-full"
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Phone Number</label>
+              <div className="flex justify-between items-center mb-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300">Phone Number</label>
+                {phoneLen > 0 && (
+                  <span className={`text-[10px] font-bold ${phoneLen === 10 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                    {phoneLen}/10 digits
+                  </span>
+                )}
+              </div>
               <input
                 type="tel"
-                placeholder="+1 555 0192"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="input-field text-xs w-full"
+                inputMode="numeric"
+                pattern="[0-9]{10}"
+                maxLength={10}
+                placeholder="9876543210 (10 digits)"
+                value={form.phone || ''}
+                onChange={handlePhoneChange}
+                onPaste={handlePhonePaste}
+                className="input-field text-xs w-full font-mono"
               />
+              {phoneLen > 0 && phoneLen < 10 && (
+                <p className="text-[10px] text-amber-500 mt-1 flex items-center gap-1 font-semibold">
+                  <AlertCircle size={11} /> 10 digits required ({phoneLen}/10 entered)
+                </p>
+              )}
+              {phoneLen === 10 && (
+                <p className="text-[10px] text-emerald-500 mt-1 flex items-center gap-1 font-semibold">
+                  <CheckCircle2 size={11} /> Valid 10-digit number
+                </p>
+              )}
             </div>
           </div>
 
@@ -117,7 +252,10 @@ export default function GuestAddModal({
               required
               placeholder="e.g. Reading room research reference"
               value={form.purposeOfVisit}
-              onChange={(e) => setForm({ ...form, purposeOfVisit: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, purposeOfVisit: e.target.value });
+                if (localError) setLocalError('');
+              }}
               className="input-field text-xs w-full"
             />
           </div>
@@ -136,3 +274,4 @@ export default function GuestAddModal({
     </div>
   );
 }
+

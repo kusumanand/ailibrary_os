@@ -241,6 +241,8 @@ export default function SettingsModule({ activeTenant }) {
         await settingsApi.createMembershipPlan(planForm);
       }
       setShowPlanModal(false);
+      setEditingPlan(null);
+      setPlanForm({ name: '', maxBooksAllowed: 3, maxBorrowDays: 14, finePerDay: 2, monthlyFee: 0 });
       const updatedPlans = await settingsApi.getMembershipPlans();
       if (Array.isArray(updatedPlans)) setPlans(updatedPlans);
     } catch (err) {
@@ -525,7 +527,11 @@ export default function SettingsModule({ activeTenant }) {
       {/* Modal: Membership Plan Create / Edit */}
       <MembershipPlanModal
         isOpen={showPlanModal}
-        onClose={() => setShowPlanModal(false)}
+        onClose={() => {
+          setShowPlanModal(false);
+          setEditingPlan(null);
+          setPlanForm({ name: '', maxBooksAllowed: 3, maxBorrowDays: 14, finePerDay: 2, monthlyFee: 0 });
+        }}
         editingPlan={editingPlan}
         planForm={planForm}
         setPlanForm={setPlanForm}

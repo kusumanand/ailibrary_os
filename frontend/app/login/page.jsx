@@ -1,9 +1,8 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Layers,
   Lock,
   Mail,
   Building2,
@@ -32,11 +31,12 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [pendingPaymentInfo, setPendingPaymentInfo] = useState(null);
   const [activeDemoRole, setActiveDemoRole] = useState(null);
-  const [darkMode, setDarkMode] = useState(true);
-
-  useEffect(() => {
-    setDarkMode(document.documentElement.classList.contains('dark'));
-  }, []);
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof document !== 'undefined') {
+      return document.documentElement.classList.contains('dark');
+    }
+    return true;
+  });
 
   const toggleTheme = () => {
     const next = !darkMode;

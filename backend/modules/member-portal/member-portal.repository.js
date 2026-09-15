@@ -74,16 +74,18 @@ class MemberPortalRepository {
     ).catch(() => ({ rows: [{ count: 0 }] }));
 
     const digitalRes = await pool.query(
-      `SELECT b.id, b.title, b.author, b.cover_image_url AS "coverUrl", b.category,
+      `SELECT b.id, b.title, b.author, b.cover_image_url AS "coverUrl", b.category, b.is_digital AS "isDigital",
               rp.current_page AS "currentPage", rp.total_pages AS "totalPages",
               rp.last_read_at AS "lastReadAt"
        FROM user_reading_progress rp
        JOIN books b ON b.id = rp.book_id
        WHERE rp.user_id = $1 AND rp.tenant_id = $2
        ORDER BY rp.last_read_at DESC
-       LIMIT 3`,
+       LIMIT 4`,
       [memberId, tenantId]
     ).catch(() => ({ rows: [] }));
+
+    const recommendations = await this.getPersonalizedRecommendations(memberId, tenantId);
 
     return {
       profile,
@@ -101,8 +103,82 @@ class MemberPortalRepository {
       dueSoonLoans,
       overdueLoans,
       reservations: resvRes.rows,
-      recentDigitalReads: digitalRes.rows
+      recentDigitalReads: digitalRes.rows,
+      recommendations
     };
+  }
+
+  async getPersonalizedRecommendations(memberId, tenantId) {
+    try {
+      // 1. Get member's top read/wishlist categories
+      const catRes = await pool.query(
+        `SELECT b.category, COUNT(*) AS count
+         FROM (
+           SELECT bc.book_id FROM circulation_records cr
+           JOIN book_copies bc ON bc.id = cr.copy_id
+           WHERE cr.member_id = $1 AND cr.tenant_id = $2
+           UNION ALL
+           SELECT mw.book_id FROM member_wishlist mw
+           WHERE mw.member_id = $1 AND mw.tenant_id = $2
+         ) u_books
+         JOIN books b ON b.id = u_books.book_id
+         WHERE b.category IS NOT NULL
+         GROUP BY b.category
+         ORDER BY count DESC
+         LIMIT 3`,
+        [memberId, tenantId]
+      );
+
+      const topCategories = catRes.rows.map(r => r.category).filter(Boolean);
+
+      // 2. Query books matching top categories, or fallback to most popular/newest
+      let recQuery = '';
+      let recParams = [tenantId, memberId];
+
+      if (topCategories.length > 0) {
+        recQuery = `
+          SELECT b.id, b.title, b.author, b.isbn, COALESCE(b.category, 'General') AS category, b.cover_image_url AS "coverUrl",
+                 b.is_digital AS "isDigital", b.description, b.publisher, b.publish_year AS "publishYear",
+                 COALESCE((SELECT AVG(brw.rating)::NUMERIC(10,1) FROM book_reviews brw WHERE brw.book_id = b.id), 4.5) AS "avgRating",
+                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1 AND bc.status = 'available') AS "availableCopies",
+                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1) AS "totalCopies"
+          FROM books b
+          WHERE b.tenant_id = $1 AND b.is_active = true
+            AND b.category = ANY($3)
+            AND b.id NOT IN (
+              SELECT bc.book_id FROM circulation_records cr
+              JOIN book_copies bc ON bc.id = cr.copy_id
+              WHERE cr.member_id = $2 AND cr.status IN ('issued', 'overdue')
+            )
+          ORDER BY b.created_at DESC
+          LIMIT 6
+        `;
+        recParams.push(topCategories);
+      } else {
+        recQuery = `
+          SELECT b.id, b.title, b.author, b.isbn, COALESCE(b.category, 'General') AS category, b.cover_image_url AS "coverUrl",
+                 b.is_digital AS "isDigital", b.description, b.publisher, b.publish_year AS "publishYear",
+                 COALESCE((SELECT AVG(brw.rating)::NUMERIC(10,1) FROM book_reviews brw WHERE brw.book_id = b.id), 4.5) AS "avgRating",
+                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1 AND bc.status = 'available') AS "availableCopies",
+                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1) AS "totalCopies"
+          FROM books b
+          WHERE b.tenant_id = $1 AND b.is_active = true
+            AND b.id NOT IN (
+              SELECT bc.book_id FROM circulation_records cr
+              JOIN book_copies bc ON bc.id = cr.copy_id
+              WHERE cr.member_id = $2 AND cr.status IN ('issued', 'overdue')
+            )
+          ORDER BY b.created_at DESC
+          LIMIT 6
+        `;
+      }
+
+      const recRes = await pool.query(recQuery, recParams);
+      return recRes.rows;
+    } catch (err) {
+      console.error('Error generating personalized recommendations:', err);
+      return [];
+    }
   }
 
   async getMemberLoans(memberId, tenantId) {
@@ -243,7 +319,7 @@ class MemberPortalRepository {
 
   async removeFromWishlist(memberId, tenantId, bookId) {
     await pool.query(
-      `DELETE FROM member_wishlist WHERE tenant_id = $1 AND member_id = $2 AND (book_id = $3 OR id::text = $3)`,
+      `DELETE FROM member_wishlist WHERE tenant_id = $1 AND member_id = $2 AND (book_id = $3::uuid OR id = $3::uuid)`,
       [tenantId, memberId, bookId]
     );
   }
@@ -537,6 +613,45 @@ class MemberPortalRepository {
     );
     return result.rows[0];
   }
+
+  async getPreferences(memberId, tenantId) {
+    const result = await pool.query(
+      `SELECT in_app_enabled AS "inAppEnabled", email_enabled AS "emailEnabled",
+              whatsapp_enabled AS "whatsappEnabled", push_enabled AS "pushEnabled", sms_enabled AS "smsEnabled"
+       FROM notification_preferences
+       WHERE tenant_id = $1 AND user_id = $2`,
+      [tenantId, memberId]
+    ).catch(() => ({ rows: [] }));
+
+    if (result.rows.length === 0) {
+      return {
+        inAppEnabled: true,
+        emailEnabled: true,
+        whatsappEnabled: true,
+        pushEnabled: true,
+        smsEnabled: false
+      };
+    }
+    return result.rows[0];
+  }
+
+  async updatePreferences(memberId, tenantId, { inAppEnabled, emailEnabled, whatsappEnabled, pushEnabled, smsEnabled }) {
+    const result = await pool.query(
+      `INSERT INTO notification_preferences (tenant_id, user_id, in_app_enabled, email_enabled, whatsapp_enabled, push_enabled, sms_enabled)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (tenant_id, user_id) DO UPDATE
+       SET in_app_enabled = EXCLUDED.in_app_enabled,
+           email_enabled = EXCLUDED.email_enabled,
+           whatsapp_enabled = EXCLUDED.whatsapp_enabled,
+           push_enabled = EXCLUDED.push_enabled,
+           sms_enabled = EXCLUDED.sms_enabled,
+           updated_at = CURRENT_TIMESTAMP
+       RETURNING in_app_enabled AS "inAppEnabled", email_enabled AS "emailEnabled", whatsapp_enabled AS "whatsappEnabled", push_enabled AS "pushEnabled", sms_enabled AS "smsEnabled"`,
+      [tenantId, memberId, inAppEnabled ?? true, emailEnabled ?? true, whatsappEnabled ?? true, pushEnabled ?? true, smsEnabled ?? false]
+    );
+    return result.rows[0];
+  }
 }
 
 module.exports = new MemberPortalRepository();
+

@@ -222,13 +222,53 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
     return `${sym}${num.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
   };
 
+  const resetPubForm = () => {
+    setPubForm({ name: '', code: '', contactPerson: '', email: '', phone: '', address: '', paymentTerms: 'Net 30' });
+  };
+
+  const resetAcqForm = () => {
+    setAcqForm({ title: '', author: '', isbn: '', publisher: '', quantity: 1, estimatedUnitCost: 50 });
+  };
+
+  const resetPoForm = () => {
+    setPoForm({ items: '', amount: 1500, vendorId: '', budgetId: '', budgetCategory: 'Book Acquisition' });
+  };
+
+  const resetRecForm = () => {
+    setRecForm({ poId: '', bookId: '', barcode: '', receivedQuantity: 1 });
+  };
+
+  const resetBudgetForm = () => {
+    setBudgetForm({
+      name: 'Library Acquisition Budget 2026-27',
+      code: 'ACQ-2026-27',
+      fiscalYear: '2026-2027',
+      budgetType: 'Annual Acquisition',
+      currency: 'INR',
+      totalBudget: 1000000,
+      scope: activeBranchId ? 'branch' : 'tenant',
+      branchId: activeBranchId || '',
+      description: 'Annual procurement budget for physical titles, journals, and digital research resources.',
+      status: 'draft',
+      allocations: [
+        { category: 'Book Acquisition', allocatedAmount: 500000, description: 'Physical books and reference texts' },
+        { category: 'E-Books & Audiobooks', allocatedAmount: 150000, description: 'Digital catalog and DRM licenses' },
+        { category: 'Journals & Periodicals', allocatedAmount: 100000, description: 'Monthly subscriptions and periodicals' },
+        { category: 'Digital Resources & Databases', allocatedAmount: 100000, description: 'Academic journal portals' },
+        { category: 'Library Equipment & Racks', allocatedAmount: 100000, description: 'Storage racks and scanners' },
+        { category: 'Other / Reserve', allocatedAmount: 50000, description: 'Contingency procurement' }
+      ]
+    });
+    setBudgetFormError('');
+  };
+
   // Handlers
   const handlePubSubmit = async (e) => {
     e.preventDefault();
     try {
       await api.post('/erp/publishers', pubForm);
+      resetPubForm();
       setShowPubModal(false);
-      setPubForm({ name: '', code: '', contactPerson: '', email: '', phone: '', address: '', paymentTerms: 'Net 30' });
       await loadDashboard();
     } catch (err) {
       alert(err.message || 'Failed adding publisher');
@@ -239,8 +279,8 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
     e.preventDefault();
     try {
       await api.post('/erp/acquisitions', acqForm);
+      resetAcqForm();
       setShowAcqModal(false);
-      setAcqForm({ title: '', author: '', isbn: '', publisher: '', quantity: 1, estimatedUnitCost: 50 });
       await loadDashboard();
     } catch (err) {
       alert(err.message || 'Failed creating acquisition request');
@@ -251,8 +291,8 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
     e.preventDefault();
     try {
       await api.post('/erp/purchase-orders', poForm);
+      resetPoForm();
       setShowPoModal(false);
-      setPoForm({ items: '', amount: 1500, vendorId: '', budgetId: '', budgetCategory: 'Book Acquisition' });
       await loadDashboard();
     } catch (err) {
       alert(err.message || 'Failed creating purchase order');
@@ -263,8 +303,8 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
     e.preventDefault();
     try {
       await api.post('/erp/receiving', recForm);
+      resetRecForm();
       setShowReceivingModal(false);
-      setRecForm({ poId: '', bookId: '', barcode: '', receivedQuantity: 1 });
       await loadDashboard();
       alert('Shipment received & copy added to live inventory!');
     } catch (err) {
@@ -492,7 +532,7 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
           onCloseBudget={handleCloseBudget}
           onOpenDetail={(budget) => setSelectedBudgetDetail(budget)}
           onOpenCreateModal={() => {
-            setBudgetFormError('');
+            resetBudgetForm();
             setShowCreateBudgetModal(true);
           }}
         />
@@ -503,7 +543,10 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
         <ErpPurchaseOrdersTab
           purchaseOrders={purchaseOrders}
           formatCurrency={formatCurrency}
-          onOpenPoModal={() => setShowPoModal(true)}
+          onOpenPoModal={() => {
+            resetPoForm();
+            setShowPoModal(true);
+          }}
         />
       )}
 
@@ -511,7 +554,10 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       {activeTab === 'publishers' && (
         <ErpPublishersTab
           publishers={publishers}
-          onOpenPubModal={() => setShowPubModal(true)}
+          onOpenPubModal={() => {
+            resetPubForm();
+            setShowPubModal(true);
+          }}
         />
       )}
 
@@ -520,14 +566,20 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
         <ErpAcquisitionsTab
           acquisitions={acquisitions}
           formatCurrency={formatCurrency}
-          onOpenAcqModal={() => setShowAcqModal(true)}
+          onOpenAcqModal={() => {
+            resetAcqForm();
+            setShowAcqModal(true);
+          }}
         />
       )}
 
       {/* TAB 6: Goods Receiving (Extracted for strict SRP) */}
       {activeTab === 'receiving' && (
         <ErpReceivingTab
-          onOpenReceivingModal={() => setShowReceivingModal(true)}
+          onOpenReceivingModal={() => {
+            resetRecForm();
+            setShowReceivingModal(true);
+          }}
         />
       )}
 
@@ -542,7 +594,10 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       {/* Budget Action Modals (Extracted for strict SRP) */}
       <ErpBudgetModals
         showCreateBudgetModal={showCreateBudgetModal}
-        setShowCreateBudgetModal={setShowCreateBudgetModal}
+        setShowCreateBudgetModal={(val) => {
+          if (!val) resetBudgetForm();
+          setShowCreateBudgetModal(val);
+        }}
         budgetForm={budgetForm}
         setBudgetForm={setBudgetForm}
         budgetFormError={budgetFormError}
@@ -579,7 +634,10 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       {/* Draft Purchase Order Modal (Extracted for strict SRP) */}
       <ErpPurchaseOrderModal
         isOpen={showPoModal}
-        onClose={() => setShowPoModal(false)}
+        onClose={() => {
+          resetPoForm();
+          setShowPoModal(false);
+        }}
         poForm={poForm}
         setPoForm={setPoForm}
         budgets={budgets}
@@ -591,7 +649,10 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       {/* Add Publisher Modal (Extracted for strict SRP) */}
       <ErpPublisherModal
         isOpen={showPubModal}
-        onClose={() => setShowPubModal(false)}
+        onClose={() => {
+          resetPubForm();
+          setShowPubModal(false);
+        }}
         pubForm={pubForm}
         setPubForm={setPubForm}
         onSubmit={handlePubSubmit}
@@ -600,7 +661,10 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       {/* Acquisition Request Modal (Extracted for strict SRP) */}
       <ErpAcquisitionModal
         isOpen={showAcqModal}
-        onClose={() => setShowAcqModal(false)}
+        onClose={() => {
+          resetAcqForm();
+          setShowAcqModal(false);
+        }}
         acqForm={acqForm}
         setAcqForm={setAcqForm}
         onSubmit={handleAcqSubmit}

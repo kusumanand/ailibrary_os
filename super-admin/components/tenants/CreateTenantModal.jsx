@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Building2, Globe, Mail, ShieldAlert, Check, X } from 'lucide-react';
 import Modal from '../ui/Modal';
 import { TENANT_PLANS } from '../../lib/constants';
@@ -17,6 +17,19 @@ export default function CreateTenantModal({
     adminName: '',
   });
   const [validationError, setValidationError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setFormData({
+        name: '',
+        subdomain: '',
+        planTier: 'standard',
+        adminEmail: '',
+        adminName: '',
+      });
+      setValidationError('');
+    }
+  }, [isOpen]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -48,7 +61,7 @@ export default function CreateTenantModal({
       description="Create a dedicated tenant instance with isolated database scoping and initial subscription tier."
       maxWidth="max-w-xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+      <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4 pt-2">
         {validationError && (
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 shrink-0" />
