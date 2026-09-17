@@ -30,8 +30,8 @@ class ErpService {
     };
   }
 
-  async listPublishers(tenantId, search) {
-    return repository.listPublishers(tenantId, search);
+  async listPublishers(tenantId, options = {}) {
+    return repository.listPublishers(tenantId, options);
   }
 
   async createPublisher({
@@ -131,8 +131,8 @@ class ErpService {
     return { message: 'Acquisition request approved', acquisition };
   }
 
-  async listPurchaseOrders(tenantId, branchId = null) {
-    return repository.listPurchaseOrders(tenantId, branchId);
+  async listPurchaseOrders(tenantId, options = {}) {
+    return repository.listPurchaseOrders(tenantId, options);
   }
 
   async createPurchaseOrder({

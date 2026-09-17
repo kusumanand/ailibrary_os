@@ -43,6 +43,7 @@ import ErpInvoicesTab from './erp/ErpInvoicesTab';
 import ErpPurchaseOrderModal from './erp/ErpPurchaseOrderModal';
 import ErpPublisherModal from './erp/ErpPublisherModal';
 import ErpAcquisitionModal from './erp/ErpAcquisitionModal';
+import ErpReceivingModal from './erp/ErpReceivingModal';
 import ErpBudgetModals from './erp/ErpBudgetModals';
 
 const ERP_TABS = [
@@ -86,9 +87,23 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
   const [budgets, setBudgets] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [books, setBooks] = useState([]);
+  const [shelves, setShelves] = useState([]);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmittingReceiving, setIsSubmittingReceiving] = useState(false);
   const [error, setError] = useState('');
+
+  // Server-side pagination state for Purchase Orders
+  const [poPagination, setPoPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [poSearch, setPoSearch] = useState('');
+  const [poStatusFilter, setPoStatusFilter] = useState('');
+  const [isPoLoading, setIsPoLoading] = useState(false);
+
+  // Server-side pagination state for Publisher Directory
+  const [pubPagination, setPubPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [pubSearch, setPubSearch] = useState('');
+  const [isPubLoading, setIsPubLoading] = useState(false);
 
   // Filters for Budgets
   const [budgetSearch, setBudgetSearch] = useState('');
@@ -139,28 +154,120 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
   const [budgetFormError, setBudgetFormError] = useState('');
   const [isSubmittingBudget, setIsSubmittingBudget] = useState(false);
 
+  // Server-side Purchase Orders fetching
+  const loadPurchaseOrders = async (
+    page = poPagination.page,
+    limit = poPagination.limit,
+    search = poSearch,
+    status = poStatusFilter
+  ) => {
+    setIsPoLoading(true);
+    try {
+      const branchParam = activeBranchId ? `&branchId=${activeBranchId}` : '';
+      const searchParam = search ? `&search=${encodeURIComponent(search)}` : '';
+      const statusParam = status ? `&status=${encodeURIComponent(status)}` : '';
+      const res = await api.get(
+        `/erp/purchase-orders?paginate=true&page=${page}&limit=${limit}${searchParam}${statusParam}${branchParam}`
+      );
+      if (res && res.data) {
+        setPurchaseOrders(res.data);
+        setPoPagination(res.pagination || { page, limit, total: res.data.length, totalPages: 1 });
+      } else if (Array.isArray(res)) {
+        setPurchaseOrders(res);
+        setPoPagination({ page: 1, limit, total: res.length, totalPages: 1 });
+      }
+    } catch (err) {
+      console.error('Failed loading purchase orders:', err);
+    } finally {
+      setIsPoLoading(false);
+    }
+  };
+
+  // Server-side Publishers fetching
+  const loadPublishers = async (
+    page = pubPagination.page,
+    limit = pubPagination.limit,
+    search = pubSearch
+  ) => {
+    setIsPubLoading(true);
+    try {
+      const searchParam = search ? `&search=${encodeURIComponent(search)}` : '';
+      const res = await api.get(
+        `/erp/publishers?paginate=true&page=${page}&limit=${limit}${searchParam}`
+      );
+      if (res && res.data) {
+        setPublishers(res.data);
+        setPubPagination(res.pagination || { page, limit, total: res.data.length, totalPages: 1 });
+      } else if (Array.isArray(res)) {
+        setPublishers(res);
+        setPubPagination({ page: 1, limit, total: res.length, totalPages: 1 });
+      }
+    } catch (err) {
+      console.error('Failed loading publishers:', err);
+    } finally {
+      setIsPubLoading(false);
+    }
+  };
+
+  // PO Handlers for Pagination & Filtering
+  const handlePoPageChange = (newPage) => {
+    loadPurchaseOrders(newPage, poPagination.limit, poSearch, poStatusFilter);
+  };
+
+  const handlePoLimitChange = (newLimit) => {
+    loadPurchaseOrders(1, newLimit, poSearch, poStatusFilter);
+  };
+
+  const handlePoSearchChange = (newSearch) => {
+    setPoSearch(newSearch);
+    loadPurchaseOrders(1, poPagination.limit, newSearch, poStatusFilter);
+  };
+
+  const handlePoStatusFilterChange = (newStatus) => {
+    setPoStatusFilter(newStatus);
+    loadPurchaseOrders(1, poPagination.limit, poSearch, newStatus);
+  };
+
+  // Publisher Handlers for Pagination & Filtering
+  const handlePubPageChange = (newPage) => {
+    loadPublishers(newPage, pubPagination.limit, pubSearch);
+  };
+
+  const handlePubLimitChange = (newLimit) => {
+    loadPublishers(1, newLimit, pubSearch);
+  };
+
+  const handlePubSearchChange = (newSearch) => {
+    setPubSearch(newSearch);
+    loadPublishers(1, pubPagination.limit, newSearch);
+  };
+
   // Fetch Dashboard & ERP Data
   const loadDashboard = async () => {
     setIsLoading(true);
     try {
       const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
-      const [dashRes, pubRes, acqRes, poRes, bRes, invRes, brRes] = await Promise.all([
+      const [dashRes, acqRes, bRes, invRes, brRes, booksRes, shelvesRes] = await Promise.all([
         api.get(`/erp/dashboard${branchParam}`).catch(() => null),
-        api.get('/erp/publishers').catch(() => []),
         api.get(`/erp/acquisitions${branchParam}`).catch(() => []),
-        api.get(`/erp/purchase-orders${branchParam}`).catch(() => []),
         api.get(`/erp/budgets${branchParam}`).catch(() => []),
         api.get(`/erp/invoices${branchParam}`).catch(() => []),
-        api.get('/branches').catch(() => [])
+        api.get('/branches').catch(() => []),
+        api.get('/books').catch(() => []),
+        api.get('/shelves').catch(() => [])
       ]);
 
       if (dashRes) setDashboard(dashRes);
-      if (Array.isArray(pubRes)) setPublishers(pubRes);
       if (Array.isArray(acqRes)) setAcquisitions(acqRes);
-      if (Array.isArray(poRes)) setPurchaseOrders(poRes);
       if (Array.isArray(bRes)) setBudgets(bRes);
       if (Array.isArray(invRes)) setInvoices(invRes);
       if (Array.isArray(brRes)) setBranches(brRes);
+
+      if (booksRes && Array.isArray(booksRes.data)) setBooks(booksRes.data);
+      else if (Array.isArray(booksRes)) setBooks(booksRes);
+
+      if (shelvesRes && Array.isArray(shelvesRes.data)) setShelves(shelvesRes.data);
+      else if (Array.isArray(shelvesRes)) setShelves(shelvesRes);
 
       if (activeBranchId) {
         setBudgetForm(prev => ({ ...prev, branchId: activeBranchId, scope: 'branch' }));
@@ -170,6 +277,10 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
     } finally {
       setIsLoading(false);
     }
+
+    // Load server-side paginated tables
+    loadPurchaseOrders(1, poPagination.limit, poSearch, poStatusFilter);
+    loadPublishers(1, pubPagination.limit, pubSearch);
   };
 
   useEffect(() => {
@@ -269,6 +380,7 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       await api.post('/erp/publishers', pubForm);
       resetPubForm();
       setShowPubModal(false);
+      await loadPublishers(pubPagination.page, pubPagination.limit, pubSearch);
       await loadDashboard();
     } catch (err) {
       alert(err.message || 'Failed adding publisher');
@@ -293,6 +405,7 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       await api.post('/erp/purchase-orders', poForm);
       resetPoForm();
       setShowPoModal(false);
+      await loadPurchaseOrders(poPagination.page, poPagination.limit, poSearch, poStatusFilter);
       await loadDashboard();
     } catch (err) {
       alert(err.message || 'Failed creating purchase order');
@@ -301,6 +414,7 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
 
   const handleReceivingSubmit = async (e) => {
     e.preventDefault();
+    setIsSubmittingReceiving(true);
     try {
       await api.post('/erp/receiving', recForm);
       resetRecForm();
@@ -309,6 +423,8 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       alert('Shipment received & copy added to live inventory!');
     } catch (err) {
       alert(err.message || 'Failed receiving shipment');
+    } finally {
+      setIsSubmittingReceiving(false);
     }
   };
 
@@ -542,6 +658,14 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       {activeTab === 'pos' && (
         <ErpPurchaseOrdersTab
           purchaseOrders={purchaseOrders}
+          pagination={poPagination}
+          onPageChange={handlePoPageChange}
+          onLimitChange={handlePoLimitChange}
+          search={poSearch}
+          onSearchChange={handlePoSearchChange}
+          statusFilter={poStatusFilter}
+          onStatusFilterChange={handlePoStatusFilterChange}
+          isLoading={isPoLoading}
           formatCurrency={formatCurrency}
           onOpenPoModal={() => {
             resetPoForm();
@@ -554,6 +678,12 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       {activeTab === 'publishers' && (
         <ErpPublishersTab
           publishers={publishers}
+          pagination={pubPagination}
+          onPageChange={handlePubPageChange}
+          onLimitChange={handlePubLimitChange}
+          search={pubSearch}
+          onSearchChange={handlePubSearchChange}
+          isLoading={isPubLoading}
           onOpenPubModal={() => {
             resetPubForm();
             setShowPubModal(true);
@@ -576,8 +706,14 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
       {/* TAB 6: Goods Receiving (Extracted for strict SRP) */}
       {activeTab === 'receiving' && (
         <ErpReceivingTab
+          purchaseOrders={purchaseOrders}
           onOpenReceivingModal={() => {
             resetRecForm();
+            setShowReceivingModal(true);
+          }}
+          onIntakePo={(po) => {
+            resetRecForm();
+            setRecForm((prev) => ({ ...prev, poId: po.id }));
             setShowReceivingModal(true);
           }}
         />
@@ -668,6 +804,23 @@ export default function ERPModule({ activeTenant, activeRole, onNavigate = () =>
         acqForm={acqForm}
         setAcqForm={setAcqForm}
         onSubmit={handleAcqSubmit}
+      />
+
+      {/* Goods Receiving & Intake Modal (Extracted for strict SRP) */}
+      <ErpReceivingModal
+        isOpen={showReceivingModal}
+        onClose={() => {
+          resetRecForm();
+          setShowReceivingModal(false);
+        }}
+        recForm={recForm}
+        setRecForm={setRecForm}
+        purchaseOrders={purchaseOrders}
+        books={books}
+        branches={branches}
+        shelves={shelves}
+        onSubmit={handleReceivingSubmit}
+        isSubmitting={isSubmittingReceiving}
       />
     </div>
   );

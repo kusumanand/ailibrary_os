@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingBag, Plus, Download, Building2, DollarSign, Clock, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { ShoppingBag, Download, Building2, DollarSign, Clock, CheckCircle2, AlertTriangle } from 'lucide-react';
 import KpiCard from '../ui/KpiCard';
 
 /**
@@ -38,12 +38,6 @@ export default function ErpMetricsCards({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
-          <button
-            onClick={onOpenPoModal}
-            className="btn btn-primary text-xs rounded-lg flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Plus size={14} /> Create Purchase Order
-          </button>
           <button
             onClick={onExportCsv}
             className="btn btn-secondary text-xs rounded-lg flex items-center gap-1.5 whitespace-nowrap"

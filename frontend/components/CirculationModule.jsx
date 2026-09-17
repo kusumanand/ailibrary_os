@@ -23,7 +23,7 @@ import PayFineModal from './circulation/PayFineModal';
 import ThermalReceiptModal from './circulation/ThermalReceiptModal';
 import KpiCard from './ui/KpiCard';
 
-export default function CirculationModule({ circulation = [], refetchCirculation, refetchBooks, books = [], members = [], activeTenant, initialSubTab = 'active' }) {
+export default function CirculationModule({ circulation = [], refetchCirculation, refetchBooks, books = [], members = [], activeTenant, activeTenantTier, activeRole, initialSubTab = 'active' }) {
   const { activeBranchId } = useBranch();
   const memberList = Array.isArray(members) ? members : (members?.data || []);
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
@@ -32,6 +32,8 @@ export default function CirculationModule({ circulation = [], refetchCirculation
   const [loadingReservations, setLoadingReservations] = useState(false);
   const [notifSuccess, setNotifSuccess] = useState('');
 
+  const [selectedCopyId, setSelectedCopyId] = useState('');
+  const [selectedRfid, setSelectedRfid] = useState('');
   const [scanBarcode, setScanBarcode] = useState('');
   const [scanMemberId, setScanMemberId] = useState(memberList[0]?.id || '');
   const [borrowDays, setBorrowDays] = useState(14);
@@ -77,37 +79,49 @@ export default function CirculationModule({ circulation = [], refetchCirculation
   const handleIssueBook = async (e) => {
     if (e) e.preventDefault();
     const barcodeToIssue = (scanBarcode || '').trim();
-    if (!barcodeToIssue || !scanMemberId || isSaving) return;
+    if ((!barcodeToIssue && !selectedCopyId) || !scanMemberId || isSaving) return;
     setSaveError('');
     setIsSaving(true);
     try {
       const res = await api.post('/circulation/issue', {
-        barcode: barcodeToIssue,
+        copyId: selectedCopyId || undefined,
+        barcode: barcodeToIssue || undefined,
+        rfidTag: selectedRfid || undefined,
         memberId: scanMemberId,
         borrowDays,
-        holidayAware
+        holidayAware,
+        branchId: activeBranchId || undefined
       });
       await Promise.all([refetchCirculation?.(), refetchBooks?.()]);
 
       const memberObj = memberList.find((m) => String(m.id) === String(scanMemberId));
-      const bookObj = books.find(
-        (b) =>
-          b.isbn === barcodeToIssue ||
-          (b.copies && b.copies.some((c) => c.barcode === barcodeToIssue))
-      );
+      let bookObj = null;
+      if (selectedCopyId) {
+        bookObj = books.find(b => b.copies && b.copies.some(c => c.id === selectedCopyId));
+      }
+      if (!bookObj && barcodeToIssue) {
+        bookObj = books.find(
+          (b) =>
+            b.isbn === barcodeToIssue ||
+            (b.copies && b.copies.some((c) => c.barcode === barcodeToIssue))
+        );
+      }
 
       setSelectedReceipt({
         receiptNo: 'RCP-' + Math.floor(100000 + Math.random() * 900000),
         type: 'ISSUE',
-        bookTitle: bookObj?.title || res?.bookTitle || `Item (${barcodeToIssue})`,
-        memberName: memberObj?.name || res?.memberName || 'Library Member',
-        barcode: barcodeToIssue,
+        bookTitle: res?.bookTitle || bookObj?.title || `Item (${barcodeToIssue || selectedCopyId})`,
+        memberName: res?.memberName || memberObj?.name || memberObj?.fullName || 'Library Member',
+        barcode: res?.barcode || barcodeToIssue,
+        rfidTag: res?.rfidTag || selectedRfid || '',
         transactionDate: new Date().toLocaleDateString(),
         dueDate: res?.dueDate || calculateSmartDueDate(borrowDays),
         tenantName: activeTenant?.name || 'LIBRARICORE'
       });
 
       setScanBarcode('');
+      setSelectedCopyId('');
+      setSelectedRfid('');
       setActiveSubTab('active');
     } catch (err) {
       setSaveError(err.message || 'Failed to issue book');
@@ -332,6 +346,11 @@ export default function CirculationModule({ circulation = [], refetchCirculation
       {/* Issue Book Kiosk Form (Extracted for strict SRP) */}
       {activeSubTab === 'issue' && (
         <IssueBookKiosk
+          books={books}
+          selectedCopyId={selectedCopyId}
+          setSelectedCopyId={setSelectedCopyId}
+          selectedRfid={selectedRfid}
+          setSelectedRfid={setSelectedRfid}
           scanBarcode={scanBarcode}
           setScanBarcode={setScanBarcode}
           scanMemberId={scanMemberId}
@@ -344,6 +363,8 @@ export default function CirculationModule({ circulation = [], refetchCirculation
           dueDateCalculated={calculateSmartDueDate(borrowDays)}
           isSaving={isSaving}
           onSubmit={handleIssueBook}
+          activeTenantTier={activeTenant?.tier || activeTenantTier || 'basic'}
+          activeBranchId={activeBranchId}
         />
       )}
 

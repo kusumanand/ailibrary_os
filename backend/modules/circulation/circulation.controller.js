@@ -70,28 +70,41 @@ class CirculationController {
   }
 
   async issueBook(req, res) {
-    const { barcode, memberId, borrowDays, holidayAware } = req.body;
+    const { barcode, copyId, rfidTag, memberId, borrowDays, holidayAware, branchId } = req.body;
 
-    if (!barcode || !memberId) {
-      return res.status(400).json({ error: 'barcode and memberId are required' });
+    if ((!barcode && !copyId && !rfidTag) || !memberId) {
+      return res.status(400).json({ error: 'Book identification (barcode, copyId, or rfidTag) and memberId are required' });
     }
 
     try {
+      const effectiveBranchId = req.branchId || (branchId && branchId !== 'all' ? branchId : null);
       const result = await circulationService.issueBook({
         tenantId: req.tenantId,
         userId: req.user.userId,
         barcode,
+        copyId,
+        rfidTag,
         memberId,
         borrowDays,
         holidayAware,
+        branchId: effectiveBranchId,
         ipAddress: req.ip
       });
 
       if (result.error === 'COPY_NOT_FOUND') {
-        return res.status(404).json({ error: 'No book copy found with that barcode' });
+        return res.status(404).json({ error: 'No book copy found with that identification' });
       }
       if (result.error === 'COPY_NOT_AVAILABLE') {
         return res.status(409).json({ error: `Copy is not available (current status: ${result.status})` });
+      }
+      if (result.error === 'BRANCH_MISMATCH') {
+        return res.status(403).json({ error: result.message || 'Copy belongs to another branch and cannot be issued from this branch' });
+      }
+      if (result.error === 'RFID_MISMATCH') {
+        return res.status(400).json({ error: result.message || 'RFID tag does not match the selected physical book copy' });
+      }
+      if (result.error === 'RFID_REQUIRED') {
+        return res.status(400).json({ error: result.message || 'RFID tag is required for this book copy' });
       }
       if (result.error === 'MEMBER_NOT_FOUND') {
         return res.status(404).json({ error: 'Member not found' });

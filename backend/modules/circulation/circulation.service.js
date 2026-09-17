@@ -33,17 +33,37 @@ class CirculationService {
     return circulationRepository.getMemberCirculation(tenantId, memberId);
   }
 
-  async issueBook({ tenantId, userId, barcode, memberId, borrowDays, holidayAware, ipAddress }) {
+  async issueBook({ tenantId, userId, barcode, copyId, rfidTag, memberId, borrowDays, holidayAware, branchId, ipAddress }) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
 
+      const isUuid = copyId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(copyId);
+      const queryParams = [tenantId];
+      let copyWhere = '';
+      if (isUuid) {
+        queryParams.push(copyId);
+        copyWhere = `bc.id = $2`;
+      } else if (barcode) {
+        queryParams.push(barcode.trim());
+        copyWhere = `(bc.barcode = $2 OR bc.rfid_tag_id = $2)`;
+      } else if (rfidTag) {
+        queryParams.push(rfidTag.trim());
+        copyWhere = `bc.rfid_tag_id = $2`;
+      } else {
+        await client.query('ROLLBACK');
+        return { error: 'COPY_NOT_FOUND' };
+      }
+
       const copyResult = await client.query(
-        `SELECT bc.id, bc.branch_id, bc.status
+        `SELECT bc.id, bc.book_id, bc.branch_id, bc.status, bc.barcode, bc.rfid_tag_id AS "rfidTag",
+                b.title AS "bookTitle", br.name AS "branchName"
          FROM book_copies bc
-         WHERE bc.tenant_id = $1 AND bc.barcode = $2
-         FOR UPDATE`,
-        [tenantId, barcode]
+         JOIN books b ON b.id = bc.book_id
+         JOIN branches br ON br.id = bc.branch_id
+         WHERE bc.tenant_id = $1 AND ${copyWhere}
+         FOR UPDATE OF bc`,
+        queryParams
       );
 
       if (copyResult.rows.length === 0) {
@@ -57,14 +77,50 @@ class CirculationService {
         return { error: 'COPY_NOT_AVAILABLE', status: copy.status };
       }
 
+      // Branch Context Validation: If branchId is provided, copy must belong to that branch
+      if (branchId && copy.branch_id !== branchId) {
+        await client.query('ROLLBACK');
+        return {
+          error: 'BRANCH_MISMATCH',
+          message: `This book copy belongs to ${copy.branchName || 'another branch'} and cannot be issued from your current branch.`
+        };
+      }
+
+      // RFID Mismatch Validation: If rfidTag was explicitly passed, verify it matches the physical copy
+      if (rfidTag && copy.rfidTag && rfidTag.trim() !== copy.rfidTag.trim()) {
+        await client.query('ROLLBACK');
+        return {
+          error: 'RFID_MISMATCH',
+          message: 'The provided RFID tag does not match the selected physical book copy.'
+        };
+      }
+
+      // RFID Requirement Rule Check: If tenant plan mandates RFID and copy has no RFID tag
+      const rfidCheck = await client.query(
+        `SELECT COALESCE(pff.is_enabled, false) AS "rfidRequired"
+         FROM tenants t
+         LEFT JOIN plan_feature_flags pff ON pff.plan = t.subscription_tier AND pff.feature_flag = 'RFID'
+         WHERE t.id = $1`,
+        [tenantId]
+      );
+      const isRfidMandated = rfidCheck.rows[0]?.rfidRequired === true;
+      if (isRfidMandated && !copy.rfidTag) {
+        await client.query('ROLLBACK');
+        return {
+          error: 'RFID_REQUIRED',
+          message: 'This book copy does not have an assigned RFID tag, which is required for issuance under your library circulation policy.'
+        };
+      }
+
       const memberResult = await client.query(
-        `SELECT id FROM users WHERE id = $1 AND tenant_id = $2 AND role = 'member'`,
+        `SELECT id, full_name, email FROM users WHERE id = $1 AND tenant_id = $2`,
         [memberId, tenantId]
       );
       if (memberResult.rows.length === 0) {
         await client.query('ROLLBACK');
         return { error: 'MEMBER_NOT_FOUND' };
       }
+      const member = memberResult.rows[0];
 
       const dueDate = calculateSmartDueDate(borrowDays || 14, holidayAware !== false);
 
@@ -94,7 +150,9 @@ class CirculationService {
         eventId: `evt_issue_${insertResult.rows[0].id}`,
         category: 'circulation',
         variables: {
-          barcode,
+          barcode: copy.barcode,
+          rfid_tag: copy.rfidTag || '',
+          book_title: copy.bookTitle,
           due_date: String(dueDate)
         }
       });
@@ -104,15 +162,19 @@ class CirculationService {
         userId,
         action: 'BOOK_ISSUE',
         resourceType: 'circulation_records',
-        resourceId: barcode,
-        details: { memberId },
+        resourceId: copy.barcode,
+        details: { memberId, copyId: copy.id, rfidTag: copy.rfidTag, branchId: copy.branch_id },
         ipAddress
       });
 
       return {
         data: {
           ...insertResult.rows[0],
-          barcode,
+          barcode: copy.barcode,
+          rfidTag: copy.rfidTag,
+          copyId: copy.id,
+          bookTitle: copy.bookTitle,
+          memberName: member.full_name,
           memberId,
           status: 'issued'
         }

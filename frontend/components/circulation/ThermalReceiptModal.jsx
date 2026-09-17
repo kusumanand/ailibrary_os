@@ -50,6 +50,9 @@ export default function ThermalReceiptModal({ selectedReceipt, onClose }) {
             {selectedReceipt.barcode && (
               <div className="flex justify-between"><span>Barcode:</span><strong>{selectedReceipt.barcode}</strong></div>
             )}
+            {selectedReceipt.rfidTag && (
+              <div className="flex justify-between text-cyan-600 dark:text-cyan-400"><span>RFID Tag:</span><strong>{selectedReceipt.rfidTag}</strong></div>
+            )}
             <div className="flex justify-between">
               <span>{isIssue ? 'Issue Date:' : 'Return Date:'}</span>
               <strong>{selectedReceipt.transactionDate || selectedReceipt.returnedAt || selectedReceipt.issuedAt || new Date().toLocaleDateString()}</strong>

@@ -94,6 +94,9 @@ export function generateAndDownloadReceiptPdf(receiptData) {
     if (barcode) {
       drawRow('Barcode:', barcode, true);
     }
+    if (receiptData?.rfidTag) {
+      drawRow('RFID Tag:', receiptData.rfidTag, true);
+    }
     drawRow(isIssue ? 'Issue Date:' : 'Return Date:', transactionDate, false);
 
     if (isIssue && dueDate) {

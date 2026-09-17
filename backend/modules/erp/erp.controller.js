@@ -20,7 +20,15 @@ class ErpController {
   async listPublishers(req, res) {
     try {
       const search = (req.query.search || req.query.q || '').trim();
-      const publishers = await erpService.listPublishers(req.tenantId, search);
+      const page = req.query.page ? parseInt(req.query.page, 10) : undefined;
+      const limit = req.query.limit ? parseInt(req.query.limit, 10) : undefined;
+      const paginate = req.query.paginate === 'true' || Boolean(page || limit);
+      const publishers = await erpService.listPublishers(req.tenantId, {
+        search,
+        page,
+        limit,
+        paginate
+      });
       res.json(publishers);
     } catch (err) {
       console.error('List publishers error:', err);
@@ -110,7 +118,20 @@ class ErpController {
   async listPurchaseOrders(req, res) {
     try {
       const branchId = req.query.branchId || req.branchId || null;
-      const orders = await erpService.listPurchaseOrders(req.tenantId, branchId);
+      const search = (req.query.search || req.query.q || '').trim();
+      const status = (req.query.status || '').trim();
+      const page = req.query.page ? parseInt(req.query.page, 10) : undefined;
+      const limit = req.query.limit ? parseInt(req.query.limit, 10) : undefined;
+      const paginate = req.query.paginate === 'true' || Boolean(page || limit);
+
+      const orders = await erpService.listPurchaseOrders(req.tenantId, {
+        branchId,
+        search,
+        status,
+        page,
+        limit,
+        paginate
+      });
       res.json(orders);
     } catch (err) {
       console.error('List purchase orders error:', err);

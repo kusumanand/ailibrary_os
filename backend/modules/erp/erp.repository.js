@@ -56,13 +56,50 @@ class ErpRepository {
     };
   }
 
-  async listPublishers(tenantId, search) {
+  async listPublishers(tenantId, options = {}) {
+    const search = typeof options === 'string' ? options : (options.search || '');
+    const page = typeof options === 'object' ? options.page : undefined;
+    const limit = typeof options === 'object' ? options.limit : undefined;
+    const paginate = typeof options === 'object' ? (options.paginate || Boolean(page || limit)) : false;
+
     let whereClause = `WHERE tenant_id = $1`;
     const queryParams = [tenantId];
 
-    if (search) {
-      queryParams.push(`%${search}%`);
+    if (search && search.trim()) {
+      queryParams.push(`%${search.trim()}%`);
       whereClause += ` AND (name ILIKE $2 OR code ILIKE $2 OR contact_person ILIKE $2 OR email ILIKE $2)`;
+    }
+
+    if (paginate) {
+      const countRes = await pool.query(`SELECT COUNT(*) AS total FROM erp_publishers ${whereClause}`, queryParams);
+      const total = parseInt(countRes.rows[0]?.total, 10) || 0;
+      const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+      const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
+      const offset = (parsedPage - 1) * parsedLimit;
+      const totalPages = Math.ceil(total / parsedLimit) || 1;
+
+      const pCount = queryParams.length;
+      queryParams.push(parsedLimit, offset);
+
+      const result = await pool.query(
+        `SELECT id, name, code, contact_person AS "contactPerson", email, phone, website, address,
+                city, country, payment_terms AS "paymentTerms", rating, is_active AS "isActive", created_at AS "createdAt"
+         FROM erp_publishers
+         ${whereClause}
+         ORDER BY name ASC
+         LIMIT $${pCount + 1} OFFSET $${pCount + 2}`,
+        queryParams
+      );
+
+      return {
+        data: result.rows,
+        pagination: {
+          total,
+          page: parsedPage,
+          limit: parsedLimit,
+          totalPages
+        }
+      };
     }
 
     const result = await pool.query(
@@ -144,12 +181,79 @@ class ErpRepository {
     return result.rows[0] || null;
   }
 
-  async listPurchaseOrders(tenantId, branchId = null) {
+  async listPurchaseOrders(tenantId, options = {}) {
+    const branchId = typeof options === 'string' ? options : (options.branchId || null);
+    const search = typeof options === 'object' ? (options.search || '') : '';
+    const status = typeof options === 'object' ? (options.status || '') : '';
+    const page = typeof options === 'object' ? options.page : undefined;
+    const limit = typeof options === 'object' ? options.limit : undefined;
+    const paginate = typeof options === 'object' ? (options.paginate || Boolean(page || limit)) : false;
+
     let whereClause = `WHERE po.tenant_id = $1`;
     const params = [tenantId];
-    if (branchId) {
+    let pCount = 1;
+
+    if (branchId && branchId !== 'all') {
+      pCount++;
       params.push(branchId);
-      whereClause += ` AND po.branch_id = $2`;
+      whereClause += ` AND po.branch_id = $${pCount}`;
+    }
+
+    if (status && status !== 'all') {
+      pCount++;
+      params.push(status);
+      whereClause += ` AND po.status = $${pCount}`;
+    }
+
+    if (search && search.trim()) {
+      pCount++;
+      params.push(`%${search.trim()}%`);
+      whereClause += ` AND (po.po_number ILIKE $${pCount} OR po.items_description ILIKE $${pCount} OR COALESCE(p.name, v.name) ILIKE $${pCount})`;
+    }
+
+    if (paginate) {
+      const countRes = await pool.query(
+        `SELECT COUNT(*) AS total
+         FROM purchase_orders po
+         LEFT JOIN erp_publishers p ON p.id = po.vendor_id
+         LEFT JOIN erp_vendors v ON v.id = po.vendor_id
+         ${whereClause}`,
+        params
+      );
+      const total = parseInt(countRes.rows[0]?.total, 10) || 0;
+      const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+      const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
+      const offset = (parsedPage - 1) * parsedLimit;
+      const totalPages = Math.ceil(total / parsedLimit) || 1;
+
+      const currCount = params.length;
+      params.push(parsedLimit, offset);
+
+      const result = await pool.query(
+        `SELECT po.id, po.po_number AS "poNumber", COALESCE(p.name, v.name, 'Default Vendor') AS vendor,
+                po.items_description AS items, po.total_amount AS amount,
+                po.status, po.approval_status AS "approvalStatus", po.created_at::date AS date,
+                po.budget_id AS "budgetId", po.budget_category AS "budgetCategory",
+                fb.name AS "budgetName"
+         FROM purchase_orders po
+         LEFT JOIN erp_publishers p ON p.id = po.vendor_id
+         LEFT JOIN erp_vendors v ON v.id = po.vendor_id
+         LEFT JOIN fiscal_budgets fb ON fb.id = po.budget_id
+         ${whereClause}
+         ORDER BY po.created_at DESC
+         LIMIT $${currCount + 1} OFFSET $${currCount + 2}`,
+        params
+      );
+
+      return {
+        data: result.rows.map(r => ({ ...r, amount: parseFloat(r.amount) || 0 })),
+        pagination: {
+          total,
+          page: parsedPage,
+          limit: parsedLimit,
+          totalPages
+        }
+      };
     }
 
     const result = await pool.query(

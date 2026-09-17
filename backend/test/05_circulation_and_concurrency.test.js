@@ -32,9 +32,8 @@ suite.test('Setup: Login as Librarian and create Test Book, Copy, and Member', a
   // Create or verify Book Copy with barcode
   testBarcode = `BC-QA-${Date.now().toString().slice(-6)}`;
   
-  // Look up default branch for tenant
-  const branchRes = await queryDB('SELECT id FROM branches WHERE tenant_id = $1 LIMIT 1', [tenantId]);
-  const branchId = branchRes.rows[0]?.id;
+  // Look up assigned branch for librarian
+  const branchId = librarian.user?.branchId || librarian.user?.branch_id || (await queryDB('SELECT id FROM branches WHERE tenant_id = $1 LIMIT 1', [tenantId])).rows[0]?.id;
 
   const copyDb = await queryDB(
     `INSERT INTO book_copies (tenant_id, book_id, branch_id, barcode, copy_number, status)
