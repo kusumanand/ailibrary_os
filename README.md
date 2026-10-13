@@ -9,8 +9,6 @@ LIBRARICORE is a production-grade, multi-tenant software-as-a-service (SaaS) pla
 The repository is structured as a modular monorepo containing three independent runtime applications and authoritative operational documentation:
 
 ```text
-├── .github/
-│   └── workflows/ci-cd.yml      # Automated GitHub Actions test, lint, and build pipeline
 ├── backend/                     # Node.js & Express REST API
 │   ├── config/                  # Feature flags and subscription plan tier definitions
 │   ├── db/                      # PostgreSQL connection pool, schema, migrations, seed scripts
@@ -52,7 +50,7 @@ The repository is structured as a modular monorepo containing three independent 
 - **Authentication & Security:** Dual-token JWT (Access & Refresh), bcryptjs password hashing, role-based access control (RBAC), and tenant data isolation
 - **Frontend Applications:** Next.js 14 (App Router), React 18, Tailwind CSS, Lucide React, Three.js
 - **Process Orchestration:** PM2 cluster execution mode (`ecosystem.config.js`)
-- **CI/CD:** GitHub Actions workflow with automated Postgres service testing
+- **Testing & QA:** Comprehensive local & manual regression runner with 20 suites
 
 ---
 

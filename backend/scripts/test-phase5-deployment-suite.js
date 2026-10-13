@@ -108,13 +108,10 @@ async function runPhase5DeploymentSuite() {
     assert(rootEnvExample.includes('NEXT_PUBLIC_SHOW_DEMO=false'), 'Production demo accounts disabled by default in template');
 
     // -------------------------------------------------------------------------
-    console.log('\n--- 2. PRODUCTION CI/CD & PROCESS MANAGEMENT ---');
+    console.log('\n--- 2. PRODUCTION PROCESS MANAGEMENT & DECOMMISSIONED CI/CD ---');
     // -------------------------------------------------------------------------
     const ciWorkflowPath = path.join(REPO_ROOT, '.github/workflows/ci-cd.yml');
-    const ciWorkflow = fs.readFileSync(ciWorkflowPath, 'utf8');
-    assert(ciWorkflow.includes('actions/checkout@v4'), 'CI/CD pipeline configures checkout action');
-    assert(ciWorkflow.includes('run-all-suites.js'), 'CI/CD pipeline runs master regression runner');
-    assert(ciWorkflow.includes('npm run build'), 'CI/CD pipeline builds Next.js production bundle');
+    assert(!fs.existsSync(ciWorkflowPath), 'CI/CD pipeline configuration is completely decommissioned');
 
     const ecosystemConfigPath = path.join(BACKEND_DIR, 'ecosystem.config.js');
     const ecosystemConfig = fs.readFileSync(ecosystemConfigPath, 'utf8');

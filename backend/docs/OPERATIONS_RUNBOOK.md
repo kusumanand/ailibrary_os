@@ -7,14 +7,14 @@ This document defines the authoritative standard operating procedures for operat
 ## 1. Environment Configuration and Secret Management
 
 ### Production Secret Hierarchy
-All production secrets must be provisioned via an encrypted secret store (AWS Secrets Manager, HashiCorp Vault, or GitHub Actions Environment Secrets). Plaintext secrets must never be committed to source control.
+All production secrets must be provisioned via an encrypted secret store (AWS Secrets Manager, HashiCorp Vault, or hosting platform environment secret stores). Plaintext secrets must never be committed to source control.
 
 | Environment Variable | Description | Security Requirements |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection string | TLS enforced (`sslmode=require`), non-default port, least-privilege credentials |
 | `JWT_SECRET` | 256-bit cryptographic signing secret for user access tokens | Minimum 64 hexadecimal characters, rotated quarterly |
 | `REFRESH_SECRET` | Cryptographic secret for refresh tokens | Distinct from `JWT_SECRET`, strict expiration enforcement |
-| `PAYMENT_PROVIDER` | Active gateway (`razorpay` / `stripe`) | Live API keys only in production; sandbox keys in CI/CD |
+| `PAYMENT_PROVIDER` | Active gateway (`razorpay` / `stripe`) | Live API keys only in production; sandbox keys in test environments |
 | `EMAIL_PROVIDER` | Transactional email provider (`smtp` / `resend` / `ses`) | App password / TLS authenticated |
 | `WHATSAPP_PROVIDER` | WhatsApp Business messaging gateway | Webhook verification token secured |
 
