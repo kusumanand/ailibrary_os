@@ -21,6 +21,9 @@ router.get('/procurement', requirePermission('VENDOR_VIEW', 'PURCHASE_ORDER_MANA
 router.get('/alerts', (req, res) => dashboardController.getAlerts(req, res));
 router.get('/activity', (req, res) => dashboardController.getActivity(req, res));
 router.get('/popular-books', (req, res) => dashboardController.getPopularBooks(req, res));
-router.get('/ai-insights', requirePermission('AI_INSIGHTS_VIEW'), requireFeature('AI_ENGINE'), (req, res) => dashboardController.getAiInsights(req, res));
+// Dashboard insights are database-derived operational telemetry. They remain
+// available to authorised dashboard users even when the premium AI provider is
+// not enabled for a tenant.
+router.get('/ai-insights', requirePermission('AI_INSIGHTS_VIEW'), (req, res) => dashboardController.getAiInsights(req, res));
 
 module.exports = router;

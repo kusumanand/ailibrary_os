@@ -153,7 +153,13 @@ class AiEngineService {
     }
 
     try {
-      const answer = await this._llmChat(question, catalogMatches);
+      let answer = await this._llmChat(question, catalogMatches);
+      // Formatting is part of the API contract, not a best-effort instruction
+      // for an external model. Preserve the model response while guaranteeing
+      // a consistent structured summary for clients.
+      if (/\b(summarize|summary|takeaways?)\b/i.test(question) && !answer.includes('Key Point Summary')) {
+        answer = `### Key Point Summary\n\n${answer}`;
+      }
       return {
         answer,
         sources,

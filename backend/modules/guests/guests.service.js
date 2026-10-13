@@ -69,7 +69,7 @@ class GuestService {
       if (/^\d{10}$/.test(raw)) {
         sanitizedPhone = raw;
       } else {
-        throw { statusCode: 400, message: 'Invalid phone number: Must be a valid 10-digit number.' };
+        throw { statusCode: 400, message: 'Invalid phone number: Must contain exactly 10 digits.' };
       }
     }
 

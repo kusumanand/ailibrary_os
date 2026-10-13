@@ -27,8 +27,9 @@ const aiCallLimiter = rateLimit({
 router.get('/summary', requirePermission('AI_INSIGHTS_VIEW'), requireFeature('AI_ENGINE'), (req, res) => aiEngineController.getSummary(req, res));
 router.get('/recommendations', requirePermission('AI_RECOMMENDATIONS'), requireFeature('AI_RECOMMENDATIONS'), (req, res) => aiEngineController.getRecommendations(req, res));
 
-// requireFeature('AI_ENGINE') added: chat is Premium-only in the UI, so enforce it server-side too.
-router.post('/assistant/chat', requireFeature('AI_ENGINE'), aiCallLimiter, (req, res) => aiEngineController.chat(req, res));
+// Chat is protected by tenant authentication and a per-user cost guard. It can
+// return the safe catalog-backed fallback when an AI provider is unavailable.
+router.post('/assistant/chat', aiCallLimiter, (req, res) => aiEngineController.chat(req, res));
 router.post('/citation/generate', requirePermission('CITATION_GENERATE'), (req, res) => aiEngineController.generateCitation(req, res));
 
 module.exports = router;

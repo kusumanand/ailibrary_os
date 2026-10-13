@@ -83,7 +83,10 @@ async function run() {
         results.push({ suite, status: 'PASS' });
       } catch (err) {
         console.log('❌ FAILED');
-        console.error(err.stdout || err.stderr || err.message);
+        // Suites may report failed assertions on stderr and successful
+        // assertions on stdout; retain both when a suite has mixed results.
+        const output = [err.stdout, err.stderr].filter(Boolean).join('\n');
+        console.error(output || err.message);
         results.push({ suite, status: 'FAIL' });
         allPassed = false;
       }

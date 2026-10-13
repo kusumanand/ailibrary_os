@@ -98,9 +98,9 @@ class ErpRepository {
   async listVendors(tenantId, options = {}) {
     const search = options.search || (typeof options === 'string' ? options : '');
     const status = options.status || '';
-    const page = options.page ? parseInt(options.page, 10) : 1;
-    const limit = options.limit ? parseInt(options.limit, 10) : 10;
-    const paginate = options.paginate !== false;
+    const page = options.page ? parseInt(options.page, 10) : null;
+    const limit = options.limit ? parseInt(options.limit, 10) : null;
+    const paginate = options.paginate === true || Boolean(options.page || options.limit);
 
     let whereClause = `WHERE tenant_id = $1`;
     const queryParams = [tenantId];
