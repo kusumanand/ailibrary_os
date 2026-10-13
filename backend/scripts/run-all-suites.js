@@ -1,6 +1,7 @@
 const { execSync, spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
 
 const suites = [
   'test-phase1-registration-suite.js',
@@ -50,19 +51,29 @@ async function run() {
   console.log('🚀 INITIALIZING TEST HARNESS FOR ALL 19 PRODUCTION SUITES...\n');
 
   let serverProcess = null;
+  let logFd = null;
+  const logFilePath = path.join(__dirname, '../server-test.log');
   const isAlreadyRunning = await checkServerReady();
 
   if (!isAlreadyRunning) {
     console.log('⚡ Starting backend server on port 5000 for test runner...');
+    logFd = fs.openSync(logFilePath, 'w');
     serverProcess = spawn('node', [path.join(__dirname, '../index.js')], {
-      stdio: 'pipe',
+      stdio: ['ignore', logFd, logFd],
       env: { ...process.env, PORT: '5000' }
     });
 
     const ready = await waitForServer(15000);
     if (!ready) {
       console.error('❌ Failed to start backend test server within 15 seconds.');
+      try {
+        console.error(fs.readFileSync(logFilePath, 'utf8'));
+      } catch (_) {}
       if (serverProcess) serverProcess.kill();
+      if (logFd) {
+        try { fs.closeSync(logFd); } catch (_) {}
+        try { fs.unlinkSync(logFilePath); } catch (_) {}
+      }
       process.exit(1);
     }
     console.log('✅ Backend test server is online and healthy.\n');
@@ -78,7 +89,7 @@ async function run() {
       process.stdout.write(`▶️  Running ${suite}... `);
       try {
         const suitePath = path.join(__dirname, suite);
-        execSync(`node "${suitePath}"`, { stdio: 'pipe', encoding: 'utf-8' });
+        execSync(`node "${suitePath}"`, { stdio: 'pipe', encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024, timeout: 60000 });
         console.log('✅ PASSED');
         results.push({ suite, status: 'PASS' });
       } catch (err) {
@@ -95,6 +106,10 @@ async function run() {
     if (serverProcess) {
       console.log('\n🛑 Stopping test backend server process...');
       serverProcess.kill();
+    }
+    if (logFd) {
+      try { fs.closeSync(logFd); } catch (_) {}
+      try { fs.unlinkSync(logFilePath); } catch (_) {}
     }
   }
 
