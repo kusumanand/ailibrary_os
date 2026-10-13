@@ -63,13 +63,11 @@ class GuestService {
     let sanitizedPhone = null;
     if (phone !== undefined && phone !== null && String(phone).trim() !== '') {
       const raw = String(phone).trim();
-      const digits = raw.replace(/\D/g, '');
-      if (digits.length === 10) {
-        sanitizedPhone = digits;
-      } else if (digits.length === 11 && digits.startsWith('1')) {
-        sanitizedPhone = digits.slice(1);
-      } else if (digits.length >= 7 && digits.length <= 15) {
-        sanitizedPhone = digits;
+      // Guest walk-in registration accepts the local 10-digit format only.
+      // Do not silently strip punctuation or letters: that turns malformed input
+      // into a different, apparently valid phone number.
+      if (/^\d{10}$/.test(raw)) {
+        sanitizedPhone = raw;
       } else {
         throw { statusCode: 400, message: 'Invalid phone number: Must be a valid 10-digit number.' };
       }
