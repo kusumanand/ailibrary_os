@@ -529,6 +529,17 @@ class CirculationService {
              WHERE id = $2`,
             [effectiveReturnBranchId, record.copy_id]
           );
+
+          await client.query(
+            `INSERT INTO notifications (tenant_id, recipient_id, title, message, type, category, priority)
+             VALUES ($1, $2, $3, $4, 'reservation', 'circulation', 'high')`,
+            [
+              tenantId,
+              waitingRes.member_id,
+              'Reserved Book Ready for Pickup',
+              `Your reserved book "${record.bookTitle || 'Book'}" is now available for collection at the circulation desk.`
+            ]
+          );
         } else {
           if (effectiveReturnBranchId && effectiveReturnBranchId !== record.copyBranchId) {
             await client.query(

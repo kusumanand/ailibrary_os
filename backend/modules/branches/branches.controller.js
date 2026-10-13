@@ -152,8 +152,19 @@ class BranchesController {
       if (result.error === 'NAME_AND_CODE_REQUIRED') {
         return res.status(400).json({ error: 'name and code are required' });
       }
+      if (result.error === 'INVALID_MANAGER') {
+        return res.status(400).json({ error: result.message || 'Invalid manager selected' });
+      }
       if (result.error === 'TENANT_NOT_FOUND') {
         return res.status(404).json({ error: 'Tenant not found' });
+      }
+      if (result.error === 'FEATURE_NOT_AVAILABLE') {
+        return res.status(403).json({
+          code: 'FEATURE_NOT_AVAILABLE',
+          error: result.message || 'Multi-branch operations require a plan upgrade.',
+          message: result.message || 'Multi-branch operations require a plan upgrade.',
+          requiredPlan: result.requiredPlan || 'STANDARD'
+        });
       }
       if (result.error === 'BRANCH_LIMIT_REACHED') {
         return res.status(403).json({

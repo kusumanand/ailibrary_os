@@ -95,6 +95,20 @@ class AuthService {
       };
     }
 
+    if (dbUser.tenant_id) {
+      try {
+        const branchesRepository = require('../branches/branches.repository');
+        const mainBranch = await branchesRepository.ensureMainBranchForTenant(dbUser.tenant_id, dbUser.id);
+        if (mainBranch) {
+          dbUser.branch_id = dbUser.branch_id || mainBranch.id;
+          dbUser.branch_name = dbUser.branch_name || mainBranch.name;
+          dbUser.branch_code = dbUser.branch_code || mainBranch.code;
+        }
+      } catch (branchErr) {
+        console.error('Error auto-initializing Main Branch during login:', branchErr);
+      }
+    }
+
     const user = {
       id: dbUser.id,
       tenant_id: dbUser.tenant_id,
@@ -189,6 +203,20 @@ class AuthService {
     const dbUser = await authRepository.findActiveUserById(decoded.userId);
     if (!dbUser) {
       return { error: 'User no longer exists or access has been revoked', status: 401 };
+    }
+
+    if (dbUser.tenant_id) {
+      try {
+        const branchesRepository = require('../branches/branches.repository');
+        const mainBranch = await branchesRepository.ensureMainBranchForTenant(dbUser.tenant_id, dbUser.id);
+        if (mainBranch) {
+          dbUser.branch_id = dbUser.branch_id || mainBranch.id;
+          dbUser.branch_name = dbUser.branch_name || mainBranch.name;
+          dbUser.branch_code = dbUser.branch_code || mainBranch.code;
+        }
+      } catch (branchErr) {
+        console.error('Error auto-initializing Main Branch during refresh token:', branchErr);
+      }
     }
 
     const user = {

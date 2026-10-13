@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "node test/test_runner.js"
+    "test": "node test/test_runner.js",
+    "test:suites": "node scripts/run-all-suites.js",
+    "seed": "node db/seed.js",
+    "migrate": "node db/seed.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

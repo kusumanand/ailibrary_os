@@ -22,6 +22,7 @@ const suites = [
   'test-budget-suite.js',
   'test-reports-suite.js',
   'test-payment-lifecycle-suite.js',
+  'test-main-branch-dashboard-suite.js',
   'test-master-qa-suite.js'
 ];
 
@@ -48,7 +49,7 @@ async function waitForServer(timeoutMs = 15000) {
 }
 
 async function run() {
-  console.log('🚀 INITIALIZING TEST HARNESS FOR ALL 19 PRODUCTION SUITES...\n');
+  console.log(`🚀 INITIALIZING TEST HARNESS FOR ALL ${suites.length} PRODUCTION SUITES...\n`);
 
   let serverProcess = null;
   let logFd = null;
@@ -85,6 +86,10 @@ async function run() {
   const results = [];
 
   try {
+    try {
+      execSync(`node "${path.join(__dirname, 'reset-demo-tiers.js')}"`, { stdio: 'ignore' });
+    } catch (_) {}
+
     for (const suite of suites) {
       process.stdout.write(`▶️  Running ${suite}... `);
       try {
@@ -100,6 +105,10 @@ async function run() {
         console.error(output || err.message);
         results.push({ suite, status: 'FAIL' });
         allPassed = false;
+      } finally {
+        if (suite.includes('phase8')) {
+          try { execSync(`node "${path.join(__dirname, 'reset-demo-tiers.js')}"`, { stdio: 'ignore' }); } catch (_) {}
+        }
       }
     }
   } finally {
@@ -119,7 +128,7 @@ async function run() {
   console.table(results);
 
   if (allPassed) {
-    console.log('🎉 ALL 19 TEST SUITES COMPLETED WITH 100% SUCCESS!');
+    console.log(`🎉 ALL ${suites.length} TEST SUITES COMPLETED WITH 100% SUCCESS!`);
     process.exit(0);
   } else {
     console.error('💥 SOME TEST SUITES FAILED!');

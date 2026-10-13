@@ -95,7 +95,8 @@ app.use(cors({
   exposedHeaders: ['X-Request-Id']
 }));
 
-app.use(express.json());
+app.use(express.json({ limit: process.env.REQUEST_SIZE_LIMIT || '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: process.env.REQUEST_SIZE_LIMIT || '5mb' }));
 
 // Health Check with Database Connectivity Verification
 app.get('/api/health', async (req, res) => {
@@ -239,16 +240,23 @@ if (require.main === module) {
 // Graceful Shutdown for Production Orchestrators (Docker, Kubernetes, PM2, Render, Railway)
 function handleGracefulShutdown(signal) {
   console.log(`\n🛑 Received ${signal}. Starting graceful shutdown...`);
-  server.close(() => {
-    console.log('✅ Closed active HTTP connections.');
+  if (server && typeof server.close === 'function') {
+    server.close(() => {
+      console.log('✅ Closed active HTTP connections.');
+      pool.end().then(() => {
+        console.log('✅ Database connection pool drained.');
+        process.exit(0);
+      }).catch(err => {
+        console.error('❌ Error draining pool:', err.message);
+        process.exit(1);
+      });
+    });
+  } else {
     pool.end().then(() => {
       console.log('✅ Database connection pool drained.');
       process.exit(0);
-    }).catch(err => {
-      console.error('❌ Error draining pool:', err.message);
-      process.exit(1);
-    });
-  });
+    }).catch(() => process.exit(1));
+  }
 
   // Force close after 10s timeout
   setTimeout(() => {

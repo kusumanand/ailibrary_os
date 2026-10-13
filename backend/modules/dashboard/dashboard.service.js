@@ -28,6 +28,15 @@ async function dashboardFor(user, range = '30d', page = 1, limit = 10, branchId 
   const effectiveBranchId = isBranchScopedStaff ? (user.branchId || user.branch_id || branchId) : branchId;
   const days = VALID_RANGES[range] || 30;
 
+  if (user.tenantId && user.role !== 'super_admin') {
+    try {
+      const branchesRepository = require('../branches/branches.repository');
+      await branchesRepository.ensureMainBranchForTenant(user.tenantId, user.userId || user.id);
+    } catch (bErr) {
+      console.warn('Dashboard ensure Main Branch check:', bErr.message);
+    }
+  }
+
   const [overview, activity, details, insights] = await Promise.all([
     repo.tenantOverview(user.tenantId, effectiveBranchId),
     repo.activity(user.tenantId, days, effectiveBranchId),

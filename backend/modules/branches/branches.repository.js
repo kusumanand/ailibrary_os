@@ -216,6 +216,70 @@ class BranchesRepository {
     return result.rows;
   }
 
+  async ensureMainBranchForTenant(tenantId, userId = null, client = null) {
+    if (!tenantId) return null;
+    const db = client || pool;
+
+    try {
+      // 1. Check if any active branch already exists for this tenant
+      const existing = await db.query(
+        `SELECT id, tenant_id, name, code, address, contact_phone AS "contactPhone",
+                city, state, pincode, branch_type AS "branchType", is_active AS "isActive",
+                created_at AS "createdAt"
+         FROM branches
+         WHERE tenant_id = $1 AND is_active = true
+         ORDER BY (CASE WHEN UPPER(code) = 'MAIN' THEN 0 ELSE 1 END), created_at ASC
+         LIMIT 1`,
+        [tenantId]
+      );
+
+      let branch = existing.rows[0] || null;
+
+      // 2. If no active branch exists, safely create the default Main Branch
+      if (!branch) {
+        const insertRes = await db.query(
+          `INSERT INTO branches (tenant_id, name, code, address, branch_type, operating_hours, is_active)
+           VALUES ($1, 'Main Branch', 'MAIN', 'Main Library Branch', 'academic', '09:00 AM - 06:00 PM', true)
+           ON CONFLICT (tenant_id, code) DO UPDATE
+             SET is_active = true, updated_at = CURRENT_TIMESTAMP
+           RETURNING id, tenant_id, name, code, address, contact_phone AS "contactPhone",
+                     city, state, pincode, branch_type AS "branchType", is_active AS "isActive",
+                     created_at AS "createdAt"`,
+          [tenantId]
+        );
+        branch = insertRes.rows[0];
+      }
+
+      if (branch && branch.id) {
+        // 3. Associate authenticated user if branch_id is currently NULL
+        if (userId) {
+          await db.query(
+            `UPDATE users SET branch_id = $1 WHERE id = $2 AND branch_id IS NULL`,
+            [branch.id, userId]
+          );
+        }
+
+        // 4. Ensure tenant admins have their home branch set to the Main Branch if NULL
+        await db.query(
+          `UPDATE users
+           SET branch_id = $1
+           WHERE tenant_id = $2 AND role = 'tenant_admin' AND branch_id IS NULL`,
+          [branch.id, tenantId]
+        );
+      }
+
+      return branch;
+    } catch (err) {
+      console.error('Failed to ensure Main Branch for tenant:', tenantId, err);
+      throw err;
+    }
+  }
+
+  async getTenantTier(tenantId) {
+    const result = await pool.query('SELECT subscription_tier FROM tenants WHERE id = $1', [tenantId]);
+    return result.rows[0]?.subscription_tier || 'basic';
+  }
+
   async getTenantMaxBranches(tenantId) {
     const result = await pool.query('SELECT max_branches FROM tenants WHERE id = $1', [tenantId]);
     return result.rows[0]?.max_branches ?? null;
@@ -231,21 +295,24 @@ class BranchesRepository {
 
   async insertBranch(tenantId, data) {
     const { name, code, address, contactPhone, city, state, pincode, branchType, managerId, operatingHours } = data;
+    const isUuid = (val) => val && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(val);
+    const safeManagerId = isUuid(managerId) ? managerId : null;
+
     const result = await pool.query(
       `INSERT INTO branches (tenant_id, name, code, address, contact_phone, city, state, pincode, branch_type, manager_id, operating_hours)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-       RETURNING id, name, code, address, contact_phone AS "contactPhone", city, state, branch_type AS "branchType", created_at AS "createdAt"`,
+       RETURNING id, tenant_id, name, code, address, contact_phone AS "contactPhone", city, state, pincode, branch_type AS "branchType", manager_id AS "managerId", operating_hours AS "operatingHours", is_active AS "isActive", created_at AS "createdAt"`,
       [
         tenantId,
         name.trim(),
         code.trim().toUpperCase(),
-        address || null,
-        contactPhone || null,
-        city || null,
-        state || null,
-        pincode || null,
+        address ? address.trim() : null,
+        contactPhone ? contactPhone.trim() : null,
+        city ? city.trim() : null,
+        state ? state.trim() : null,
+        pincode ? pincode.trim() : null,
         branchType || 'academic',
-        managerId || null,
+        safeManagerId,
         operatingHours || '09:00 AM - 06:00 PM'
       ]
     );
@@ -254,21 +321,24 @@ class BranchesRepository {
 
   async updateBranch(tenantId, branchId, data) {
     const { name, code, address, contactPhone, city, state, pincode, branchType, managerId, operatingHours } = data;
+    const isUuid = (val) => val && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(val);
+    const safeManagerId = isUuid(managerId) ? managerId : null;
+
     const result = await pool.query(
       `UPDATE branches
-       SET name = $1, code = $2, address = $3, contact_phone = $4, city = $5, state = $6, pincode = $7, branch_type = $8, manager_id = $9, operating_hours = $10
+       SET name = $1, code = $2, address = $3, contact_phone = $4, city = $5, state = $6, pincode = $7, branch_type = $8, manager_id = $9, operating_hours = COALESCE($10, operating_hours), updated_at = CURRENT_TIMESTAMP
        WHERE id = $11 AND tenant_id = $12
-       RETURNING id, name, code, address, contact_phone AS "contactPhone", city, state, branch_type AS "branchType"`,
+       RETURNING id, tenant_id, name, code, address, contact_phone AS "contactPhone", city, state, pincode, branch_type AS "branchType", manager_id AS "managerId", is_active AS "isActive", created_at AS "createdAt"`,
       [
         name.trim(),
         code.trim().toUpperCase(),
-        address || null,
-        contactPhone || null,
-        city || null,
-        state || null,
-        pincode || null,
+        address ? address.trim() : null,
+        contactPhone ? contactPhone.trim() : null,
+        city ? city.trim() : null,
+        state ? state.trim() : null,
+        pincode ? pincode.trim() : null,
         branchType || 'academic',
-        managerId || null,
+        safeManagerId,
         operatingHours || null,
         branchId,
         tenantId

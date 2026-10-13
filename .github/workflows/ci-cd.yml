@@ -38,6 +38,7 @@ jobs:
           cache-dependency-path: |
             backend/package.json
             frontend/package.json
+            super-admin/package.json
 
       - name: Install Backend Dependencies
         working-directory: ./backend
@@ -51,7 +52,17 @@ jobs:
           ENABLE_DEMO_ACCOUNTS: true
         run: node db/seed.js
 
-      - name: Run Master QA & Regression Test Runner
+      - name: Run Backend Integration & Unit Suites
+        working-directory: ./backend
+        env:
+          DATABASE_URL: postgres://lib_admin:lib_password@localhost:5432/ai_library_os
+          NODE_ENV: test
+          JWT_SECRET: test_jwt_secret_key_minimum_32_characters_long_12345
+          REFRESH_SECRET: test_refresh_secret_key_minimum_32_characters_long_12345
+          ENABLE_DEMO_ACCOUNTS: true
+        run: npm test
+
+      - name: Run Master QA & Regression Test Runner (All 20 Suites)
         working-directory: ./
         env:
           DATABASE_URL: postgres://lib_admin:lib_password@localhost:5432/ai_library_os
@@ -65,11 +76,27 @@ jobs:
         working-directory: ./frontend
         run: npm ci
 
+      - name: Lint Frontend Application
+        working-directory: ./frontend
+        run: npm run lint
+
       - name: Build Frontend Application (Next.js 14)
         working-directory: ./frontend
         env:
           NEXT_PUBLIC_API_URL: https://api.ailibraryos.com/api
           NEXT_PUBLIC_SHOW_DEMO: false
+        run: npm run build
+
+      - name: Install Super Admin Dependencies
+        working-directory: ./super-admin
+        run: npm ci
+
+      - name: Lint Super Admin Application
+        working-directory: ./super-admin
+        run: npm run lint
+
+      - name: Build Super Admin Application (Next.js 14)
+        working-directory: ./super-admin
         run: npm run build
 
   deploy_staging:

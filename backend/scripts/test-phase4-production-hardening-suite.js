@@ -1,7 +1,7 @@
 require('dotenv').config({ path: __dirname + '/../.env' });
 const pool = require('../db/pool');
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = process.env.API_URL || 'http://127.0.0.1:5000/api';
 
 let passCount = 0;
 let failCount = 0;

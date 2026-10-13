@@ -147,6 +147,7 @@ async function enforceTenantIsolation(req, res, next) {
           }
         } catch (dbErr) {
           console.error('Branch verification error:', dbErr);
+          return res.status(500).json({ error: 'Internal server error validating branch access.' });
         }
       }
     }

@@ -45,6 +45,8 @@ async function seed() {
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_staff.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_branches.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_digital.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_digital_enhancements.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_digital_hardening.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_analytics.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_reports.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_notifications.sql'), 'utf8'));
@@ -52,6 +54,7 @@ async function seed() {
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_settings.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_budget.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, 'migrations_member_portal.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, 'migrations_member_recommendation.sql'), 'utf8'));
 
     // Apply all numbered migrations in db/migrations/
     const migrationsDir = path.join(__dirname, 'migrations');

@@ -1,6 +1,7 @@
 const pool = require('../../db/pool');
 const branchesRepository = require('./branches.repository');
 const { logAction } = require('../../utils/audit');
+const { PLAN_FEATURE_FLAGS } = require('../../config/featureFlags');
 
 /**
  * Branches Service
@@ -169,8 +170,17 @@ class BranchesService {
     return csvContent;
   }
 
+  async ensureMainBranch(tenantId, userId = null) {
+    return branchesRepository.ensureMainBranchForTenant(tenantId, userId);
+  }
+
   async listBranches(tenantId, search, branchId = null) {
-    return branchesRepository.listBranches(tenantId, search, branchId);
+    let branches = await branchesRepository.listBranches(tenantId, search, branchId);
+    if ((!branches || branches.length === 0) && !search && (!branchId || branchId === 'all')) {
+      await branchesRepository.ensureMainBranchForTenant(tenantId);
+      branches = await branchesRepository.listBranches(tenantId, search, branchId);
+    }
+    return branches;
   }
 
   async getBranchById(tenantId, branchId) {
@@ -190,9 +200,24 @@ class BranchesService {
   }
 
   async createBranch({ tenantId, userId, data, ipAddress }) {
-    const { name, code } = data;
-    if (!name || !code) {
+    const { name, code } = data || {};
+    if (!name || !code || !name.trim() || !code.trim()) {
       return { error: 'NAME_AND_CODE_REQUIRED' };
+    }
+
+    const currentCount = await branchesRepository.countActiveBranches(tenantId);
+
+    // Multi-branch gating: creating additional branches beyond 1 requires MULTI_BRANCH feature
+    if (currentCount >= 1) {
+      const tier = await branchesRepository.getTenantTier(tenantId);
+      const enabledFeatures = PLAN_FEATURE_FLAGS[tier] || PLAN_FEATURE_FLAGS.basic;
+      if (!enabledFeatures.has('MULTI_BRANCH')) {
+        return {
+          error: 'FEATURE_NOT_AVAILABLE',
+          requiredPlan: 'STANDARD',
+          message: 'Multi-branch operations require a Standard or Premium subscription plan.'
+        };
+      }
     }
 
     const maxBranches = await branchesRepository.getTenantMaxBranches(tenantId);
@@ -200,12 +225,19 @@ class BranchesService {
       return { error: 'TENANT_NOT_FOUND' };
     }
 
-    const currentCount = await branchesRepository.countActiveBranches(tenantId);
     if (currentCount >= maxBranches) {
       return {
         error: 'BRANCH_LIMIT_REACHED',
         maxBranches
       };
+    }
+
+    const isUuid = (val) => val && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(val);
+    if (data.managerId && isUuid(data.managerId)) {
+      const staffRes = await pool.query('SELECT id FROM users WHERE id = $1 AND tenant_id = $2', [data.managerId, tenantId]);
+      if (staffRes.rows.length === 0) {
+        return { error: 'INVALID_MANAGER', message: 'Assigned manager does not exist in this library' };
+      }
     }
 
     try {
@@ -217,7 +249,7 @@ class BranchesService {
         action: 'BRANCH_CREATE',
         resourceType: 'branches',
         resourceId: created.id,
-        details: { name, code },
+        details: { name: created.name, code: created.code },
         ipAddress
       });
 

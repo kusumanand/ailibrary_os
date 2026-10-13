@@ -394,7 +394,9 @@ class CommunicationService {
       query += ` AND channel = $2`;
       params.push(channel);
     }
-    query += ` ORDER BY created_at DESC LIMIT ${parseInt(limit, 10) || 50}`;
+    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    query += ` ORDER BY created_at DESC LIMIT $${params.length + 1}`;
+    params.push(safeLimit);
 
     const res = await pool.query(query, params).catch(() => ({ rows: [] }));
     return res.rows;

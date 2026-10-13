@@ -30,7 +30,7 @@ git ls-files "*.env*" # Must only return .env.example templates
 
 ### Startup Workflow
 1. **Database Readiness:** Confirm PostgreSQL is accepting connections on `PORT 5432`.
-2. **Migration Execution:** Run `node backend/scripts/migrate.js` to ensure the schema is up to date.
+2. **Migration Execution:** Run `node backend/db/seed.js` (or `npm run migrate` in `backend`) to ensure the schema is up to date.
 3. **PM2 Cluster Initialization:** Start worker processes in cluster mode using `backend/ecosystem.config.js`:
    ```bash
    pm2 start backend/ecosystem.config.js --env production
@@ -66,10 +66,10 @@ When receiving `SIGTERM` or `SIGINT`:
   - SSL Configuration: Enforced in production (`rejectUnauthorized: false` for managed RDS/Neon/Supabase with certificate chains).
 
 ### Migration Execution
-Migrations reside sequentially in `backend/db/migrations/` (`001_initial_schema.sql` through `023_...sql`):
+Migrations reside sequentially in `backend/db/migrations/` (`010_...sql` through `024_...sql`) alongside modular domain migrations:
 ```bash
 # Execute unapplied migrations sequentially
-node backend/scripts/migrate.js
+node backend/db/seed.js
 ```
 Migrations are idempotent and atomic (each migration script wraps changes in an explicit transaction block).
 
@@ -78,7 +78,7 @@ Migrations are idempotent and atomic (each migration script wraps changes in an 
 ## 4. Deployment Procedures
 
 ### Pre-Deployment Verification Checklist
-1. All 19 production regression suites pass:
+1. All 20 production regression suites pass:
    ```bash
    node backend/scripts/run-all-suites.js
    ```
@@ -105,7 +105,7 @@ Migrations are idempotent and atomic (each migration script wraps changes in an 
    ```
 3. **Apply Database Migrations:**
    ```bash
-   node backend/scripts/migrate.js
+   node backend/db/seed.js
    ```
 4. **Reload PM2 Cluster (Zero-Downtime Rolling Reload):**
    ```bash
