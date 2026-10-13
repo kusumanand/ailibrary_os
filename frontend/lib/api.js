@@ -37,14 +37,30 @@ export function isDemoTenantAdmin(user) {
 }
 
 export function saveAuth(user, tokens) {
+  if (typeof window !== 'undefined') {
+    const previousUser = getStoredUser();
+    const previousTenantId = previousUser?.tenant_id || previousUser?.tenantId;
+    const newTenantId = user?.tenant_id || user?.tenantId;
+    if (previousTenantId && newTenantId && previousTenantId !== newTenantId) {
+      currentActiveBranchId = '';
+      localStorage.removeItem('ailibrary_active_branch');
+      localStorage.removeItem(`ailibrary_active_branch_${previousTenantId}`);
+    }
+  }
   const data = JSON.stringify({ user, tokens });
   localStorage.setItem('libraricore_auth', data);
   localStorage.setItem('ailibrary_auth', data);
+  if (user?.branch_id || user?.branchId) {
+    currentActiveBranchId = user.branch_id || user.branchId;
+  }
 }
 
 export function clearAuth() {
-  localStorage.removeItem('libraricore_auth');
-  localStorage.removeItem('ailibrary_auth');
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('libraricore_auth');
+    localStorage.removeItem('ailibrary_auth');
+    localStorage.removeItem('ailibrary_active_branch');
+  }
   currentActiveBranchId = '';
 }
 
@@ -129,9 +145,11 @@ export function getActiveBranchHeader() {
     }
     if (currentActiveBranchId) return currentActiveBranchId === 'all' ? '' : currentActiveBranchId;
     const tenantId = user?.tenant_id || user?.tenantId;
-    const scopedKey = tenantId ? `ailibrary_active_branch_${tenantId}` : 'ailibrary_active_branch';
-    const stored = localStorage.getItem(scopedKey) || localStorage.getItem('ailibrary_active_branch') || '';
-    return (stored && stored !== 'all') ? stored : '';
+    if (tenantId) {
+      const stored = localStorage.getItem(`ailibrary_active_branch_${tenantId}`) || '';
+      return (stored && stored !== 'all') ? stored : '';
+    }
+    return '';
   }
   return currentActiveBranchId === 'all' ? '' : currentActiveBranchId;
 }
@@ -185,7 +203,16 @@ async function request(path, options = {}, retry = true) {
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
-    if (activeBranchId && activeBranchId !== 'all') {
+    const isGlobalOrDiscovery = 
+      normalizedPath.startsWith('/branches') ||
+      normalizedPath.startsWith('/tenant') ||
+      normalizedPath.startsWith('/tenants') ||
+      normalizedPath.startsWith('/auth') ||
+      normalizedPath.startsWith('/public') ||
+      normalizedPath.startsWith('/health') ||
+      normalizedPath.startsWith('/ready');
+
+    if (activeBranchId && activeBranchId !== 'all' && !isGlobalOrDiscovery) {
       headers['X-Branch-Id'] = activeBranchId;
     }
 
@@ -260,6 +287,25 @@ async function request(path, options = {}, retry = true) {
           throw refreshErr;
         }
       }
+    }
+
+    // Self-healing recovery for stale, deleted, or cross-tenant branch selection
+    if (res.status === 403 && retry && (body?.code === 'FORBIDDEN_BRANCH_ACCESS' || body?.error?.includes('branch does not exist') || body?.message?.includes('branch does not exist'))) {
+      console.warn('Stale or cross-tenant branch access rejected. Automatically resetting branch context to all branches and retrying...');
+      setActiveBranchHeader('');
+      if (typeof window !== 'undefined') {
+        const user = getStoredUser();
+        const tenantId = user?.tenant_id || user?.tenantId;
+        if (tenantId) localStorage.removeItem(`ailibrary_active_branch_${tenantId}`);
+        localStorage.removeItem('ailibrary_active_branch');
+      }
+      let retryPath = path;
+      if (retryPath.includes('branchId=')) {
+        retryPath = retryPath.replace(/[?&]branchId=[^&]*/, '');
+        if (retryPath.includes('?&')) retryPath = retryPath.replace('?&', '?');
+        if (retryPath.endsWith('?') || retryPath.endsWith('&')) retryPath = retryPath.slice(0, -1);
+      }
+      return request(retryPath, options, false);
     }
 
     if (!res.ok) {

@@ -42,12 +42,15 @@ export function BranchProvider({ children }) {
       const assigned = user?.branch_id || user?.branchId || '';
       const storageKey = getTenantBranchKey(user);
 
+      // Clean up legacy un-scoped key to avoid cross-tenant branch pollution
+      localStorage.removeItem('ailibrary_active_branch');
+
       if (isScoped && assigned) {
         setActiveBranchIdState(assigned);
         setActiveBranchHeader(assigned);
         localStorage.setItem(storageKey, assigned);
       } else {
-        const stored = localStorage.getItem(storageKey) || localStorage.getItem('ailibrary_active_branch') || '';
+        const stored = localStorage.getItem(storageKey) || '';
         if (stored && stored !== 'all') {
           setActiveBranchIdState(stored);
           setActiveBranchHeader(stored);
@@ -113,9 +116,23 @@ export function BranchProvider({ children }) {
     }
     setIsLoadingBranches(true);
     try {
-      const data = await api.get('/branches');
+      const data = await api.get('/branches', { noCache: true });
       const branchList = Array.isArray(data) ? data : (data?.data || []);
       setBranches(branchList);
+
+      // Validate active branch against real branches for this tenant
+      setActiveBranchIdState(currId => {
+        if (!currId || currId === 'all') return '';
+        const exists = branchList.some(b => b.id === currId);
+        if (!exists) {
+          console.warn(`Active branch ${currId} does not exist in current tenant branches. Resetting to all branches.`);
+          setActiveBranchHeader('');
+          const storageKey = getTenantBranchKey(user);
+          if (typeof window !== 'undefined') localStorage.removeItem(storageKey);
+          return '';
+        }
+        return currId;
+      });
     } catch (err) {
       // Do not clear existing branches on background fetch error
       console.warn('Background branch refetch failed, keeping existing branch list:', err.message);

@@ -31,7 +31,7 @@ export default function DashboardModule({
   onNavigate,
   setActiveTab
 }) {
-  const { activeBranchId } = useBranch();
+  const { activeBranchId, setActiveBranchId, refetchBranches } = useBranch();
   const [data, setData] = useState(null);
   const [range, setRange] = useState('30d');
   const [error, setError] = useState('');
@@ -105,11 +105,22 @@ export default function DashboardModule({
       const res = await api.get(`/dashboard?range=${range}${branchParam}`);
       setData(res);
     } catch (err) {
-      setError(err?.message || 'Unable to load dashboard intelligence.');
+      if (err?.message?.includes('branch does not exist') || err?.code === 'FORBIDDEN_BRANCH_ACCESS') {
+        if (setActiveBranchId) setActiveBranchId('');
+        try {
+          const fallbackRes = await api.get(`/dashboard?range=${range}`);
+          setData(fallbackRes);
+          return;
+        } catch (fallbackErr) {
+          setError(fallbackErr?.message || 'Unable to load dashboard intelligence.');
+        }
+      } else {
+        setError(err?.message || 'Unable to load dashboard intelligence.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [range, activeBranchId]);
+  }, [range, activeBranchId, setActiveBranchId]);
 
   useEffect(() => {
     load();
@@ -140,7 +151,14 @@ export default function DashboardModule({
         <AlertTriangle size={32} className="mx-auto text-rose-500 mb-3" />
         <h3 className="text-base font-bold text-slate-900 dark:text-white">Unable to Load Dashboard</h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">{error}</p>
-        <button className="btn btn-primary text-xs" onClick={load}>
+        <button
+          className="btn btn-primary text-xs"
+          onClick={async () => {
+            if (setActiveBranchId) setActiveBranchId('');
+            if (refetchBranches) await refetchBranches();
+            load();
+          }}
+        >
           <RefreshCw size={14} /> Retry Load
         </button>
       </div>
