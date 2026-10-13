@@ -13,6 +13,16 @@ export default function MembershipPlansTab({
   onEditPlan,
   onDeletePlan
 }) {
+  const uniquePlans = React.useMemo(() => {
+    const seen = new Set();
+    return (plans || []).filter((p) => {
+      if (!p || !p.id || seen.has(p.id) || seen.has(p.name)) return false;
+      seen.add(p.id);
+      seen.add(p.name);
+      return true;
+    });
+  }, [plans]);
+
   return (
     <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-xs p-6 space-y-6 max-w-5xl">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
@@ -47,14 +57,14 @@ export default function MembershipPlansTab({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {plans.length === 0 ? (
+            {uniquePlans.length === 0 ? (
               <tr>
                 <td colSpan="6" className="px-4 py-8 text-center text-slate-400 italic">
                   No membership plans created yet. Click &quot;Add Membership Plan&quot; to configure your first tier.
                 </td>
               </tr>
             ) : (
-              plans.map((p) => (
+              uniquePlans.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition">
                   <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-fuchsia-500" />

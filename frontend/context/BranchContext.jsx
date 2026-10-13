@@ -26,8 +26,10 @@ export function BranchProvider({ children }) {
   const [activeBranchId, setActiveBranchIdState] = useState('');
   const [isLoadingBranches, setIsLoadingBranches] = useState(true);
 
-  const currentUser = typeof window !== 'undefined' ? getStoredUser() : null;
-  const isBranchScopedRole = currentUser && ['librarian', 'assistant_librarian'].includes(currentUser.role);
+  const [currentUser, setCurrentUser] = useState(null);
+  const isMember = currentUser?.role === 'member';
+  const isBranchScopedStaff = currentUser && ['librarian', 'assistant_librarian'].includes(currentUser.role);
+  const isBranchScopedRole = Boolean(isMember || isBranchScopedStaff);
   const userAssignedBranch = currentUser?.branch_id || currentUser?.branchId || '';
   const isBranchLocked = Boolean(isBranchScopedRole && userAssignedBranch);
 
@@ -35,7 +37,8 @@ export function BranchProvider({ children }) {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const user = getStoredUser();
-      const isScoped = user && ['librarian', 'assistant_librarian'].includes(user.role);
+      setCurrentUser(user);
+      const isScoped = user && ['librarian', 'assistant_librarian', 'member'].includes(user.role);
       const assigned = user?.branch_id || user?.branchId || '';
       const storageKey = getTenantBranchKey(user);
 
@@ -58,11 +61,11 @@ export function BranchProvider({ children }) {
 
   const setActiveBranchId = useCallback((branchId) => {
     const user = getStoredUser();
-    const isScoped = user && ['librarian', 'assistant_librarian'].includes(user.role);
+    const isScoped = user && ['librarian', 'assistant_librarian', 'member'].includes(user.role);
     const assigned = user?.branch_id || user?.branchId || '';
     const storageKey = getTenantBranchKey(user);
 
-    // Prevent branch switching for branch-locked roles
+    // Prevent branch switching for branch-locked roles (Members, Librarians, Assistant Librarians)
     if (isScoped && assigned) {
       setActiveBranchIdState(assigned);
       setActiveBranchHeader(assigned);
@@ -97,17 +100,25 @@ export function BranchProvider({ children }) {
     }
     // Only staff, librarian, and admin roles query internal /branches
     if (user.role === 'member' || user.role === 'guest') {
-      setBranches([]);
+      const assignedId = user.branch_id || user.branchId || '';
+      const assignedName = user.branch_name || user.branchName || 'Assigned Branch';
+      const assignedCode = user.branch_code || user.branchCode || '';
+      if (assignedId) {
+        setBranches([{ id: assignedId, name: assignedName, code: assignedCode }]);
+      } else {
+        setBranches([]);
+      }
       setIsLoadingBranches(false);
       return;
     }
     setIsLoadingBranches(true);
     try {
-      const data = await api.get('/branches').catch(() => []);
+      const data = await api.get('/branches');
       const branchList = Array.isArray(data) ? data : (data?.data || []);
       setBranches(branchList);
     } catch (err) {
-      setBranches([]);
+      // Do not clear existing branches on background fetch error
+      console.warn('Background branch refetch failed, keeping existing branch list:', err.message);
     } finally {
       setIsLoadingBranches(false);
     }
@@ -125,13 +136,24 @@ export function BranchProvider({ children }) {
   }, [refetchBranches]);
 
   const activeBranch = useMemo(() => {
+    const user = typeof window !== 'undefined' ? getStoredUser() : null;
+    const isMem = user && user.role === 'member';
+    const assignedName = user?.branch_name || user?.branchName || '';
+
     if (!activeBranchId || activeBranchId === 'all') {
+      if (isMem) {
+        return { id: user?.branch_id || user?.branchId || '', name: assignedName || 'Assigned Branch', code: user?.branch_code || user?.branchCode || '' };
+      }
       return { id: '', name: 'All Branches Context', code: 'ALL' };
     }
-    return branches.find(b => b.id === activeBranchId) || { id: activeBranchId, name: 'Active Branch', code: '' };
+    const found = branches.find(b => b.id === activeBranchId);
+    if (found) return found;
+    return { id: activeBranchId, name: assignedName || 'Assigned Branch', code: user?.branch_code || user?.branchCode || '' };
   }, [activeBranchId, branches]);
 
   const isAllBranches = useMemo(() => {
+    const user = typeof window !== 'undefined' ? getStoredUser() : null;
+    if (user && user.role === 'member') return false;
     return !activeBranchId || activeBranchId === 'all';
   }, [activeBranchId]);
 

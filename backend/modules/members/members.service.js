@@ -34,8 +34,8 @@ class MembersService {
     return updated;
   }
 
-  async exportMembersCsv(tenantId) {
-    const rows = await membersRepository.getExportRows(tenantId);
+  async exportMembersCsv(tenantId, branchId = null) {
+    const rows = await membersRepository.getExportRows(tenantId, branchId);
     let csvContent = 'ID,Full Name,Email,Phone,Card Number,Barcode,Plan,Branch,Status,Card Status,Expiry Date,Joined Date\n';
     rows.forEach(r => {
       csvContent += `"${r.id}","${r.full_name}","${r.email}","${r.phone_number || ''}","${r.card_number}","${r.card_barcode}","${r.plan_name}","${r.branch_name || 'Main'}","${r.is_active ? 'Active' : 'Inactive'}","${r.card_status || 'active'}","${r.membership_expiry ? r.membership_expiry.toISOString().split('T')[0] : ''}","${r.created_at.toISOString().split('T')[0]}"\n`;

@@ -1,9 +1,21 @@
 import React, { useState } from 'react';
-import { UserPlus, X, AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { UserPlus, X, AlertCircle, CheckCircle2, ShieldCheck, Clock, LogIn } from 'lucide-react';
+
+function toLocalDatetimeString(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return '';
+  const year = d.getFullYear();
+  const month = pad(d.getMonth() + 1);
+  const day = pad(d.getDate());
+  const hours = pad(d.getHours());
+  const minutes = pad(d.getMinutes());
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
 
 /**
  * GuestAddModal
- * Single Responsibility: Modal form for registering a new walk-in guest visitor with mandatory Government ID and strict 10-digit phone number validation.
+ * Single Responsibility: Modal form for registering a new walk-in guest visitor with mandatory Government ID, strict 10-digit phone number validation, and configurable Check-in / Check-out timing.
  */
 export default function GuestAddModal({
   isOpen,
@@ -36,6 +48,15 @@ export default function GuestAddModal({
     if (localError) setLocalError('');
   };
 
+  const handleAddHours = (hoursToAdd) => {
+    const baseDate = form.checkInTime ? new Date(form.checkInTime) : new Date();
+    const futureDate = new Date(baseDate.getTime() + hoursToAdd * 60 * 60 * 1000);
+    setForm({
+      ...form,
+      expectedCheckOutTime: toLocalDatetimeString(futureDate)
+    });
+  };
+
   const handleFormSubmit = (e) => {
     e.preventDefault();
     setLocalError('');
@@ -65,6 +86,16 @@ export default function GuestAddModal({
     if (!form.purposeOfVisit || !form.purposeOfVisit.trim()) {
       setLocalError('Purpose of Visit is required.');
       return;
+    }
+
+    // Check-in and check-out time validation
+    if (form.checkInTime && form.expectedCheckOutTime) {
+      const inTime = new Date(form.checkInTime);
+      const outTime = new Date(form.expectedCheckOutTime);
+      if (outTime <= inTime) {
+        setLocalError('Expected Check-out Time must be later than Check-in Time.');
+        return;
+      }
     }
 
     onSubmit(e);
@@ -259,6 +290,89 @@ export default function GuestAddModal({
               className="input-field text-xs w-full"
             />
           </div>
+
+          {/* ── Check-In & Check-Out Timing Options ── */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
+                <Clock size={14} className="text-purple-600" />
+                <span>Visit Schedule & Check-In Timing</span>
+              </div>
+              <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={form.autoCheckIn !== false}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setForm({
+                      ...form,
+                      autoCheckIn: checked,
+                      checkInTime: checked ? (form.checkInTime || toLocalDatetimeString(new Date())) : ''
+                    });
+                  }}
+                  className="rounded text-purple-600 focus:ring-purple-500 cursor-pointer"
+                />
+                <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
+                  Check-in Immediately
+                </span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-bold text-slate-700 dark:text-slate-300">Check-In Time</label>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, checkInTime: toLocalDatetimeString(new Date()) })}
+                    className="text-[10px] font-bold text-purple-600 dark:text-purple-400 hover:underline"
+                  >
+                    Now
+                  </button>
+                </div>
+                <input
+                  type="datetime-local"
+                  value={form.checkInTime || ''}
+                  onChange={(e) => setForm({ ...form, checkInTime: e.target.value })}
+                  className="input-field text-xs w-full font-mono bg-white dark:bg-[#111a30]"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-bold text-slate-700 dark:text-slate-300">Expected Check-Out Time</label>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, expectedCheckOutTime: '' })}
+                    className="text-[10px] font-bold text-slate-400 hover:text-slate-600 hover:underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <input
+                  type="datetime-local"
+                  value={form.expectedCheckOutTime || ''}
+                  onChange={(e) => setForm({ ...form, expectedCheckOutTime: e.target.value })}
+                  className="input-field text-xs w-full font-mono bg-white dark:bg-[#111a30]"
+                />
+              </div>
+            </div>
+
+            {/* Quick Duration Chips */}
+            <div className="flex items-center gap-1.5 flex-wrap pt-1">
+              <span className="text-[10px] font-bold text-slate-400">Quick Duration:</span>
+              {[1, 2, 4, 8].map((hrs) => (
+                <button
+                  key={hrs}
+                  type="button"
+                  onClick={() => handleAddHours(hrs)}
+                  className="px-2 py-0.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 font-bold text-[10px] transition cursor-pointer"
+                >
+                  +{hrs}h
+                </button>
+              ))}
+            </div>
+          </div>
         </form>
 
         {/* Fixed Footer */}
@@ -274,4 +388,5 @@ export default function GuestAddModal({
     </div>
   );
 }
+
 

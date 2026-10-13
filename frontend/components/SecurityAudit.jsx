@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   KeyRound,
   Database,
@@ -49,7 +49,7 @@ const MODULES = [
   { id: 'system', label: 'System & Config' }
 ];
 
-export default function SecurityAudit({ activeTenant }) {
+export default function SecurityAudit({ activeTenant, auditLogs, onRefresh, activeRole }) {
   const { activeBranchId } = useBranch();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedModule, setSelectedModule] = useState('all');
@@ -57,37 +57,61 @@ export default function SecurityAudit({ activeTenant }) {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [dashboard, setDashboard] = useState(null);
-  const [logs, setLogs] = useState([]);
+  const [logs, setLogs] = useState(Array.isArray(auditLogs) ? auditLogs : []);
   const [sessions, setSessions] = useState([]);
   const [secSettings, setSecSettings] = useState({ maxFailedLogins: 5, accountLockMinutes: 30, sessionTimeoutMinutes: 120, auditRetentionDays: 365 });
 
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 50, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [selectedLog, setSelectedLog] = useState(null);
 
-  const loadSecurityData = async () => {
+  const loadSecurityData = useCallback(async (currentPage = 1) => {
     setIsLoading(true);
+    setFetchError(null);
     try {
+      const branchParam = activeBranchId ? `&branchId=${activeBranchId}` : '';
       const [dashRes, logRes, sessRes, setRes] = await Promise.all([
-        api.get('/audit-logs/dashboard').catch(() => null),
-        api.get(`/audit-logs?tab=${activeTab}&module=${selectedModule}&severity=${selectedSeverity}&search=${encodeURIComponent(searchQuery)}`).catch(() => []),
-        api.get('/audit-logs/sessions').catch(() => []),
+        api.get(`/audit-logs/dashboard${branchParam ? `?${branchParam.slice(1)}` : ''}`).catch(() => null),
+        api.get(`/audit-logs?tab=${activeTab}&module=${selectedModule}&severity=${selectedSeverity}&search=${encodeURIComponent(searchQuery)}&page=${currentPage}&limit=50${branchParam}`),
+        api.get(`/audit-logs/sessions${branchParam ? `?${branchParam.slice(1)}` : ''}`).catch(() => []),
         api.get('/audit-logs/settings').catch(() => ({ maxFailedLogins: 5, accountLockMinutes: 30, sessionTimeoutMinutes: 120, auditRetentionDays: 365 }))
       ]);
 
       if (dashRes) setDashboard(dashRes);
-      if (Array.isArray(logRes)) setLogs(logRes);
+
+      if (Array.isArray(logRes)) {
+        setLogs(logRes);
+        if (logRes.pagination) {
+          setPagination(logRes.pagination);
+        } else {
+          setPagination({ total: logRes.length, page: currentPage, limit: 50, totalPages: Math.ceil(logRes.length / 50) || 1 });
+        }
+      } else if (logRes && (Array.isArray(logRes.logs) || Array.isArray(logRes.data))) {
+        const rawList = logRes.logs || logRes.data;
+        setLogs(rawList);
+        if (logRes.pagination) {
+          setPagination(logRes.pagination);
+        } else {
+          setPagination({ total: rawList.length, page: currentPage, limit: 50, totalPages: 1 });
+        }
+      }
+
       if (Array.isArray(sessRes)) setSessions(sessRes);
       if (setRes) setSecSettings(setRes);
     } catch (err) {
       console.error('Error loading security telemetry:', err);
+      setFetchError(err.message || 'Failed loading audit records');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [activeTab, selectedModule, selectedSeverity, searchQuery, activeBranchId]);
 
   useEffect(() => {
-    loadSecurityData();
-  }, [activeTab, selectedModule, selectedSeverity, searchQuery, activeBranchId]);
+    setPage(1);
+    loadSecurityData(1);
+  }, [loadSecurityData]);
 
   const handleRevokeSession = async (id) => {
     try {
@@ -270,6 +294,16 @@ export default function SecurityAudit({ activeTenant }) {
       {/* Main Audit Stream Table (for All, Logins, Security Events, Permission Changes, Data Modifications) */}
       {activeTab !== 'active_sessions' && activeTab !== 'settings' && (
         <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm p-6 space-y-4">
+          {fetchError && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={16} />
+                <span>{fetchError}</span>
+              </div>
+              <button onClick={() => loadSecurityData(page)} className="font-bold underline hover:no-underline">Retry</button>
+            </div>
+          )}
+
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
             <h3 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider">Immutable Security Audit Trail</h3>
 
@@ -278,7 +312,7 @@ export default function SecurityAudit({ activeTenant }) {
                 <Search className="absolute left-3 top-2.5 text-slate-400" size={14} />
                 <input
                   type="text"
-                  placeholder="Search user, action..."
+                  placeholder="Search user, action, IP..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329] text-xs w-48 text-slate-900 dark:text-white"
@@ -315,7 +349,15 @@ export default function SecurityAudit({ activeTenant }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {logs.length === 0 ? (
+                {isLoading ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <tr key={i}>
+                      <td colSpan={8} className="py-3 px-4">
+                        <div className="h-6 w-full rounded-md skeleton-shimmer" />
+                      </td>
+                    </tr>
+                  ))
+                ) : logs.length === 0 ? (
                   <tr><td colSpan={8} className="py-8 text-center text-slate-400">No audit events recorded for current filters.</td></tr>
                 ) : (
                   logs.map(l => (
@@ -338,6 +380,39 @@ export default function SecurityAudit({ activeTenant }) {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Controls */}
+          {pagination.totalPages > 1 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+              <span className="text-slate-500">
+                Showing page <strong className="text-slate-900 dark:text-white">{pagination.page}</strong> of <strong className="text-slate-900 dark:text-white">{pagination.totalPages}</strong> ({pagination.total} total records)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const prev = Math.max(1, page - 1);
+                    setPage(prev);
+                    loadSecurityData(prev);
+                  }}
+                  disabled={page <= 1 || isLoading}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-[#0b1329] disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                >
+                  Previous
+                </button>
+                <button
+                  onClick={() => {
+                    const next = Math.min(pagination.totalPages, page + 1);
+                    setPage(next);
+                    loadSecurityData(next);
+                  }}
+                  disabled={page >= pagination.totalPages || isLoading}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-[#0b1329] disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -73,7 +73,49 @@ guestEnquiriesRouter.patch(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. MAIN GUESTS ROUTER
+// 4. SUB-ROUTER: EVENTS
+// ─────────────────────────────────────────────────────────────────────────────
+const guestEventsRouter = express.Router();
+guestEventsRouter.use(authenticate, requireTenant);
+
+guestEventsRouter.get(
+  ['/', '/all'],
+  requirePermission('GUEST_EVENT_VIEW', 'GUEST_VIEW', 'GUEST_MANAGE'),
+  (req, res, next) => guestController.listEvents(req, res, next)
+);
+
+guestEventsRouter.get(
+  '/:id',
+  requirePermission('GUEST_EVENT_VIEW', 'GUEST_VIEW', 'GUEST_MANAGE'),
+  (req, res, next) => guestController.getEvent(req, res, next)
+);
+
+guestEventsRouter.post(
+  ['/', '/create'],
+  requirePermission('GUEST_EVENT_MANAGE', 'GUEST_CREATE', 'GUEST_MANAGE'),
+  (req, res, next) => guestController.createEvent(req, res, next)
+);
+
+guestEventsRouter.put(
+  '/:id',
+  requirePermission('GUEST_EVENT_MANAGE', 'GUEST_UPDATE', 'GUEST_MANAGE'),
+  (req, res, next) => guestController.updateEvent(req, res, next)
+);
+
+guestEventsRouter.patch(
+  '/:id',
+  requirePermission('GUEST_EVENT_MANAGE', 'GUEST_UPDATE', 'GUEST_MANAGE'),
+  (req, res, next) => guestController.updateEvent(req, res, next)
+);
+
+guestEventsRouter.delete(
+  '/:id',
+  requirePermission('GUEST_EVENT_MANAGE', 'GUEST_UPDATE', 'GUEST_MANAGE'),
+  (req, res, next) => guestController.deleteEvent(req, res, next)
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. MAIN GUESTS ROUTER
 // ─────────────────────────────────────────────────────────────────────────────
 const guestsRouter = express.Router();
 guestsRouter.use(authenticate, requireTenant);
@@ -83,6 +125,13 @@ guestsRouter.get(
   ['/metrics', '/reports'],
   requirePermission('GUEST_VIEW', 'GUEST_REPORT_VIEW', 'GUEST_MANAGE'),
   (req, res, next) => guestController.getMetrics(req, res, next)
+);
+
+// Guest Activity Trail
+guestsRouter.get(
+  ['/activity', '/activity-logs'],
+  requirePermission('GUEST_ACTIVITY_VIEW', 'GUEST_VIEW', 'GUEST_MANAGE'),
+  (req, res, next) => guestController.listActivityLogs(req, res, next)
 );
 
 // Search & Directory
@@ -157,10 +206,12 @@ guestsRouter.post(
 guestsRouter.use('/visits', guestVisitsRouter);
 guestsRouter.use('/requests', guestRequestsRouter);
 guestsRouter.use('/enquiries', guestEnquiriesRouter);
+guestsRouter.use('/events', guestEventsRouter);
 
 module.exports = {
   guestsRouter,
   guestVisitsRouter,
   guestRequestsRouter,
-  guestEnquiriesRouter
+  guestEnquiriesRouter,
+  guestEventsRouter
 };

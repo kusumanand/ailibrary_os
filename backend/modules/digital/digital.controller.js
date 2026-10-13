@@ -146,6 +146,42 @@ class DigitalController {
     }
   }
 
+  async updateBook(req, res) {
+    const bookId = req.params.id;
+    if (!isValidUUID(bookId)) {
+      return res.status(400).json({ error: 'Valid digital book UUID is required' });
+    }
+
+    try {
+      const updated = await digitalService.updateBook(req.tenantId, req.user.userId, bookId, req.body, req.ip);
+      if (!updated) {
+        return res.status(404).json({ error: 'Digital publication not found' });
+      }
+      res.json(updated);
+    } catch (err) {
+      console.error('Update digital book error:', err);
+      res.status(500).json({ error: 'Internal server error updating digital publication' });
+    }
+  }
+
+  async deleteBook(req, res) {
+    const bookId = req.params.id;
+    if (!isValidUUID(bookId)) {
+      return res.status(400).json({ error: 'Valid digital book UUID is required' });
+    }
+
+    try {
+      const deleted = await digitalService.deleteBook(req.tenantId, req.user.userId, bookId, req.ip);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Digital publication not found' });
+      }
+      res.json({ message: 'Digital publication deleted successfully', id: bookId });
+    } catch (err) {
+      console.error('Delete digital book error:', err);
+      res.status(500).json({ error: 'Internal server error deleting digital publication' });
+    }
+  }
+
   async createSession(req, res) {
     const { digitalBookId, deviceId, deviceName } = req.body;
     if (!digitalBookId || !isValidUUID(digitalBookId)) {

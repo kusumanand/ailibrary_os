@@ -62,7 +62,8 @@ class PlatformTenantsRepository {
       subDist,
       recentLogs,
       branchPerfRes,
-      affiliationRes
+      affiliationRes,
+      aiLogsRes
     ] = await Promise.all([
       pool.query(`SELECT 
                    COUNT(*) AS total,
@@ -76,7 +77,7 @@ class PlatformTenantsRepository {
       pool.query(`SELECT COUNT(*) AS count FROM circulation_records WHERE status = 'issued'`),
       pool.query(`SELECT COUNT(*) AS count FROM circulation_records WHERE status = 'issued' AND due_date < CURRENT_DATE`),
       pool.query(`SELECT COALESCE(SUM(fine_paid), 0) AS total FROM circulation_records`),
-      pool.query(`SELECT COUNT(*) AS count FROM audit_logs WHERE action LIKE 'AI_%'`),
+      pool.query(`SELECT COUNT(*) AS count FROM audit_logs WHERE action LIKE 'AI_%' OR action LIKE '%CITATION%' OR action LIKE '%ASSISTANT%' OR action LIKE '%RESEARCH%'`),
       pool.query(`SELECT COUNT(*) AS count FROM reservations WHERE status = 'pending'`),
       pool.query(`SELECT subscription_tier AS tier, COUNT(*) AS count FROM tenants GROUP BY subscription_tier`),
       pool.query(`SELECT a.id, a.action, a.resource_type AS "resourceType", a.timestamp AS "createdAt",
@@ -84,7 +85,7 @@ class PlatformTenantsRepository {
                   FROM audit_logs a
                   LEFT JOIN users u ON u.id = a.user_id
                   LEFT JOIN tenants t ON t.id = a.tenant_id
-                  ORDER BY a.timestamp DESC LIMIT 10`),
+                  ORDER BY a.timestamp DESC LIMIT 15`),
       pool.query(`SELECT br.id, br.name AS "branchName", br.code AS "branchCode", t.name AS "tenantName",
                          COUNT(DISTINCT bc.id) AS "copyCount",
                          COUNT(DISTINCT cr.id) FILTER (WHERE cr.status = 'issued') AS "activeLoans"
@@ -94,7 +95,14 @@ class PlatformTenantsRepository {
                   LEFT JOIN circulation_records cr ON cr.copy_id = bc.id
                   GROUP BY br.id, br.name, br.code, t.name LIMIT 10`),
       pool.query(`SELECT COALESCE(academic_affiliation, 'student') AS affiliation, COUNT(*) AS count
-                  FROM users WHERE is_active = true GROUP BY academic_affiliation`)
+                  FROM users WHERE is_active = true GROUP BY academic_affiliation`),
+      pool.query(`SELECT a.id, a.action, a.resource_type AS "resourceType", a.timestamp AS "createdAt",
+                         a.details, u.full_name AS "userName", t.name AS "tenantName"
+                  FROM audit_logs a
+                  LEFT JOIN users u ON u.id = a.user_id
+                  LEFT JOIN tenants t ON t.id = a.tenant_id
+                  WHERE a.action LIKE 'AI_%' OR a.action LIKE '%CITATION%' OR a.action LIKE '%ASSISTANT%' OR a.action LIKE '%RESEARCH%'
+                  ORDER BY a.timestamp DESC LIMIT 30`)
     ]);
 
     const tierBreakdown = { basic: 0, standard: 0, premium: 0 };
@@ -125,6 +133,7 @@ class PlatformTenantsRepository {
         affiliations
       },
       recentLogs: recentLogs.rows,
+      aiLogs: aiLogsRes.rows,
       branchPerformance: branchPerfRes.rows
     };
   }
@@ -171,11 +180,28 @@ class PlatformTenantsRepository {
   }
 
   async updateUserStatus(id, isActive) {
-    const result = await pool.query(
-      `UPDATE users SET is_active = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING id, full_name, email, role`,
-      [Boolean(isActive), id]
-    );
-    return result.rows[0] || null;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `UPDATE users SET is_active = $1 WHERE id = $2 RETURNING id, full_name, email, role`,
+        [Boolean(isActive), id]
+      );
+
+      if (result.rows.length > 0 && !isActive) {
+        await client.query(`DELETE FROM password_reset_tokens WHERE user_id = $1`, [id]);
+        await client.query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`, [id]);
+        await client.query(`DELETE FROM notifications WHERE recipient_id = $1 AND is_read = false`, [id]);
+      }
+
+      await client.query('COMMIT');
+      return result.rows[0] || null;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async createTenantTx({ orgName, cleanSubdomain, tier, maxBranches, adminName, adminEmail, cleanPhone, password }) {
@@ -240,6 +266,102 @@ class PlatformTenantsRepository {
       `UPDATE tenants SET is_active = true, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING id, name`,
       [tenantId]
     );
+    return result.rows[0] || null;
+  }
+
+  async getTenantDetails(tenantId) {
+    const tenantRes = await pool.query(
+      `SELECT t.id, t.name, t.subdomain, t.subscription_tier AS "tier", t.is_active AS "isActive",
+              t.max_branches AS "maxBranches", t.max_books AS "maxBooks", t.created_at AS "createdAt",
+              t.updated_at AS "updatedAt"
+       FROM tenants t
+       WHERE t.id = $1`,
+      [tenantId]
+    );
+    if (tenantRes.rows.length === 0) return null;
+    const tenant = tenantRes.rows[0];
+
+    const branchesRes = await pool.query(
+      `SELECT id, name, code, address, contact_phone AS "contactPhone", is_active AS "isActive", created_at AS "createdAt"
+       FROM branches
+       WHERE tenant_id = $1
+       ORDER BY created_at ASC`,
+      [tenantId]
+    );
+
+    const usersRes = await pool.query(
+      `SELECT u.id, u.full_name AS "fullName", u.email, u.phone_number AS "phoneNumber",
+              u.role, u.is_active AS "isActive", u.created_at AS "createdAt",
+              u.academic_affiliation AS "academicAffiliation",
+              u.card_number AS "cardNumber", u.wallet_balance AS "walletBalance",
+              b.name AS "branchName"
+       FROM users u
+       LEFT JOIN branches b ON b.id = u.branch_id
+       WHERE u.tenant_id = $1
+       ORDER BY CASE WHEN u.role = 'tenant_admin' THEN 1 WHEN u.role = 'librarian' THEN 2 WHEN u.role = 'assistant_librarian' THEN 3 ELSE 4 END, u.created_at ASC`,
+      [tenantId]
+    );
+
+    const statsRes = await pool.query(
+      `SELECT 
+         (SELECT COUNT(*) FROM books WHERE tenant_id = $1 AND is_active = true) AS "bookCount",
+         (SELECT COUNT(*) FROM book_copies WHERE tenant_id = $1) AS "copyCount",
+         (SELECT COUNT(*) FROM circulation_records WHERE tenant_id = $1 AND status = 'issued') AS "activeLoansCount",
+         (SELECT COUNT(*) FROM circulation_records WHERE tenant_id = $1 AND status = 'overdue') AS "overdueLoansCount",
+         (SELECT COALESCE(SUM(fine_paid), 0) FROM circulation_records WHERE tenant_id = $1) AS "totalFineRevenue"`,
+      [tenantId]
+    ).catch(() => ({ rows: [{ bookCount: 0, copyCount: 0, activeLoansCount: 0, overdueLoansCount: 0, totalFineRevenue: 0 }] }));
+
+    return {
+      ...tenant,
+      branches: branchesRes.rows,
+      users: usersRes.rows,
+      stats: statsRes.rows[0]
+    };
+  }
+
+  async deleteTenantTx(tenantId) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const check = await client.query(`SELECT id, name, subdomain FROM tenants WHERE id = $1`, [tenantId]);
+      if (check.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      const tenantInfo = check.rows[0];
+
+      await client.query(`DELETE FROM tenants WHERE id = $1`, [tenantId]);
+      await client.query('COMMIT');
+      return tenantInfo;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async resetAdminPassword(tenantId, newPassword, userId = null) {
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    let result;
+    if (userId) {
+      result = await pool.query(
+        `UPDATE users
+         SET password_hash = $1
+         WHERE id = $2 AND tenant_id = $3
+         RETURNING id, full_name AS "fullName", email, role`,
+        [passwordHash, userId, tenantId]
+      );
+    } else {
+      result = await pool.query(
+        `UPDATE users
+         SET password_hash = $1
+         WHERE tenant_id = $2 AND role = 'tenant_admin'
+         RETURNING id, full_name AS "fullName", email, role`,
+        [passwordHash, tenantId]
+      );
+    }
     return result.rows[0] || null;
   }
 

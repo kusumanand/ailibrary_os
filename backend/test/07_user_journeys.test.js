@@ -4,29 +4,42 @@ const suite = new TestSuite('07. Real User Journeys (End-to-End Workflows)');
 
 let tenantAdmin, librarian, memberUser;
 let tenantId, branchId;
-let journeyBookId, journeyCopyBarcode, journeyCopyId, journeyMemberId, journeyCirculationId;
+let journeyBookId, journeyCopyBarcode, journeyRfidTag, journeyCopyId, journeyMemberId, journeyCirculationId;
 
 suite.test('Journey 1: Tenant Admin Setup & Staff Provisioning', async () => {
-  // Login Tenant Admin
-  tenantAdmin = await loginUser('admin.standard@demo-library.com');
-  tenantId = tenantAdmin.user.tenantId || tenantAdmin.user.tenant_id;
-  assert(tenantId, 'Missing tenantId');
-
-  // Verify branch
-  const branchRes = await queryDB('SELECT id FROM branches WHERE tenant_id = $1 LIMIT 1', [tenantId]);
-  branchId = branchRes.rows[0]?.id;
-  assert(branchId, 'Missing branch ID');
-
   // Provision / verify Librarian
   librarian = await loginUser('librarian@demo-library.com');
   assert(librarian.accessToken, 'Librarian login failed');
+  tenantId = librarian.user.tenantId || librarian.user.tenant_id;
+  assert(tenantId, 'Missing tenantId');
+
+  // Look up librarian's assigned branch
+  branchId = librarian.user?.branchId || librarian.user?.branch_id;
+  if (!branchId) {
+    const userBranch = await queryDB('SELECT branch_id FROM users WHERE id = $1', [librarian.user.id || librarian.user.userId]);
+    branchId = userBranch.rows[0]?.branch_id;
+  }
+  if (!branchId) {
+    const branchRes = await queryDB('SELECT id FROM branches WHERE tenant_id = $1 LIMIT 1', [tenantId]);
+    branchId = branchRes.rows[0]?.id;
+  }
+  assert(branchId, 'Missing branch ID');
+
+  // Login Tenant Admin for this same tenant
+  tenantAdmin = await loginUser('admin.standard@demo-library.com');
+  if ((tenantAdmin.user.tenantId || tenantAdmin.user.tenant_id) !== tenantId) {
+    const adminUserRes = await queryDB("SELECT email FROM users WHERE tenant_id = $1 AND role = 'tenant_admin' LIMIT 1", [tenantId]);
+    if (adminUserRes.rows[0]?.email) {
+      tenantAdmin = await loginUser(adminUserRes.rows[0].email);
+    }
+  }
 });
 
 suite.test('Journey 2: Cataloging (Create Book, Place on Shelf, Generate Barcoded Copy)', async () => {
   // 1. Create Shelf
   const shelfRes = await apiRequest('/api/shelves', {
     method: 'POST',
-    headers: tenantAdmin.headers,
+    headers: { ...tenantAdmin.headers, 'x-branch-id': branchId },
     body: {
       name: `Science Wing Shelf-${Date.now().toString().slice(-4)}`,
       floor: '3rd Floor',
@@ -40,7 +53,7 @@ suite.test('Journey 2: Cataloging (Create Book, Place on Shelf, Generate Barcode
   const isbn = `978-0-${Date.now().toString().slice(-9)}`;
   const bookRes = await apiRequest('/api/books', {
     method: 'POST',
-    headers: librarian.headers,
+    headers: { ...librarian.headers, 'x-branch-id': branchId },
     body: {
       title: 'Quantum Field Theory in a Nutshell',
       author: 'A. Zee',
@@ -55,13 +68,14 @@ suite.test('Journey 2: Cataloging (Create Book, Place on Shelf, Generate Barcode
   journeyBookId = bookRes.body.data?.id || bookRes.body.id || bookRes.body.book?.id;
   assert(journeyBookId, 'Missing journeyBookId');
 
-  // 3. Attach Copy with barcode
+  // 3. Attach Copy with barcode & RFID tag
   journeyCopyBarcode = `BC-JOURNEY-${Date.now().toString().slice(-6)}`;
+  journeyRfidTag = `RFID-JOURNEY-${Date.now().toString().slice(-6)}`;
   const copyDb = await queryDB(
-    `INSERT INTO book_copies (tenant_id, book_id, branch_id, barcode, copy_number, status)
-     VALUES ($1, $2, $3, $4, 1, 'available')
+    `INSERT INTO book_copies (tenant_id, book_id, branch_id, barcode, rfid_tag_id, copy_number, status)
+     VALUES ($1, $2, $3, $4, $5, 1, 'available')
      RETURNING id`,
-    [tenantId, journeyBookId, branchId, journeyCopyBarcode]
+    [tenantId, journeyBookId, branchId, journeyCopyBarcode, journeyRfidTag]
   );
   journeyCopyId = copyDb.rows[0].id;
   assert(journeyCopyId, 'Failed to insert copy');
@@ -99,9 +113,10 @@ suite.test('Journey 4: Complete Borrowing Cycle (Issue -> Verify Loan -> Renew -
   // 1. Issue Book
   const issueRes = await apiRequest('/api/circulation/issue', {
     method: 'POST',
-    headers: librarian.headers,
+    headers: { ...librarian.headers, 'x-branch-id': branchId },
     body: {
       barcode: journeyCopyBarcode,
+      rfidTag: journeyRfidTag,
       memberId: journeyMemberId,
       borrowDays: 21
     }
@@ -120,7 +135,7 @@ suite.test('Journey 4: Complete Borrowing Cycle (Issue -> Verify Loan -> Renew -
   // 3. Renew Book
   const renewRes = await apiRequest(`/api/circulation/${journeyCirculationId}/renew`, {
     method: 'POST',
-    headers: librarian.headers,
+    headers: { ...librarian.headers, 'x-branch-id': branchId },
     body: { borrowDays: 14 }
   });
   assertStatus(renewRes, 200, 'Book renewal failed');
@@ -128,7 +143,7 @@ suite.test('Journey 4: Complete Borrowing Cycle (Issue -> Verify Loan -> Renew -
   // 4. Return Book
   const returnRes = await apiRequest(`/api/circulation/${journeyCirculationId}/return`, {
     method: 'POST',
-    headers: librarian.headers
+    headers: { ...librarian.headers, 'x-branch-id': branchId }
   });
   assertStatus(returnRes, 200, 'Book return failed');
 
@@ -166,7 +181,7 @@ suite.test('Journey 6: ERP Procurement (Vendor -> PO -> Confirmation)', async ()
       vendorId,
       poNumber: `PO-JRN-${Date.now().toString().slice(-6)}`,
       totalAmount: 3200.00,
-      currency: 'USD',
+      currency: 'INR',
       items: [{ title: 'Advanced Calculus', quantity: 20, unitPrice: 160.00 }]
     }
   });

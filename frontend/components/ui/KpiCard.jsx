@@ -64,26 +64,26 @@ export default function KpiCard({
       {/* Top row: Label & Icon */}
       <div className="flex items-center justify-between gap-2 relative z-10">
         <span
-          className="text-xs font-bold text-slate-600 dark:text-slate-300 tracking-wide truncate"
+          className="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide truncate"
           title={label}
         >
           {label}
         </span>
         {Icon && (
           <div
-            className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 shadow-xs transition-transform duration-200 ${iconTheme} ${
+            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl border flex items-center justify-center shrink-0 shadow-xs transition-transform duration-200 ${iconTheme} ${
               isClickable ? 'group-hover:scale-110' : ''
             }`}
           >
-            <Icon size={16} className="shrink-0" />
+            <Icon size={15} className="shrink-0" />
           </div>
         )}
       </div>
 
       {/* Middle row: Primary Value & Trend/Badge */}
-      <div className="mt-2.5 flex items-baseline justify-between gap-2 min-w-0 relative z-10">
+      <div className="mt-3 flex items-baseline justify-between gap-1.5 min-w-0 relative z-10">
         <div
-          className="text-2xl sm:text-[26px] font-black text-slate-900 dark:text-white tracking-tight truncate leading-tight"
+          className="text-2xl sm:text-[26px] font-black text-slate-900 dark:text-white tracking-tight leading-none whitespace-nowrap truncate min-w-0"
           title={typeof value === 'string' ? value : undefined}
         >
           {value}
@@ -91,7 +91,7 @@ export default function KpiCard({
 
         {trend && (
           <span
-            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0 ${
+            className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full flex items-center gap-1 shrink-0 whitespace-nowrap ${
               trendDirection === 'down'
                 ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20'
                 : 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
@@ -103,7 +103,7 @@ export default function KpiCard({
         )}
 
         {badge && !trend && (
-          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 border ${badgeColor}`}>
+          <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0 border whitespace-nowrap ${badgeColor}`}>
             {badge}
           </span>
         )}
@@ -112,10 +112,10 @@ export default function KpiCard({
       {/* Bottom row: Subtitle / Breakdown text */}
       {subtitle && (
         <div
-          className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-medium truncate relative z-10 flex items-center gap-1"
+          className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-medium relative z-10 flex items-center gap-1 truncate"
           title={subtitle}
         >
-          <span>{subtitle}</span>
+          <span className="truncate">{subtitle}</span>
         </div>
       )}
     </div>

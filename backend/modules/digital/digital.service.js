@@ -56,6 +56,40 @@ class DigitalService {
     return digitalBook;
   }
 
+  async updateBook(tenantId, userId, bookId, data, ip) {
+    const updatedBook = await digitalRepository.updateBook(tenantId, bookId, data);
+    if (!updatedBook) {
+      return null;
+    }
+    await logAction({
+      tenantId,
+      userId,
+      action: 'DIGITAL_BOOK_UPDATE',
+      resourceType: 'digital_books',
+      resourceId: bookId,
+      details: { title: updatedBook.title, author: updatedBook.author, maxSeats: updatedBook.maxSeats },
+      ipAddress: ip
+    });
+    return updatedBook;
+  }
+
+  async deleteBook(tenantId, userId, bookId, ip) {
+    const deletedBook = await digitalRepository.deleteBook(tenantId, bookId);
+    if (!deletedBook) {
+      return null;
+    }
+    await logAction({
+      tenantId,
+      userId,
+      action: 'DIGITAL_BOOK_DELETE',
+      resourceType: 'digital_books',
+      resourceId: bookId,
+      details: { title: deletedBook.title },
+      ipAddress: ip
+    });
+    return deletedBook;
+  }
+
   async createSession(tenantId, userId, digitalBookId, deviceId = 'web_browser', deviceName = 'Web Browser', ip = '') {
     await digitalRepository.recycleExpiredSessions(tenantId);
     const result = await digitalRepository.createOrReattachSession(tenantId, userId, digitalBookId, deviceId, deviceName);

@@ -137,6 +137,80 @@ class DigitalRepository {
     }
   }
 
+  async updateBook(tenantId, bookId, data) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `UPDATE digital_books
+         SET title = COALESCE($1, title),
+             author = COALESCE($2, author),
+             isbn = COALESCE($3, isbn),
+             category = COALESCE($4, category),
+             description = COALESCE($5, description),
+             file_url = COALESCE($6, file_url),
+             file_format = COALESCE($7, file_format),
+             max_seats = COALESCE($8, max_seats),
+             lease_hours = COALESCE($9, lease_hours),
+             allow_download = COALESCE($10, allow_download),
+             allow_print = COALESCE($11, allow_print),
+             allow_copy = COALESCE($12, allow_copy),
+             max_devices_per_user = COALESCE($13, max_devices_per_user)
+         WHERE id = $14 AND tenant_id = $15
+         RETURNING id, title, author, isbn, category, description, file_url AS "fileUrl", file_format AS "fileFormat", max_seats AS "maxSeats", lease_hours AS "leaseHours", allow_download AS "allowDownload", allow_print AS "allowPrint", allow_copy AS "allowCopy", max_devices_per_user AS "maxDevicesPerUser", created_at AS "createdAt"`,
+        [
+          data.title !== undefined ? data.title.trim() : null,
+          data.author !== undefined ? data.author.trim() : null,
+          data.isbn !== undefined ? data.isbn : null,
+          data.category !== undefined ? data.category : null,
+          data.description !== undefined ? data.description : null,
+          data.fileUrl !== undefined ? data.fileUrl : null,
+          data.fileFormat !== undefined ? data.fileFormat : null,
+          data.maxSeats !== undefined ? parseInt(data.maxSeats, 10) : null,
+          data.leaseHours !== undefined ? parseInt(data.leaseHours, 10) : null,
+          data.allowDownload !== undefined ? Boolean(data.allowDownload) : null,
+          data.allowPrint !== undefined ? Boolean(data.allowPrint) : null,
+          data.allowCopy !== undefined ? Boolean(data.allowCopy) : null,
+          data.maxDevicesPerUser !== undefined ? parseInt(data.maxDevicesPerUser, 10) : null,
+          bookId,
+          tenantId
+        ]
+      );
+
+      if (result.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      const updated = result.rows[0];
+
+      if (data.maxSeats !== undefined) {
+        await client.query(
+          `UPDATE digital_licenses
+           SET total_seats = $1
+           WHERE digital_book_id = $2 AND tenant_id = $3`,
+          [updated.maxSeats, bookId, tenantId]
+        );
+      }
+
+      await client.query('COMMIT');
+      return updated;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async deleteBook(tenantId, bookId) {
+    const result = await pool.query(
+      `DELETE FROM digital_books WHERE id = $1 AND tenant_id = $2 RETURNING id, title`,
+      [bookId, tenantId]
+    );
+    return result.rows[0] || null;
+  }
+
   async createOrReattachSession(tenantId, userId, digitalBookId, clientDeviceId = 'default_device', clientDeviceName = 'Web Browser') {
     const client = await pool.connect();
     try {

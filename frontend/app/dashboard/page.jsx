@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Header from '../../components/Header';
 import Navigation from '../../components/Navigation';
@@ -58,12 +58,19 @@ const TAB_CONFIGS = {
   analytics: { label: 'Reporting & Analytics', permission: 'REPORT_VIEW', feature: 'BASIC_REPORTS' },
   subscriptions: { label: 'Subscription & Billing', permission: 'SUBSCRIPTION_VIEW', feature: 'SINGLE_BRANCH' },
   security: { label: 'Security & Audit Logs', permission: 'AUDIT_LOG_VIEW', feature: 'SINGLE_BRANCH' },
-  settings: { label: 'System Settings', permission: 'TENANT_SETTINGS_VIEW', feature: 'SINGLE_BRANCH' }
+  settings: { label: 'System Settings', permission: 'TENANT_SETTINGS_VIEW', feature: 'SINGLE_BRANCH' },
+  reservations: { label: 'Holds & Queue', permission: 'MY_PROFILE', feature: 'CIRCULATION' },
+  wishlist: { label: 'Wishlist & Saved', permission: 'MY_PROFILE', feature: 'CIRCULATION' },
+  reading_history: { label: 'Reading History', permission: 'MY_BORROWING_HISTORY', feature: 'CIRCULATION' },
+  fines: { label: 'Fines & Wallet', permission: 'MY_FINE_VIEW', feature: 'CIRCULATION' },
+  digital_pass: { label: 'Digital Library Pass', permission: 'MY_DIGITAL_ID', feature: 'MEMBER_MANAGEMENT' },
+  profile: { label: 'Profile & Security', permission: 'MY_PROFILE', feature: 'MEMBER_MANAGEMENT' }
 };
 
 export default function DashboardPage() {
   const router = useRouter();
   const { activeBranchId, setBranchesList } = useBranch();
+  const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState(null);
   const [activeTenant, setActiveTenant] = useState(null);
   const [activeRole, setActiveRole] = useState('tenant_admin');
@@ -80,21 +87,84 @@ export default function DashboardPage() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [staff, setStaff] = useState([]);
   const [branches, setBranches] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const refetchBooks = async () => setBooks(await api.get('/books').catch(() => []));
-  const refetchMembers = async () => {
-    const res = await api.get('/members').catch(() => []);
-    setMembers(Array.isArray(res) ? res : (res?.data || []));
-  };
-  const refetchCirculation = async () => setCirculation(await api.get('/circulation').catch(() => []));
-  const refetchNotifications = async () => setNotifications(await api.get('/notifications').catch(() => []));
-  const refetchPurchaseOrders = async () => setPurchaseOrders(await api.get('/erp/purchase-orders').catch(() => []));
-  const refetchAuditLogs = async () => setAuditLogs(await api.get('/audit-logs').catch(() => []));
-  const refetchStaff = async () => setStaff(await api.get('/staff').catch(() => []));
-  const refetchBranches = async () => setBranches(await api.get('/branches').catch(() => []));
+  const refetchBooks = useCallback(async () => {
+    try {
+      const res = await api.get('/books');
+      setBooks(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchBooks error:', err.message);
+    }
+  }, []);
+
+  const refetchMembers = useCallback(async () => {
+    try {
+      const res = await api.get('/members');
+      setMembers(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchMembers error:', err.message);
+    }
+  }, []);
+
+  const refetchCirculation = useCallback(async () => {
+    try {
+      const res = await api.get('/circulation');
+      setCirculation(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchCirculation error:', err.message);
+    }
+  }, []);
+
+  const refetchNotifications = useCallback(async () => {
+    try {
+      const res = await api.get('/notifications');
+      setNotifications(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchNotifications error:', err.message);
+    }
+  }, []);
+
+  const refetchPurchaseOrders = useCallback(async () => {
+    try {
+      const res = await api.get('/erp/purchase-orders');
+      setPurchaseOrders(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchPurchaseOrders error:', err.message);
+    }
+  }, []);
+
+  const refetchAuditLogs = useCallback(async () => {
+    try {
+      const res = await api.get('/audit-logs');
+      setAuditLogs(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchAuditLogs error:', err.message);
+    }
+  }, []);
+
+  const refetchStaff = useCallback(async () => {
+    try {
+      const res = await api.get('/staff');
+      setStaff(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchStaff error:', err.message);
+    }
+  }, []);
+
+  const refetchBranches = useCallback(async () => {
+    try {
+      const res = await api.get('/branches');
+      const bList = Array.isArray(res) ? res : (res?.data || []);
+      setBranches(bList);
+      if (typeof setBranchesList === 'function') setBranchesList(bList);
+    } catch (err) {
+      console.warn('refetchBranches error:', err.message);
+    }
+  }, [setBranchesList]);
 
   useEffect(() => {
+    setMounted(true);
     const storedUser = getStoredUser();
     if (!storedUser) {
       router.push('/login');
@@ -120,68 +190,69 @@ export default function DashboardPage() {
 
     (async () => {
       try {
-        const fetchSafe = (path) => api.get(path).catch(() => []);
-        const isMember = (storedUser.role || '').toLowerCase() === 'member';
+        const fetchSafe = (path) => api.get(path).catch(() => null);
 
-        if (isMember) {
-          const [booksData, notificationsData, branchesData] = await Promise.all([
-            fetchSafe('/books'),
-            fetchSafe('/notifications'),
-            fetchSafe('/branches')
-          ]);
-          setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
-          setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
-          const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
-          setBranches(bList);
-          if (typeof setBranchesList === 'function') setBranchesList(bList);
-        } else {
-          const [booksData, membersData, circulationData, notificationsData, vendorsData, poData, auditData, staffData, branchesData] = await Promise.all([
-            fetchSafe('/books'),
-            fetchSafe('/members'),
-            fetchSafe('/circulation'),
-            fetchSafe('/notifications'),
-            fetchSafe('/erp/vendors'),
-            fetchSafe('/erp/purchase-orders'),
-            fetchSafe('/audit-logs'),
-            fetchSafe('/staff'),
-            fetchSafe('/branches')
-          ]);
-          setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
-          setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
-          setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
-          setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
-          setVendors(Array.isArray(vendorsData) ? vendorsData : (vendorsData?.data || []));
-          setPurchaseOrders(Array.isArray(poData) ? poData : (poData?.data || []));
-          setAuditLogs(Array.isArray(auditData) ? auditData : (auditData?.data || []));
-          setStaff(Array.isArray(staffData) ? staffData : (staffData?.data || []));
+        const [
+          booksData,
+          membersData,
+          circulationData,
+          notificationsData,
+          branchesData,
+          staffData,
+          poData,
+          auditData
+        ] = await Promise.all([
+          fetchSafe('/books'),
+          fetchSafe('/members'),
+          fetchSafe('/circulation'),
+          fetchSafe('/notifications'),
+          fetchSafe('/branches'),
+          fetchSafe('/staff'),
+          fetchSafe('/erp/purchase-orders'),
+          fetchSafe('/audit-logs')
+        ]);
+
+        if (booksData !== null) setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
+        if (membersData !== null) setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
+        if (circulationData !== null) setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
+        if (notificationsData !== null) setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
+        if (branchesData !== null) {
           const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
           setBranches(bList);
           if (typeof setBranchesList === 'function') setBranchesList(bList);
         }
+        if (staffData !== null) setStaff(Array.isArray(staffData) ? staffData : (staffData?.data || []));
+        if (poData !== null) setPurchaseOrders(Array.isArray(poData) ? poData : (poData?.data || []));
+        if (auditData !== null) setAuditLogs(Array.isArray(auditData) ? auditData : (auditData?.data || []));
       } catch (err) {
-        if (err.status === 401) {
+        if (err?.status === 401) {
           clearAuth();
           router.push('/login');
           return;
         }
-      } finally {
-        setIsLoading(false);
       }
     })();
-  }, [router, activeBranchId]);
+  }, [router, activeBranchId, setBranchesList]);
 
-  if (!activeTenant || isLoading) {
+  if (!mounted || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-main)] text-slate-500 dark:text-slate-400 text-sm font-semibold">
-        Loading your library workspace...
+      <div className="h-screen flex items-center justify-center bg-[var(--bg-main)]">
+        <div className="w-8 h-8 rounded-full border-2 border-purple-500 border-t-transparent animate-spin" />
       </div>
     );
   }
 
+  const effectiveTenant = activeTenant || {
+    id: user?.tenant_id,
+    name: user?.tenant_name || 'Your Library',
+    subdomain: user?.subdomain || '',
+    tier: user?.subscription_tier || 'basic'
+  };
+
   const tabConfig = TAB_CONFIGS[activeTab] || TAB_CONFIGS.books;
   const getRequiredPermission = () => {
     if ((activeRole || '').toLowerCase() === 'member') {
-      if (['dashboard', 'members', 'profile', 'digital_pass', 'support', 'fines', 'wishlist', 'reservations', 'reading_history'].includes(activeTab)) return 'MY_PROFILE';
+      if (['dashboard', 'members', 'profile', 'digital_pass', 'fines', 'wishlist', 'reservations', 'reading_history'].includes(activeTab)) return 'MY_PROFILE';
       if (activeTab === 'circulation') return 'MY_BORROWED_BOOKS';
       if (activeTab === 'books') return 'BOOK_VIEW';
       if (activeTab === 'digital_library') return 'DIGITAL_LIBRARY_VIEW';
@@ -192,7 +263,7 @@ export default function DashboardPage() {
     }
     return tabConfig.permission;
   };
-  const access = checkTabAccess(activeRole, activeTenant.tier, getRequiredPermission(), tabConfig.feature);
+  const access = checkTabAccess(activeRole, effectiveTenant?.tier || 'basic', getRequiredPermission(), tabConfig.feature);
 
   const handlePlanUpgraded = (newTier) => {
     setActiveTenant(prev => ({ ...prev, tier: newTier }));
@@ -211,7 +282,6 @@ export default function DashboardPage() {
         reservations: 'reservations',
         wishlist: 'wishlist',
         fines: 'fines',
-        support: 'support',
         profile: 'profile',
         digital_pass: 'digital_pass',
         reading_history: 'reading_history'
@@ -223,6 +293,7 @@ export default function DashboardPage() {
             activeTenant={activeTenant}
             user={user}
             initialTab={memberTabMap[activeTab]}
+            profilePassOnly={false}
             onNavigate={setActiveTab}
           />
         );
@@ -230,7 +301,7 @@ export default function DashboardPage() {
     }
 
     if (activeTab === 'dashboard') {
-      return <DashboardModule user={user} activeTenant={activeTenant} onNavigate={setActiveTab} />;
+      return <DashboardModule user={user} activeTenant={activeTenant} activeRole={activeRole} onNavigate={setActiveTab} />;
     }
     // 1. If Feature is Locked by Subscription Tier -> Show Upgrade UI
     if (!access.allowed && access.reason === 'FEATURE_NOT_AVAILABLE') {
@@ -262,11 +333,11 @@ export default function DashboardPage() {
     // 3. Render Authorized Module Component
     switch (activeTab) {
       case 'dashboard':
-        return <DashboardModule user={user} activeTenant={activeTenant} onNavigate={setActiveTab} />;
+        return <DashboardModule user={user} activeTenant={activeTenant} activeRole={activeRole} onNavigate={setActiveTab} />;
       case 'books':
         return <BooksModule books={books} refetchBooks={refetchBooks} activeTenant={activeTenant} activeRole={activeRole} searchTerm={searchTerm} />;
       case 'members':
-        return <MembersModule members={members} refetchMembers={refetchMembers} activeTenant={activeTenant} activeRole={activeRole} />;
+        return <MembersModule members={members} refetchMembers={refetchMembers} activeTenant={activeTenant} activeRole={activeRole} searchTerm={searchTerm} />;
       case 'guest_management':
       case 'guest_dashboard':
         return <GuestManagement user={user} activeTenant={activeTenant} initialTab="dashboard" />;
@@ -355,8 +426,8 @@ export default function DashboardPage() {
       <Navigation 
         activeTab={activeTab} 
         setActiveTab={setActiveTab} 
-        activeTenantTier={activeTenant.tier}
-        activeTenant={activeTenant}
+        activeTenantTier={effectiveTenant?.tier || 'basic'}
+        activeTenant={effectiveTenant}
         activeRole={activeRole}
         mobileNavOpen={mobileNavOpen}
         onCloseMobileNav={() => setMobileNavOpen(false)}
@@ -364,7 +435,7 @@ export default function DashboardPage() {
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Header
-          activeTenant={activeTenant}
+          activeTenant={effectiveTenant}
           activeRole={activeRole}
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
@@ -374,7 +445,7 @@ export default function DashboardPage() {
           onNavigate={setActiveTab}
         />
 
-        <main className="flex-1 h-full overflow-y-auto p-4 md:p-7 max-w-[1400px] w-full min-w-0 custom-scrollbar">
+        <main className="flex-1 h-full overflow-y-auto p-4 sm:p-6 lg:p-7 w-full min-w-0 custom-scrollbar">
           {renderActiveModule()}
         </main>
       </div>

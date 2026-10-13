@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter, useParams, usePathname } from 'next/navigation';
 import Header from '../../../components/Header';
 import Navigation from '../../../components/Navigation';
@@ -75,7 +75,15 @@ const SLUG_TO_TAB = {
   digital_library: 'digital_library',
   research: 'research',
   community: 'community',
-  subscriptions: 'subscriptions'
+  subscriptions: 'subscriptions',
+  reservations: 'reservations',
+  wishlist: 'wishlist',
+  reading_history: 'reading_history',
+  'reading-history': 'reading_history',
+  fines: 'fines',
+  digital_pass: 'digital_pass',
+  'digital-pass': 'digital_pass',
+  profile: 'profile'
 };
 
 const TAB_CONFIGS = {
@@ -103,7 +111,13 @@ const TAB_CONFIGS = {
   analytics: { label: 'Reporting & Analytics', permission: 'REPORT_VIEW', feature: 'BASIC_REPORTS' },
   subscriptions: { label: 'Subscription & Billing', permission: 'SUBSCRIPTION_VIEW', feature: 'SINGLE_BRANCH' },
   security: { label: 'Security & Audit Logs', permission: 'AUDIT_LOG_VIEW', feature: 'SINGLE_BRANCH' },
-  settings: { label: 'System Settings', permission: 'TENANT_SETTINGS_VIEW', feature: 'SINGLE_BRANCH' }
+  settings: { label: 'System Settings', permission: 'TENANT_SETTINGS_VIEW', feature: 'SINGLE_BRANCH' },
+  reservations: { label: 'Holds & Queue', permission: 'MY_PROFILE', feature: 'CIRCULATION' },
+  wishlist: { label: 'Wishlist & Saved', permission: 'MY_PROFILE', feature: 'CIRCULATION' },
+  reading_history: { label: 'Reading History', permission: 'MY_BORROWING_HISTORY', feature: 'CIRCULATION' },
+  fines: { label: 'Fines & Wallet', permission: 'MY_FINE_VIEW', feature: 'CIRCULATION' },
+  digital_pass: { label: 'Digital Library Pass', permission: 'MY_DIGITAL_ID', feature: 'MEMBER_MANAGEMENT' },
+  profile: { label: 'Profile & Security', permission: 'MY_PROFILE', feature: 'MEMBER_MANAGEMENT' }
 };
 
 export default function TenantDynamicRoutePage() {
@@ -116,6 +130,7 @@ export default function TenantDynamicRoutePage() {
   const primarySlug = slugArray[0] || 'dashboard';
   const initialTab = SLUG_TO_TAB[primarySlug] || 'dashboard';
 
+  const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState(null);
   const [activeTenant, setActiveTenant] = useState(null);
   const [activeRole, setActiveRole] = useState('tenant_admin');
@@ -132,22 +147,81 @@ export default function TenantDynamicRoutePage() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [staff, setStaff] = useState([]);
   const [branches, setBranches] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const refetchBooks = async () => {
-    const res = await api.get('/books').catch(() => []);
-    setBooks(Array.isArray(res) ? res : (res?.data || []));
-  };
-  const refetchMembers = async () => {
-    const res = await api.get('/members').catch(() => []);
-    setMembers(Array.isArray(res) ? res : (res?.data || []));
-  };
-  const refetchCirculation = async () => setCirculation(await api.get('/circulation').catch(() => []));
-  const refetchNotifications = async () => setNotifications(await api.get('/notifications').catch(() => []));
-  const refetchPurchaseOrders = async () => setPurchaseOrders(await api.get('/erp/purchase-orders').catch(() => []));
-  const refetchAuditLogs = async () => setAuditLogs(await api.get('/audit-logs').catch(() => []));
-  const refetchStaff = async () => setStaff(await api.get('/staff').catch(() => []));
-  const refetchBranches = async () => setBranches(await api.get('/branches').catch(() => []));
+  const refetchBooks = useCallback(async () => {
+    try {
+      const res = await api.get('/books');
+      setBooks(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchBooks error:', err.message);
+    }
+  }, []);
+
+  const refetchMembers = useCallback(async () => {
+    try {
+      const res = await api.get('/members');
+      setMembers(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchMembers error:', err.message);
+    }
+  }, []);
+
+  const refetchCirculation = useCallback(async () => {
+    try {
+      const res = await api.get('/circulation');
+      setCirculation(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchCirculation error:', err.message);
+    }
+  }, []);
+
+  const refetchNotifications = useCallback(async () => {
+    try {
+      const res = await api.get('/notifications');
+      setNotifications(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchNotifications error:', err.message);
+    }
+  }, []);
+
+  const refetchPurchaseOrders = useCallback(async () => {
+    try {
+      const res = await api.get('/erp/purchase-orders');
+      setPurchaseOrders(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchPurchaseOrders error:', err.message);
+    }
+  }, []);
+
+  const refetchAuditLogs = useCallback(async () => {
+    try {
+      const res = await api.get('/audit-logs');
+      setAuditLogs(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchAuditLogs error:', err.message);
+    }
+  }, []);
+
+  const refetchStaff = useCallback(async () => {
+    try {
+      const res = await api.get('/staff');
+      setStaff(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchStaff error:', err.message);
+    }
+  }, []);
+
+  const refetchBranches = useCallback(async () => {
+    try {
+      const res = await api.get('/branches');
+      const bList = Array.isArray(res) ? res : (res?.data || []);
+      setBranches(bList);
+      if (typeof setBranchesList === 'function') setBranchesList(bList);
+    } catch (err) {
+      console.warn('refetchBranches error:', err.message);
+    }
+  }, [setBranchesList]);
 
   useEffect(() => {
     const tabFromUrl = SLUG_TO_TAB[primarySlug] || 'dashboard';
@@ -155,6 +229,7 @@ export default function TenantDynamicRoutePage() {
   }, [primarySlug]);
 
   useEffect(() => {
+    setMounted(true);
     const storedUser = getStoredUser();
     if (!storedUser) {
       router.push('/login');
@@ -175,49 +250,64 @@ export default function TenantDynamicRoutePage() {
 
     (async () => {
       try {
-        const fetchSafe = (path) => api.get(path).catch(() => []);
+        const fetchSafe = (path) => api.get(path).catch(() => null);
 
-        const [booksData, membersData, circulationData, notificationsData, vendorsData, poData, auditData, staffData, branchesData] = await Promise.all([
+        const [
+          booksData,
+          membersData,
+          circulationData,
+          notificationsData,
+          branchesData,
+          staffData,
+          poData,
+          auditData
+        ] = await Promise.all([
           fetchSafe('/books'),
           fetchSafe('/members'),
           fetchSafe('/circulation'),
           fetchSafe('/notifications'),
-          fetchSafe('/erp/vendors'),
-          fetchSafe('/erp/purchase-orders'),
-          fetchSafe('/audit-logs'),
+          fetchSafe('/branches'),
           fetchSafe('/staff'),
-          fetchSafe('/branches')
+          fetchSafe('/erp/purchase-orders'),
+          fetchSafe('/audit-logs')
         ]);
-        setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
-        setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
-        setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
-        setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
-        setVendors(Array.isArray(vendorsData) ? vendorsData : (vendorsData?.data || []));
-        setPurchaseOrders(Array.isArray(poData) ? poData : (poData?.data || []));
-        setAuditLogs(Array.isArray(auditData) ? auditData : (auditData?.data || []));
-        setStaff(Array.isArray(staffData) ? staffData : (staffData?.data || []));
-        const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
-        setBranches(bList);
-        if (typeof setBranchesList === 'function') setBranchesList(bList);
+
+        if (booksData !== null) setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
+        if (membersData !== null) setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
+        if (circulationData !== null) setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
+        if (notificationsData !== null) setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
+        if (branchesData !== null) {
+          const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
+          setBranches(bList);
+          if (typeof setBranchesList === 'function') setBranchesList(bList);
+        }
+        if (staffData !== null) setStaff(Array.isArray(staffData) ? staffData : (staffData?.data || []));
+        if (poData !== null) setPurchaseOrders(Array.isArray(poData) ? poData : (poData?.data || []));
+        if (auditData !== null) setAuditLogs(Array.isArray(auditData) ? auditData : (auditData?.data || []));
       } catch (err) {
-        if (err.status === 401) {
+        if (err?.status === 401) {
           clearAuth();
           router.push('/login');
           return;
         }
-      } finally {
-        setIsLoading(false);
       }
     })();
-  }, [router, activeBranchId]);
+  }, [router, activeBranchId, setBranchesList]);
 
-  if (!activeTenant || isLoading) {
+  if (!mounted || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-main)] text-slate-500 dark:text-slate-400 text-sm font-semibold">
-        Loading your library workspace...
+      <div className="h-screen flex items-center justify-center bg-[var(--bg-main)]">
+        <div className="w-8 h-8 rounded-full border-2 border-purple-500 border-t-transparent animate-spin" />
       </div>
     );
   }
+
+  const effectiveTenant = activeTenant || {
+    id: user?.tenant_id,
+    name: user?.tenant_name || 'Your Library',
+    subdomain: user?.subdomain || '',
+    tier: user?.subscription_tier || 'basic'
+  };
 
   const tabConfig = TAB_CONFIGS[activeTab] || TAB_CONFIGS.books;
   const getRequiredPermission = () => {
@@ -254,7 +344,13 @@ export default function TenantDynamicRoutePage() {
       security: 'security',
       settings: 'settings',
       shelves: 'shelves',
-      digital_library: 'digital_library'
+      digital_library: 'digital_library',
+      reservations: 'reservations',
+      wishlist: 'wishlist',
+      reading_history: 'reading-history',
+      fines: 'fines',
+      digital_pass: 'digital-pass',
+      profile: 'profile'
     };
     const targetSlug = slugMap[newTab] || newTab;
     window.history.pushState({}, '', `/tenant/${targetSlug}`);
@@ -283,6 +379,8 @@ export default function TenantDynamicRoutePage() {
           setActiveTab={handleTabChange}
           activeTenant={activeTenant}
           setActiveTenant={setActiveTenant}
+          notifications={notifications}
+          refetchNotifications={refetchNotifications}
           onToggleMobileNav={() => setMobileNavOpen(true)}
           onNavigate={handleTabChange}
         />
@@ -312,13 +410,17 @@ export default function TenantDynamicRoutePage() {
               {activeTab === 'dashboard' && (
                 activeRole === 'member' ? (
                   <MemberPortal
-                    memberId={user?.id}
-                    books={books}
-                    circulation={circulation}
-                    onRefresh={() => { refetchBooks(); refetchCirculation(); }}
+                    activeTenant={activeTenant}
+                    user={user}
+                    initialTab="overview"
+                    profilePassOnly={false}
+                    onNavigate={handleTabChange}
                   />
                 ) : (
                   <DashboardModule
+                    user={user}
+                    activeTenant={activeTenant}
+                    activeRole={activeRole}
                     books={books}
                     members={members}
                     circulation={circulation}
@@ -326,6 +428,7 @@ export default function TenantDynamicRoutePage() {
                     purchaseOrders={purchaseOrders}
                     activeTenantTier={activeTenant.tier}
                     setActiveTab={handleTabChange}
+                    onNavigate={handleTabChange}
                     onRefresh={() => {
                       refetchBooks();
                       refetchMembers();
@@ -339,18 +442,40 @@ export default function TenantDynamicRoutePage() {
                 <BooksModule
                   books={books}
                   branches={branches}
+                  refetchBooks={refetchBooks}
                   onRefresh={refetchBooks}
                   activeTenantTier={activeTenant.tier}
                   activeRole={activeRole}
+                  searchTerm={searchTerm}
                 />
               )}
               {activeTab === 'members' && (
-                <MembersModule
-                  members={members}
-                  onRefresh={refetchMembers}
-                  activeTenantTier={activeTenant.tier}
-                  activeRole={activeRole}
-                  activeTenantId={activeTenant?.id}
+                activeRole === 'member' ? (
+                  <MemberPortal
+                    activeTenant={activeTenant}
+                    user={user}
+                    initialTab="digital_pass"
+                    profilePassOnly={false}
+                    onNavigate={handleTabChange}
+                  />
+                ) : (
+                  <MembersModule
+                    members={members}
+                    onRefresh={refetchMembers}
+                    activeTenantTier={activeTenant.tier}
+                    activeRole={activeRole}
+                    activeTenantId={activeTenant?.id}
+                    searchTerm={searchTerm}
+                  />
+                )
+              )}
+              {['reservations', 'wishlist', 'reading_history', 'fines', 'digital_pass', 'profile'].includes(activeTab) && (
+                <MemberPortal
+                  activeTenant={activeTenant}
+                  user={user}
+                  initialTab={activeTab}
+                  profilePassOnly={false}
+                  onNavigate={handleTabChange}
                 />
               )}
               {(activeTab === 'guest_management' || activeTab === 'guest_dashboard' || activeTab === 'guest_all' || activeTab === 'guest_requests' || activeTab === 'guest_visits' || activeTab === 'guest_enquiries' || activeTab === 'guest_events' || activeTab === 'guest_activity' || activeTab === 'guest_reports') && (
@@ -372,17 +497,27 @@ export default function TenantDynamicRoutePage() {
                 />
               )}
               {activeTab === 'circulation' && (
-                <CirculationModule
-                  circulation={circulation}
-                  books={books}
-                  members={members}
-                  initialSubTab={primarySlug === 'overdue' || primarySlug === 'fines' ? 'overdue' : (primarySlug === 'reservations' ? 'reservations' : (primarySlug === 'issue' ? 'issue' : 'active'))}
-                  refetchCirculation={refetchCirculation}
-                  refetchBooks={refetchBooks}
-                  activeTenant={activeTenant}
-                  activeTenantTier={activeTenant.tier}
-                  activeRole={activeRole}
-                />
+                activeRole === 'member' ? (
+                  <MemberPortal
+                    activeTenant={activeTenant}
+                    user={user}
+                    initialTab="loans"
+                    profilePassOnly={false}
+                    onNavigate={handleTabChange}
+                  />
+                ) : (
+                  <CirculationModule
+                    circulation={circulation}
+                    books={books}
+                    members={members}
+                    initialSubTab={primarySlug === 'overdue' || primarySlug === 'fines' ? 'overdue' : (primarySlug === 'reservations' ? 'reservations' : (primarySlug === 'issue' ? 'issue' : 'active'))}
+                    refetchCirculation={refetchCirculation}
+                    refetchBooks={refetchBooks}
+                    activeTenant={activeTenant}
+                    activeTenantTier={activeTenant.tier}
+                    activeRole={activeRole}
+                  />
+                )
               )}
               {activeTab === 'notifications' && (
                 <NotificationEngine
@@ -404,7 +539,9 @@ export default function TenantDynamicRoutePage() {
               {activeTab === 'shelves' && (
                 <ShelvesModule
                   branches={branches}
+                  activeTenant={activeTenant}
                   activeTenantTier={activeTenant.tier}
+                  activeRole={activeRole}
                 />
               )}
               {activeTab === 'erp' && (

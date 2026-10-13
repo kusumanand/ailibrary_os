@@ -157,7 +157,8 @@ class BranchesRepository {
       whereClause += ` AND (br.name ILIKE $${queryParams.length} OR br.code ILIKE $${queryParams.length} OR br.city ILIKE $${queryParams.length} OR br.address ILIKE $${queryParams.length})`;
     }
 
-    if (branchId) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    if (isUuid && branchId !== 'all') {
       queryParams.push(branchId);
       whereClause += ` AND br.id = $${queryParams.length}`;
     }

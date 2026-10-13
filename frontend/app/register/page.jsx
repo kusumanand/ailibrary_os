@@ -23,7 +23,7 @@ import {
   Check,
   Clock,
   BookOpen,
-  DollarSign,
+  IndianRupee,
   Zap
 } from 'lucide-react';
 import BrandLogo from '../../components/ui/BrandLogo';
@@ -296,7 +296,8 @@ function RegisterFlow() {
             aria-label="Toggle Theme"
             className="p-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
           >
-            {darkMode ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-indigo-600" />}
+            <Sun size={18} className="hidden dark:block text-amber-400" />
+            <Moon size={18} className="block dark:hidden text-indigo-600" />
           </button>
           <Link
             href="/login"

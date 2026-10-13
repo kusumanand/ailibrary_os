@@ -26,6 +26,8 @@ router.get('/templates', requirePermission('REPORT_VIEW'), (req, res) => notific
 router.post('/templates/preview', requirePermission('REPORT_VIEW'), (req, res) => notificationsController.renderPreview(req, res));
 
 router.get('/providers', requirePermission('REPORT_VIEW'), (req, res) => notificationsController.getProviders(req, res));
+router.get('/providers/verify', requirePermission('REPORT_VIEW'), (req, res) => notificationsController.verifyProvider(req, res));
+router.post('/providers/verify', requirePermission('REPORT_VIEW'), (req, res) => notificationsController.verifyProvider(req, res));
 router.post('/providers/test', requirePermission('REPORT_VIEW'), (req, res) => notificationsController.testProvider(req, res));
 
 router.get('/delivery-logs', requirePermission('REPORT_VIEW'), (req, res) => notificationsController.getDeliveryLogs(req, res));

@@ -6,6 +6,68 @@ const { logAction } = require('../../utils/audit');
 const router = express.Router();
 router.use(authenticate, requireTenant);
 
+// GET /api/erp/budgets/summary — Simple Library Budget Overview
+router.get('/summary', requirePermission('VENDOR_VIEW'), requireFeature('VENDOR_MANAGEMENT'), async (req, res) => {
+  try {
+    const rawBranch = req.query.branchId || req.branchId || null;
+    const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+    const erpRepository = require('./erp.repository');
+    const data = await erpRepository.getBudgetSummary(req.tenantId, effectiveBranchId);
+    res.json(data);
+  } catch (err) {
+    console.error('Budget summary error:', err);
+    res.status(500).json({ error: 'Internal server error loading budget summary' });
+  }
+});
+
+// PUT /api/erp/budgets/quick-update — Update Annual Library Budget
+router.put('/quick-update', requirePermission('VENDOR_MANAGE'), requireFeature('VENDOR_MANAGEMENT'), async (req, res) => {
+  const { totalBudget, fiscalYear, name } = req.body;
+  const numBudget = parseFloat(totalBudget);
+  if (isNaN(numBudget) || numBudget < 0) {
+    return res.status(400).json({ error: 'Valid total budget amount is required' });
+  }
+
+  try {
+    // Check if active budget exists
+    const bRes = await pool.query(
+      `SELECT id FROM fiscal_budgets WHERE tenant_id = $1 AND is_active = true ORDER BY created_at DESC LIMIT 1`,
+      [req.tenantId]
+    );
+
+    if (bRes.rows.length > 0) {
+      await pool.query(
+        `UPDATE fiscal_budgets
+         SET total_budget = $1,
+             fiscal_year = COALESCE($2, fiscal_year),
+             name = COALESCE($3, name),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $4 AND tenant_id = $5`,
+        [numBudget, fiscalYear || null, name || null, bRes.rows[0].id, req.tenantId]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO fiscal_budgets (tenant_id, name, fiscal_year, total_budget, status, is_active)
+         VALUES ($1, $2, $3, $4, 'active', true)`,
+        [req.tenantId, name || `Library Budget ${fiscalYear || '2026-2027'}`, fiscalYear || '2026-2027', numBudget]
+      );
+    }
+
+    // Sync to tenant_settings annual_budget
+    await pool.query(
+      `UPDATE tenant_settings SET annual_budget = $1 WHERE tenant_id = $2`,
+      [numBudget, req.tenantId]
+    );
+
+    const erpRepository = require('./erp.repository');
+    const summary = await erpRepository.getBudgetSummary(req.tenantId);
+    res.json(summary);
+  } catch (err) {
+    console.error('Quick update budget error:', err);
+    res.status(500).json({ error: 'Failed to update budget' });
+  }
+});
+
 // GET /api/erp/budgets — List All Budgets with Calculated Metrics & Allocations
 router.get('/', requirePermission('VENDOR_VIEW'), requireFeature('VENDOR_MANAGEMENT'), async (req, res) => {
   try {

@@ -6,7 +6,7 @@ const searchRepository = require('./search.repository');
  */
 class SearchService {
   async advancedSearch(tenantId, user, params) {
-    const { q, resourceType, category, author, subject, page = 1, limit = 20 } = params;
+    const { q, resourceType, category, author, subject, branchId, page = 1, limit = 20 } = params;
 
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
     const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
@@ -58,11 +58,19 @@ class SearchService {
       paramIndex++;
     }
 
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    if (isUuid) {
+      whereConditions.push(`(b.is_digital = true OR EXISTS (SELECT 1 FROM book_copies bc_br WHERE bc_br.book_id = b.id AND bc_br.branch_id = $${paramIndex}))`);
+      queryParams.push(branchId);
+      paramIndex++;
+    }
+
     const rows = await searchRepository.executeAdvancedSearch(tenantId, {
       whereConditions,
       queryParams,
       limitNum,
-      offset
+      offset,
+      branchId: isUuid ? branchId : null
     });
 
     return {

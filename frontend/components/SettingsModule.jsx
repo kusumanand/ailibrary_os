@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { settingsApi } from '../services/settingsApi';
 import { useBranch } from '../context/BranchContext';
-import SettingsOverviewTab from './settings/SettingsOverviewTab';
 import GeneralSettingsTab from './settings/GeneralSettingsTab';
 import CirculationSettingsTab from './settings/CirculationSettingsTab';
 import CatalogSettingsTab from './settings/CatalogSettingsTab';
@@ -36,11 +35,9 @@ import ErpSettingsTab from './settings/ErpSettingsTab';
 import AiSettingsTab from './settings/AiSettingsTab';
 import HolidaysSettingsTab from './settings/HolidaysSettingsTab';
 import MembershipPlansTab from './settings/MembershipPlansTab';
-import IntegrationsSettingsTab from './settings/IntegrationsSettingsTab';
 import MembershipPlanModal from './settings/MembershipPlanModal';
 
 const SETTING_TABS = [
-  { id: 'overview', label: 'Overview', icon: Sliders, group: 'System' },
   { id: 'general', label: 'Library Profile', icon: Building2, group: 'Core' },
   { id: 'circulation', label: 'Circulation & Fines', icon: BookOpen, group: 'Operations' },
   { id: 'catalog', label: 'Barcode & Catalog', icon: Barcode, group: 'Operations' },
@@ -51,8 +48,7 @@ const SETTING_TABS = [
   { id: 'erp', label: 'ERP & Budget', icon: ShoppingBag, group: 'Finance' },
   { id: 'ai', label: 'AI Intelligence', icon: Sparkles, group: 'Intelligence' },
   { id: 'holidays', label: 'Holiday Calendar', icon: Calendar, group: 'Calendar' },
-  { id: 'plans', label: 'Membership Plans', icon: CreditCard, group: 'Finance' },
-  { id: 'integrations', label: 'Integrations', icon: Cpu, group: 'Services' }
+  { id: 'plans', label: 'Membership Plans', icon: CreditCard, group: 'Finance' }
 ];
 
 
@@ -94,6 +90,7 @@ const INITIAL_FORM = {
   emailNotificationsEnabled: true,
   smsNotificationsEnabled: false,
   whatsappNotificationsEnabled: false,
+  inAppNotificationsEnabled: true,
 
   // DRM
   drmEnabled: true,
@@ -111,6 +108,7 @@ const INITIAL_FORM = {
   strictBudgetLock: true,
   autoEncumberFunds: true,
   defaultPaymentTerms: 'NET_30',
+  erpGovernanceRules: [],
 
   // AI
   aiEnabled: true,
@@ -128,14 +126,12 @@ const INITIAL_FORM = {
 
 export default function SettingsModule({ activeTenant }) {
   const { activeBranchId } = useBranch();
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('general');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [form, setForm] = useState(INITIAL_FORM);
   const [initialLoadedForm, setInitialLoadedForm] = useState(INITIAL_FORM);
 
-  const [dashSummary, setDashSummary] = useState(null);
-  const [integrations, setIntegrations] = useState([]);
   const [holidays, setHolidays] = useState([]);
   const [plans, setPlans] = useState([]);
 
@@ -159,21 +155,17 @@ export default function SettingsModule({ activeTenant }) {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const [dashRes, setRes, intRes, planRes] = await Promise.all([
-        settingsApi.getDashboard().catch(() => null),
+      const [setRes, planRes] = await Promise.all([
         settingsApi.getSettings().catch(() => null),
-        settingsApi.getIntegrations().catch(() => []),
         settingsApi.getMembershipPlans().catch(() => [])
       ]);
 
-      if (dashRes) setDashSummary(dashRes);
       if (setRes) {
         const merged = { ...INITIAL_FORM, ...setRes };
         setForm(merged);
         setInitialLoadedForm(merged);
         if (Array.isArray(setRes.holidays)) setHolidays(setRes.holidays);
       }
-      if (Array.isArray(intRes)) setIntegrations(intRes);
       if (Array.isArray(planRes)) setPlans(planRes);
     } catch (err) {
       console.error('Failed to load settings:', err);
@@ -212,8 +204,6 @@ export default function SettingsModule({ activeTenant }) {
       setInitialLoadedForm(merged);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3500);
-      const dash = await settingsApi.getDashboard().catch(() => null);
-      if (dash) setDashSummary(dash);
     } catch (err) {
       console.error('Save settings error:', err);
       setErrorMsg(err.message || 'Failed updating settings');
@@ -420,10 +410,6 @@ export default function SettingsModule({ activeTenant }) {
 
       {/* Active Tab Panel */}
       <div className="pt-1">
-        {activeTab === 'overview' && (
-          <SettingsOverviewTab summary={dashSummary} onNavigate={(tabId) => setActiveTab(tabId)} />
-        )}
-
         {activeTab === 'general' && (
           <GeneralSettingsTab
             form={form}
@@ -519,8 +505,6 @@ export default function SettingsModule({ activeTenant }) {
             onDeletePlan={handleDeletePlan}
           />
         )}
-
-        {activeTab === 'integrations' && <IntegrationsSettingsTab />}
       </div>
 
 

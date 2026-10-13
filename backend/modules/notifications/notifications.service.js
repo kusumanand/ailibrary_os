@@ -150,6 +150,11 @@ class NotificationsService {
     return communicationService.getProviderHealth();
   }
 
+  async verifyProvider(channel = 'email') {
+    const communicationService = require('../../services/communicationService');
+    return await communicationService.verifyProvider(channel);
+  }
+
   async testProvider(tenantId, userId, { channel, recipient, content }) {
     const communicationService = require('../../services/communicationService');
     const result = await communicationService.sendTestMessage({

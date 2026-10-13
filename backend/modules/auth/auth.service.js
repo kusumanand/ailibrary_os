@@ -13,23 +13,78 @@ const {
 const { PLAN_FEATURE_FLAGS } = require('../../middleware/rbac');
 const { logAction } = require('../../utils/audit');
 
+function getFrontendBaseUrl() {
+  const envUrl = process.env.FRONTEND_URL;
+  if (!envUrl || typeof envUrl !== 'string') return 'http://localhost:3000';
+  const primaryUrl = envUrl.split(',')[0].trim();
+  const cleaned = primaryUrl.replace(/\/+$/, '');
+  return cleaned || 'http://localhost:3000';
+}
+
 /**
  * Auth Service
  * Single Responsibility: Business logic, token orchestration, password hashing/validation, security audit logging.
  */
 class AuthService {
-  async login({ email, password, ipAddress }) {
-    const dbUser = await authRepository.findUserForLogin(email);
-    if (!dbUser) {
+  getFrontendBaseUrl() {
+    return getFrontendBaseUrl();
+  }
+  async login({ email, password, tenantId, subdomain, ipAddress }) {
+    const candidates = await authRepository.findUsersForLogin(email, tenantId, subdomain);
+    if (!candidates || candidates.length === 0) {
+      await logAction({
+        tenantId: null,
+        action: 'LOGIN_FAILED',
+        module: 'authentication',
+        resourceType: 'users',
+        severity: 'HIGH',
+        status: 'failed',
+        details: { email, reason: 'User account not found' },
+        ipAddress
+      });
       return { error: 'Invalid email or password', status: 401 };
     }
 
-    const passwordMatches = await bcrypt.compare(password, dbUser.password_hash);
-    if (!passwordMatches) {
+    const matchingCandidates = [];
+    for (const candidate of candidates) {
+      const passwordMatches = await bcrypt.compare(password, candidate.password_hash);
+      if (passwordMatches) {
+        matchingCandidates.push(candidate);
+      }
+    }
+
+    if (matchingCandidates.length === 0) {
+      await logAction({
+        tenantId: candidates[0]?.tenant_id || null,
+        userId: candidates[0]?.id || null,
+        action: 'LOGIN_FAILED',
+        module: 'authentication',
+        resourceType: 'users',
+        resourceId: candidates[0]?.id || null,
+        severity: 'HIGH',
+        status: 'failed',
+        details: { email, reason: 'Invalid password credentials' },
+        ipAddress
+      });
       return { error: 'Invalid email or password', status: 401 };
     }
+
+    // Matching candidates are sorted by role hierarchy (super_admin > tenant_admin > librarian > assistant_librarian > member > guest), active status, and created_at DESC
+    const dbUser = matchingCandidates[0];
 
     if (dbUser.account_status === 'PENDING_PAYMENT' || !dbUser.is_active) {
+      await logAction({
+        tenantId: dbUser.tenant_id,
+        userId: dbUser.id,
+        action: 'LOGIN_FAILED',
+        module: 'authentication',
+        resourceType: 'users',
+        resourceId: dbUser.id,
+        severity: 'MEDIUM',
+        status: 'denied',
+        details: { email, reason: 'Account inactive or pending payment' },
+        ipAddress
+      });
       return {
         code: 'ACCOUNT_PENDING_PAYMENT',
         error: 'Your registration is pending payment. Please complete payment to activate your membership.',
@@ -44,6 +99,11 @@ class AuthService {
       id: dbUser.id,
       tenant_id: dbUser.tenant_id,
       branch_id: dbUser.branch_id || null,
+      branch_name: dbUser.branch_name || null,
+      branch_code: dbUser.branch_code || null,
+      branchId: dbUser.branch_id || null,
+      branchName: dbUser.branch_name || null,
+      branchCode: dbUser.branch_code || null,
       email: dbUser.email,
       full_name: dbUser.full_name,
       role: dbUser.role,
@@ -57,11 +117,15 @@ class AuthService {
 
     await logAction({
       tenantId: user.tenant_id,
+      branchId: user.branch_id || null,
       userId: user.id,
-      action: 'LOGIN',
+      action: 'LOGIN_SUCCESS',
+      module: 'authentication',
       resourceType: 'users',
       resourceId: user.id,
-      details: {},
+      severity: 'INFO',
+      status: 'success',
+      details: { email: user.email, role: user.role, tenantName: user.tenant_name },
       ipAddress
     });
 
@@ -95,11 +159,15 @@ class AuthService {
 
     await logAction({
       tenantId: dbUser.tenant_id,
+      branchId: dbUser.branch_id || null,
       userId: dbUser.id,
       action: 'TENANT_REGISTER',
+      module: 'authentication',
       resourceType: 'tenants',
       resourceId: tenant.id,
-      details: { email: adminEmail, tier },
+      severity: 'INFO',
+      status: 'success',
+      details: { email: adminEmail, tier, orgName },
       ipAddress
     });
 
@@ -127,6 +195,11 @@ class AuthService {
       id: dbUser.id,
       tenant_id: dbUser.tenant_id,
       branch_id: dbUser.branch_id || null,
+      branch_name: dbUser.branch_name || null,
+      branch_code: dbUser.branch_code || null,
+      branchId: dbUser.branch_id || null,
+      branchName: dbUser.branch_name || null,
+      branchCode: dbUser.branch_code || null,
       email: dbUser.email,
       full_name: dbUser.full_name,
       role: dbUser.role,
@@ -157,8 +230,11 @@ class AuthService {
       tenantId: decoded.tenantId,
       userId: decoded.userId,
       action: 'LOGOUT',
+      module: 'authentication',
       resourceType: 'users',
       resourceId: decoded.userId,
+      severity: 'INFO',
+      status: 'success',
       details: {},
       ipAddress
     });
@@ -199,36 +275,72 @@ class AuthService {
     };
   }
 
-  async forgotPassword(email, ipAddress) {
+  async forgotPassword(email, ipAddress, tenantId = null, subdomain = null) {
+    console.log('Forgot password request received');
     const cleanEmail = email.trim().toLowerCase();
-    const user = await authRepository.findActiveUserByEmail(cleanEmail);
+    const users = await authRepository.findActiveUsersForForgotPassword(cleanEmail, tenantId, subdomain);
+    console.log(`User lookup completed (${users.length} candidates found)`);
 
-    if (user) {
+    if (users && users.length > 0) {
+      const user = users[0];
       const resetToken = crypto.randomBytes(32).toString('hex');
       const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
       const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
       await authRepository.createPasswordResetToken(user.id, tokenHash, expiresAt);
+      console.log(`Reset token generated for user ${user.id} (${user.role})`);
 
-      const communicationService = require('../../services/communicationService');
-      communicationService.emitEvent('PASSWORD_RESET_REQUESTED', {
-        tenantId: user.tenant_id,
-        userId: user.id,
-        recipientEmail: cleanEmail,
-        eventId: `evt_pwd_reset_${Date.now()}`,
-        category: 'security',
-        priority: 'high',
-        variables: {
-          reset_link: `http://localhost:3000/reset-password?token=${resetToken}`
+      const baseUrl = getFrontendBaseUrl();
+      const resetLink = `${baseUrl}/reset-password?token=${resetToken}`;
+
+      console.log('Reset email send started');
+      try {
+        const communicationService = require('../../services/communicationService');
+        const dispatchResult = await communicationService.emitEvent('PASSWORD_RESET_REQUESTED', {
+          tenantId: user.tenant_id || null,
+          userId: user.id,
+          recipientEmail: cleanEmail,
+          eventId: `evt_pwd_reset_${Date.now()}`,
+          category: 'security',
+          priority: 'high',
+          sync: true,
+          variables: {
+            user_name: user.full_name || 'Member',
+            reset_link: resetLink
+          }
+        });
+
+        const emailResult = dispatchResult?.results?.email;
+        if (emailResult && !emailResult.success) {
+          const errorMsg = emailResult.error || 'SMTP delivery failed';
+          const errorCode = emailResult.errorCode || 'EMAIL_DELIVERY_FAILED';
+          console.error(`Reset email send failed [${errorCode}]:`, errorMsg);
+          return {
+            error: `Password reset email delivery failed: ${errorMsg}`,
+            code: errorCode,
+            status: 502
+          };
         }
-      });
+
+        console.log('Reset email send succeeded');
+      } catch (err) {
+        console.error('Reset email send failed:', err.message || err);
+        return {
+          error: `Password reset email delivery failed: ${err.message || 'SMTP delivery error'}`,
+          code: 'EMAIL_DELIVERY_FAILED',
+          status: 502
+        };
+      }
 
       await logAction({
         tenantId: user.tenant_id,
         userId: user.id,
         action: 'FORGOT_PASSWORD_REQUESTED',
+        module: 'authentication',
         resourceType: 'users',
         resourceId: user.id,
+        severity: 'MEDIUM',
+        status: 'success',
         details: { email: cleanEmail },
         ipAddress
       });
@@ -274,8 +386,11 @@ class AuthService {
       tenantId: resetRecord.tenant_id,
       userId: resetRecord.user_id,
       action: 'PASSWORD_RESET_SUCCESS',
+      module: 'authentication',
       resourceType: 'users',
       resourceId: resetRecord.user_id,
+      severity: 'HIGH',
+      status: 'success',
       details: { email: resetRecord.email },
       ipAddress
     });
@@ -297,6 +412,8 @@ class AuthService {
       id: user.id,
       tenantId: user.tenant_id,
       branchId: user.branch_id,
+      branchName: user.branch_name,
+      branchCode: user.branch_code,
       email: user.email,
       fullName: user.full_name,
       role: user.role,

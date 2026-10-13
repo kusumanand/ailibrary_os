@@ -7,7 +7,8 @@ const searchService = require('./search.service');
 class SearchController {
   async search(req, res) {
     try {
-      const data = await searchService.advancedSearch(req.tenantId, req.user, req.query);
+      const branchId = req.branchId || req.query.branchId || null;
+      const data = await searchService.advancedSearch(req.tenantId, req.user, { ...req.query, branchId });
       res.json(data);
     } catch (err) {
       console.error('Advanced search query error:', err);

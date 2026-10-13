@@ -26,8 +26,8 @@ class CommunicationService {
    */
   async emitEvent(eventName, payload = {}) {
     const {
-      tenantId,
-      userId,
+      tenantId = null,
+      userId = null,
       recipientEmail,
       recipientPhone,
       variables = {},
@@ -37,11 +37,6 @@ class CommunicationService {
       actionUrl = null,
       channels = null // If null, derives from preferences
     } = payload;
-
-    if (!tenantId) {
-      console.warn('CommunicationService: emitEvent called without tenantId');
-      return { success: false, error: 'tenantId is required' };
-    }
 
     // Run dispatch
     const dispatchPromise = this._processEventDispatch({
@@ -84,29 +79,74 @@ class CommunicationService {
     actionUrl,
     channels
   }) {
-    // 1. Fetch Tenant and User info if missing
+    // 1. Verify User & Tenant Active Status (Prevents communication to deleted/deactivated accounts)
     let resolvedEmail = recipientEmail;
     let resolvedPhone = recipientPhone;
     let resolvedUserName = variables.user_name || variables.fullName || 'Member';
     let libraryName = variables.library_name || 'LIBRARICORE';
 
-    if (tenantId && !variables.library_name) {
-      const tRes = await pool.query(`SELECT name FROM tenants WHERE id = $1`, [tenantId]).catch(() => ({ rows: [] }));
-      if (tRes.rows.length) {
-        libraryName = tRes.rows[0].name;
+    if (userId) {
+      const uRes = await pool.query(
+        `SELECT id, email, phone_number, full_name, is_active, account_status, tenant_id FROM users WHERE id = $1`,
+        [userId]
+      ).catch(() => ({ rows: [] }));
+
+      if (uRes.rows.length === 0 || uRes.rows[0].is_active === false || uRes.rows[0].account_status === 'DELETED') {
+        console.log(`[CommunicationService] Suppressed '${eventName}' notification: User ${userId} is inactive or deleted.`);
+        return {
+          in_app: { skipped: true, reason: 'user_inactive_or_deleted' },
+          email: { skipped: true, reason: 'user_inactive_or_deleted' }
+        };
+      }
+
+      // Multi-Tenant Isolation Check: User's tenant must match the dispatch tenant context
+      if (tenantId && uRes.rows[0].tenant_id && uRes.rows[0].tenant_id !== tenantId) {
+        console.warn(`[CommunicationService] Suppressed '${eventName}' notification: Cross-tenant mismatch. User ${userId} belongs to tenant ${uRes.rows[0].tenant_id}, but event requested tenant ${tenantId}.`);
+        return {
+          in_app: { skipped: true, reason: 'cross_tenant_mismatch' },
+          email: { skipped: true, reason: 'cross_tenant_mismatch' }
+        };
+      }
+
+      resolvedEmail = resolvedEmail || uRes.rows[0].email;
+      resolvedPhone = resolvedPhone || uRes.rows[0].phone_number;
+      resolvedUserName = resolvedUserName !== 'Member' ? resolvedUserName : uRes.rows[0].full_name;
+    } else if (resolvedEmail) {
+      const emailCheck = await pool.query(
+        `SELECT id, is_active, account_status, tenant_id FROM users WHERE LOWER(email) = LOWER($1)`,
+        [resolvedEmail.trim()]
+      ).catch(() => ({ rows: [] }));
+
+      if (emailCheck.rows.length > 0) {
+        // If all matching users are inactive or deleted
+        if (emailCheck.rows.every(u => !u.is_active || u.account_status === 'DELETED')) {
+          console.log(`[CommunicationService] Suppressed '${eventName}' notification: Recipient email ${resolvedEmail} belongs exclusively to deactivated accounts.`);
+          return {
+            email: { skipped: true, reason: 'recipient_email_deactivated' }
+          };
+        }
+
+        // If tenantId specified, check if any active user belongs to this tenant
+        if (tenantId && !emailCheck.rows.some(u => u.tenant_id === tenantId && u.is_active)) {
+          console.warn(`[CommunicationService] Suppressed '${eventName}' notification: Recipient email ${resolvedEmail} has no active accounts in tenant ${tenantId}.`);
+          return {
+            email: { skipped: true, reason: 'cross_tenant_mismatch' }
+          };
+        }
       }
     }
 
-    if (userId && (!resolvedEmail || !resolvedPhone)) {
-      const uRes = await pool.query(
-        `SELECT email, phone_number, full_name FROM users WHERE id = $1 AND tenant_id = $2`,
-        [userId, tenantId]
-      ).catch(() => ({ rows: [] }));
-
-      if (uRes.rows.length) {
-        resolvedEmail = resolvedEmail || uRes.rows[0].email;
-        resolvedPhone = resolvedPhone || uRes.rows[0].phone_number;
-        resolvedUserName = resolvedUserName !== 'Member' ? resolvedUserName : uRes.rows[0].full_name;
+    if (tenantId && !variables.library_name) {
+      const tRes = await pool.query(`SELECT name, is_active FROM tenants WHERE id = $1`, [tenantId]).catch(() => ({ rows: [] }));
+      if (tRes.rows.length) {
+        if (tRes.rows[0].is_active === false) {
+          console.log(`[CommunicationService] Suppressed '${eventName}' notification: Tenant ${tenantId} is suspended.`);
+          return {
+            in_app: { skipped: true, reason: 'tenant_suspended' },
+            email: { skipped: true, reason: 'tenant_suspended' }
+          };
+        }
+        libraryName = tRes.rows[0].name;
       }
     }
 
@@ -146,10 +186,12 @@ class CommunicationService {
       whatsapp: { body: 'Hello {{user_name}}! You have an update from {{library_name}}.' }
     };
 
-    const customTemplatesRes = await pool.query(
-      `SELECT channel, subject, template_body FROM communication_templates WHERE tenant_id = $1 AND event_name = $2 AND is_active = true`,
-      [tenantId, eventName]
-    ).catch(() => ({ rows: [] }));
+    const customTemplatesRes = tenantId
+      ? await pool.query(
+          `SELECT channel, subject, template_body FROM communication_templates WHERE tenant_id = $1 AND event_name = $2 AND is_active = true`,
+          [tenantId, eventName]
+        ).catch(() => ({ rows: [] }))
+      : { rows: [] };
 
     const templateMap = { ...defaultTemplate };
     for (const ct of customTemplatesRes.rows) {
@@ -212,7 +254,7 @@ class CommunicationService {
             recipient: resolvedEmail,
             subject,
             body,
-            metadata: { eventName, tenantId, userId }
+            metadata: { eventName, tenantId, userId, variables: mergedVars }
           });
         } else if (ch === 'whatsapp' && resolvedPhone) {
           const tpl = templateMap.whatsapp || { body: 'Notification' };
@@ -320,6 +362,20 @@ class CommunicationService {
       tenantId,
       userId: recipient
     });
+  }
+
+  /**
+   * Live Connection Verification for Providers
+   */
+  async verifyProvider(channel = 'email') {
+    const provider = this.providers[channel];
+    if (!provider) {
+      return { success: false, error: `Unsupported communication channel: ${channel}` };
+    }
+    if (typeof provider.verify === 'function') {
+      return await provider.verify();
+    }
+    return { success: true, ...provider.getStatus() };
   }
 
   /**

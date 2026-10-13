@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   BookOpen, Search, Sparkles, LogIn, UserPlus, Calendar, Megaphone,
@@ -97,7 +97,7 @@ export default function GuestModule({ initialSubdomain = 'demo-basic' }) {
   }, [initialSubdomain]);
 
   // Fetch Catalog Books
-  const fetchCatalog = async (p = 1) => {
+  const fetchCatalog = useCallback(async (p = 1) => {
     try {
       let queryStr = `/public/books?subdomain=${initialSubdomain}&page=${p}&limit=12&sortBy=${selectedSort}`;
       if (catalogSearch) queryStr += `&q=${encodeURIComponent(catalogSearch)}`;
@@ -112,13 +112,13 @@ export default function GuestModule({ initialSubdomain = 'demo-basic' }) {
     } catch (err) {
       console.error('Catalog fetch error:', err);
     }
-  };
+  }, [initialSubdomain, selectedSort, catalogSearch, selectedCategory, selectedAvailability, selectedYear]);
 
   useEffect(() => {
     if (activeTab === 'catalog') {
       fetchCatalog(1);
     }
-  }, [activeTab, catalogSearch, selectedCategory, selectedAvailability, selectedYear, selectedSort]);
+  }, [activeTab, fetchCatalog]);
 
   // Handle Book Selection (Detail View)
   const openBookDetails = async (bookId) => {

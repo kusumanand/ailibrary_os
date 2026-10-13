@@ -101,7 +101,8 @@ export default function LibraricoreLanding() {
               aria-label="Toggle theme"
               className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg sm:rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:text-purple-600 dark:hover:text-cyan-400 hover:border-purple-400/50 transition-all cursor-pointer shadow-xs"
             >
-              {darkMode ? <Sun size={15} /> : <Moon size={15} />}
+              <Sun size={15} className="hidden dark:block text-amber-400" />
+              <Moon size={15} className="block dark:hidden text-slate-700" />
             </button>
 
             <Link

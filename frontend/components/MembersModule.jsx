@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Users,
   UserPlus,
@@ -24,7 +24,7 @@ import {
   ChevronRight,
   X,
   FileText,
-  DollarSign,
+  IndianRupee,
   UserCheck,
   UserX,
   Info,
@@ -46,7 +46,7 @@ import MemberCommunicationSection from './members/MemberCommunicationSection';
 import MemberCommModal from './members/MemberCommModal';
 
 
-export default function MembersModule({ activeTenant }) {
+export default function MembersModule({ activeTenant, searchTerm = '' }) {
   const { activeBranchId } = useBranch();
   const [activeSection, setActiveSection] = useState('directory'); // 'directory' | 'communication'
   const [showCommModal, setShowCommModal] = useState(null);
@@ -66,11 +66,17 @@ export default function MembersModule({ activeTenant }) {
   const [error, setError] = useState('');
 
   // Filters & Search
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(searchTerm || '');
   const [statusFilter, setStatusFilter] = useState('');
   const [planFilter, setPlanFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
   const [quickFilter, setQuickFilter] = useState('all');
+
+  useEffect(() => {
+    if (typeof searchTerm === 'string') {
+      setSearchQuery(searchTerm);
+    }
+  }, [searchTerm]);
 
   // Master Lists for Filters
   const [plans, setPlans] = useState([]);
@@ -103,7 +109,7 @@ export default function MembersModule({ activeTenant }) {
   const [importSummary, setImportSummary] = useState(null);
 
   // Fetch Dashboard Stats & Options
-  const loadOptionsAndStats = async () => {
+  const loadOptionsAndStats = useCallback(async () => {
     try {
       const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
       const [statsData, plansData, branchesData] = await Promise.all([
@@ -123,10 +129,10 @@ export default function MembersModule({ activeTenant }) {
     } catch (err) {
       console.error('Failed loading member options:', err);
     }
-  };
+  }, [activeBranchId]);
 
   // Fetch Member Directory List
-  const loadMembers = async (page = 1) => {
+  const loadMembers = useCallback(async (page = 1) => {
     setIsLoading(true);
     setError('');
     try {
@@ -156,18 +162,18 @@ export default function MembersModule({ activeTenant }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [statusFilter, quickFilter, branchFilter, activeBranchId, pagination.limit, searchQuery, planFilter]);
 
   useEffect(() => {
     loadOptionsAndStats();
-  }, [activeBranchId]);
+  }, [loadOptionsAndStats]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       loadMembers(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery, statusFilter, planFilter, branchFilter, quickFilter, activeBranchId]);
+  }, [loadMembers]);
 
   // Handle Fetch Member Single Profile
   const handleOpenProfile = async (memberId) => {

@@ -48,33 +48,13 @@ export default function PricingAndTestimonials() {
 
         {/* ================= TOP ROW: WHAT LIBRARIES ARE SAYING ================= */}
         <div>
-          <div className="flex items-center justify-between mb-6 sm:mb-8">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/10 dark:bg-[#0e122b]/90 border border-purple-500/25 dark:border-purple-500/40 text-purple-700 dark:text-purple-300 text-[11px] font-semibold tracking-wide mb-3 sm:mb-4 shadow-sm backdrop-blur-md">
-                <Sparkles size={13} /> Testimonials
-              </div>
-              <h3 className="text-xl sm:text-3xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.2]">
-                What Libraries <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">Are Saying.</span>
-              </h3>
+          <div className="mb-6 sm:mb-8">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/10 dark:bg-[#0e122b]/90 border border-purple-500/25 dark:border-purple-500/40 text-purple-700 dark:text-purple-300 text-[11px] font-semibold tracking-wide mb-3 sm:mb-4 shadow-sm backdrop-blur-md">
+              <Sparkles size={13} /> Testimonials
             </div>
-
-            {/* Slider controls */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={prevTesti}
-                aria-label="Previous Testimonial"
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/90 text-slate-700 dark:text-white flex items-center justify-center hover:border-purple-400 hover:text-purple-600 dark:hover:text-cyan-400 transition-colors cursor-pointer shadow-sm"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button
-                onClick={nextTesti}
-                aria-label="Next Testimonial"
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/90 text-slate-700 dark:text-white flex items-center justify-center hover:border-purple-400 hover:text-purple-600 dark:hover:text-cyan-400 transition-colors cursor-pointer shadow-sm"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <h3 className="text-xl sm:text-3xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.2]">
+              What Libraries <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">Are Saying.</span>
+            </h3>
           </div>
 
           {/* Testimonial Banner with High Contrast Aesthetic */}
@@ -100,6 +80,24 @@ export default function PricingAndTestimonials() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Slider controls under testimonial */}
+          <div className="flex items-center justify-center gap-2.5 mt-4 sm:mt-6">
+            <button
+              onClick={prevTesti}
+              aria-label="Previous Testimonial"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/90 text-slate-700 dark:text-white flex items-center justify-center hover:border-purple-400 hover:text-purple-600 dark:hover:text-cyan-400 transition-colors cursor-pointer shadow-sm"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              onClick={nextTesti}
+              aria-label="Next Testimonial"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/90 text-slate-700 dark:text-white flex items-center justify-center hover:border-purple-400 hover:text-purple-600 dark:hover:text-cyan-400 transition-colors cursor-pointer shadow-sm"
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
         </div>
 

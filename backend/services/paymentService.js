@@ -287,7 +287,9 @@ class PaymentService {
         variables: {
           user_name: payment.full_name,
           plan_name: payment.plan_name,
-          card_number: `MEM-${payment.user_id.slice(0, 6)}`
+          card_number: `MEM-${payment.user_id.slice(0, 6)}`,
+          expiry_date: expiryDate.toISOString().split('T')[0],
+          login_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login`
         }
       });
 

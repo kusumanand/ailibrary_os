@@ -179,7 +179,7 @@ async function seed() {
         await client.query(
           `INSERT INTO membership_plans (tenant_id, name, max_books_allowed, max_borrow_days, fine_per_day, monthly_fee)
            VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT DO NOTHING`,
+           ON CONFLICT (tenant_id, name) DO NOTHING`,
           [tenantId, p.name, p.maxBooks, p.maxDays, p.fine, p.fee]
         );
       }

@@ -6,13 +6,22 @@ const authService = require('./auth.service');
  */
 class AuthController {
   async login(req, res) {
-    const { email, password } = req.body;
+    const { email, password, tenantId, subdomain } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
+    const resolvedTenantId = tenantId || req.headers['x-tenant-id'] || null;
+    const resolvedSubdomain = subdomain || req.headers['x-subdomain'] || null;
+
     try {
-      const result = await authService.login({ email, password, ipAddress: req.ip });
+      const result = await authService.login({
+        email,
+        password,
+        tenantId: resolvedTenantId,
+        subdomain: resolvedSubdomain,
+        ipAddress: req.ip
+      });
       if (result.error) {
         return res.status(result.status || 400).json(result);
       }
@@ -158,17 +167,23 @@ class AuthController {
   }
 
   async forgotPassword(req, res) {
-    const { email } = req.body || {};
+    const { email, tenantId, subdomain } = req.body || {};
     if (!email || typeof email !== 'string') {
       return res.status(400).json({ error: 'Email is required' });
     }
 
+    const resolvedTenantId = tenantId || req.headers['x-tenant-id'] || null;
+    const resolvedSubdomain = subdomain || req.headers['x-subdomain'] || null;
+
     try {
-      const result = await authService.forgotPassword(email, req.ip);
+      const result = await authService.forgotPassword(email, req.ip, resolvedTenantId, resolvedSubdomain);
+      if (result.error) {
+        return res.status(result.status || 400).json(result);
+      }
       res.json(result);
     } catch (err) {
-      console.error('Forgot password error:', err);
-      res.status(500).json({ error: 'Internal server error processing password reset request' });
+      console.error('Forgot password error:', err.message || err);
+      res.status(err.status || 500).json({ error: err.message || 'Internal server error processing password reset request' });
     }
   }
 

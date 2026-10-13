@@ -445,6 +445,41 @@ async function runHardenedDigitalSuite() {
       exportRes.status === 200 && typeof exportRes.body === 'string' && exportRes.body.includes('Title')
     );
 
+    // 21. Update / Edit Digital Publication & DRM Settings
+    const updateRes = await request(
+      'PUT',
+      `/digital/books/${digitalBookId}`,
+      {
+        title: 'Updated AI Engineering Handbook',
+        author: 'Dr. Jane Smith & Team',
+        maxSeats: 8,
+        category: 'Computer Science & IT'
+      },
+      adminToken
+    );
+    assert(
+      'Test 21: Update Digital Publication & DRM Settings',
+      updateRes.status === 200 && updateRes.body?.title === 'Updated AI Engineering Handbook' && updateRes.body?.maxSeats === 8
+    );
+
+    // 22. Delete Digital Publication Asset
+    const deleteRes = await request(
+      'DELETE',
+      `/digital/books/${digitalBookId}`,
+      null,
+      adminToken
+    );
+    assert(
+      'Test 22: Delete Digital Publication Asset',
+      deleteRes.status === 200 && deleteRes.body?.id === digitalBookId
+    );
+
+    const checkDeletedRes = await request('GET', `/digital/books/${digitalBookId}/download`, null, adminToken);
+    assert(
+      'Test 23: Verify Deleted Publication Inaccessible (404 Not Found)',
+      checkDeletedRes.status === 404
+    );
+
   } catch (err) {
     console.error('Test Suite Exception:', err);
   } finally {

@@ -319,7 +319,7 @@ export default function BookCreateModal({
 
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Price ($)
+                    Price (₹)
                   </label>
                   <input
                     type="number"

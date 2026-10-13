@@ -4,7 +4,9 @@
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const pool = require('../db/pool');
 
-const API_BASE = process.env.API_BASE_URL || 'http://localhost:5000';
+function getApiBase() {
+  return process.env.API_BASE_URL || 'http://127.0.0.1:5000';
+}
 
 const colors = {
   reset: '\x1b[0m',
@@ -17,8 +19,8 @@ const colors = {
   cyan: '\x1b[36m'
 };
 
-async function apiRequest(endpoint, options = {}) {
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint}`;
+async function apiRequest(endpoint, options = {}, retries = 3) {
+  const url = endpoint.startsWith('http') ? endpoint : `${getApiBase()}${endpoint}`;
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {})
@@ -30,28 +32,37 @@ async function apiRequest(endpoint, options = {}) {
     body: options.body ? (typeof options.body === 'string' ? options.body : JSON.stringify(options.body)) : undefined
   };
 
-  try {
-    const res = await fetch(url, config);
-    let data;
-    const text = await res.text();
+  for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      data = text ? JSON.parse(text) : {};
-    } catch {
-      data = text;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const res = await fetch(url, { ...config, signal: controller.signal });
+      clearTimeout(timeoutId);
+      let data;
+      const text = await res.text();
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = text;
+      }
+      return {
+        status: res.status,
+        headers: Object.fromEntries(res.headers.entries()),
+        body: data,
+        rawText: text
+      };
+    } catch (err) {
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        continue;
+      }
+      return {
+        status: 0,
+        headers: {},
+        body: null,
+        error: err.message
+      };
     }
-    return {
-      status: res.status,
-      headers: Object.fromEntries(res.headers.entries()),
-      body: data,
-      rawText: text
-    };
-  } catch (err) {
-    return {
-      status: 0,
-      headers: {},
-      body: null,
-      error: err.message
-    };
   }
 }
 

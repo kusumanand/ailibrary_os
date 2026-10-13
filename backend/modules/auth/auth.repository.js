@@ -5,18 +5,51 @@ const pool = require('../../db/pool');
  * Single Responsibility: Database queries and transactions for authentication.
  */
 class AuthRepository {
-  async findUserForLogin(email) {
-    const result = await pool.query(
-      `SELECT u.id, u.tenant_id, u.branch_id, u.email, u.password_hash, u.full_name, u.role, u.is_active, u.account_status,
-              t.subscription_tier, t.name AS tenant_name, t.subdomain
+  async findUsersForLogin(email, tenantId = null, subdomain = null) {
+    let query = `
+      SELECT u.id, u.tenant_id, u.branch_id, u.email, u.password_hash, u.full_name, u.role, u.is_active, u.account_status,
+             br.name AS branch_name, br.code AS branch_code,
+             t.subscription_tier, t.name AS tenant_name, t.subdomain
        FROM users u
        LEFT JOIN tenants t ON t.id = u.tenant_id
-       WHERE u.email = $1 AND (u.tenant_id IS NULL OR t.is_active = true)
-       ORDER BY u.is_active DESC, u.created_at ASC
-       LIMIT 1`,
-      [email]
-    );
-    return result.rows[0] || null;
+       LEFT JOIN branches br ON br.id = u.branch_id
+       WHERE LOWER(u.email) = LOWER($1) AND (u.tenant_id IS NULL OR t.is_active = true)
+    `;
+    const params = [email.trim()];
+    let pCount = 1;
+
+    if (tenantId) {
+      pCount++;
+      query += ` AND u.tenant_id = $${pCount}`;
+      params.push(tenantId);
+    } else if (subdomain) {
+      pCount++;
+      query += ` AND (t.subdomain = $${pCount} OR t.name ILIKE $${pCount})`;
+      params.push(subdomain.toLowerCase().trim());
+    }
+
+    query += `
+      ORDER BY 
+        CASE u.role
+          WHEN 'super_admin' THEN 1
+          WHEN 'tenant_admin' THEN 2
+          WHEN 'librarian' THEN 3
+          WHEN 'assistant_librarian' THEN 4
+          WHEN 'member' THEN 5
+          WHEN 'guest' THEN 6
+          ELSE 7
+        END,
+        u.is_active DESC,
+        u.created_at DESC
+    `;
+
+    const result = await pool.query(query, params);
+    return result.rows;
+  }
+
+  async findUserForLogin(email) {
+    const users = await this.findUsersForLogin(email);
+    return users[0] || null;
   }
 
   async createTenantWithBranchAndAdmin({ orgName, cleanSubdomain, tier, maxBranches, adminName, adminEmail, passwordHash }) {
@@ -76,9 +109,11 @@ class AuthRepository {
   async findActiveUserById(userId) {
     const result = await pool.query(
       `SELECT u.id, u.tenant_id, u.branch_id, u.email, u.password_hash, u.full_name, u.role,
+              br.name AS branch_name, br.code AS branch_code,
               t.subscription_tier, t.name AS tenant_name, t.subdomain
        FROM users u
        LEFT JOIN tenants t ON t.id = u.tenant_id
+       LEFT JOIN branches br ON br.id = u.branch_id
        WHERE u.id = $1 AND u.is_active = true AND (u.tenant_id IS NULL OR t.is_active = true)`,
       [userId]
     );
@@ -102,12 +137,48 @@ class AuthRepository {
     return fallbackTenant.rows[0]?.id || null;
   }
 
+  async findActiveUsersForForgotPassword(email, tenantId = null, subdomain = null) {
+    let query = `
+      SELECT u.id, u.tenant_id, u.branch_id, u.email, u.full_name, u.role, u.is_active,
+             t.name AS tenant_name, t.subdomain
+      FROM users u
+      LEFT JOIN tenants t ON t.id = u.tenant_id
+      WHERE LOWER(u.email) = LOWER($1) AND u.is_active = true AND (u.tenant_id IS NULL OR t.is_active = true)
+    `;
+    const params = [email.trim()];
+    let pCount = 1;
+
+    if (tenantId) {
+      pCount++;
+      query += ` AND u.tenant_id = $${pCount}`;
+      params.push(tenantId);
+    } else if (subdomain) {
+      pCount++;
+      query += ` AND (t.subdomain = $${pCount} OR t.name ILIKE $${pCount})`;
+      params.push(subdomain.toLowerCase().trim());
+    }
+
+    query += `
+      ORDER BY 
+        CASE u.role
+          WHEN 'super_admin' THEN 1
+          WHEN 'tenant_admin' THEN 2
+          WHEN 'librarian' THEN 3
+          WHEN 'assistant_librarian' THEN 4
+          WHEN 'member' THEN 5
+          WHEN 'guest' THEN 6
+          ELSE 7
+        END,
+        u.created_at DESC
+    `;
+
+    const result = await pool.query(query, params);
+    return result.rows;
+  }
+
   async findActiveUserByEmail(email) {
-    const res = await pool.query(
-      `SELECT id, tenant_id, email, full_name FROM users WHERE email = $1 AND is_active = true LIMIT 1`,
-      [email]
-    );
-    return res.rows[0] || null;
+    const users = await this.findActiveUsersForForgotPassword(email);
+    return users[0] || null;
   }
 
   async createPasswordResetToken(userId, tokenHash, expiresAt) {
@@ -163,9 +234,11 @@ class AuthRepository {
   async findUserById(userId) {
     const result = await pool.query(
       `SELECT u.id, u.tenant_id, u.branch_id, u.email, u.full_name, u.role, u.is_active, u.account_status,
+              br.name AS branch_name, br.code AS branch_code,
               t.subscription_tier, t.name AS tenant_name, t.subdomain
        FROM users u
        LEFT JOIN tenants t ON t.id = u.tenant_id
+       LEFT JOIN branches br ON br.id = u.branch_id
        WHERE u.id = $1`,
       [userId]
     );

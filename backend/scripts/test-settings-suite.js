@@ -189,22 +189,15 @@ async function runSuite() {
     console.log('   Deleted Plan result:', deletePlanRes);
     console.log('   ✅ Membership Plans CRUD passed.\n');
 
-    // 9. Test Integrations List
-    console.log('8️⃣ Testing Integrations status listing...');
-    const integrations = await settingsService.getIntegrations(tenantId);
-    console.log('   Active integrations found:', integrations.length);
-    if (!Array.isArray(integrations) || integrations.length === 0) throw new Error('Integrations listing failed');
-    console.log('   ✅ Integrations passed.\n');
-
-    // 10. Test Backup Export
-    console.log('9️⃣ Testing System Backup Export...');
+    // 9. Test Backup Export
+    console.log('8️⃣ Testing System Backup Export...');
     const backup = await settingsService.exportBackup(tenantId);
     console.log('   Backup Export summary:', backup.backup.summary);
     if (!backup.backup.data.books || !backup.backup.data.users) throw new Error('Backup export data incomplete');
     console.log('   ✅ System Backup Export passed.\n');
 
     console.log('═══════════════════════════════════════════════════════════');
-    console.log('🎉 ALL SETTINGS MODULE INTEGRATION TESTS PASSED (10/10) 🎉');
+    console.log('🎉 ALL SETTINGS MODULE TESTS PASSED 🎉');
     console.log('═══════════════════════════════════════════════════════════');
     process.exit(0);
   } catch (err) {

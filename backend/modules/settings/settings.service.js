@@ -7,27 +7,6 @@ const { logAction } = require('../../utils/audit');
  * Single Responsibility: Business logic for library policies, membership tiers, holiday schedules, security settings, and backup exports.
  */
 class SettingsService {
-  async getDashboard(tenantId) {
-    const { settings: s, branchCount, planCount } = await settingsRepository.getDashboardData(tenantId);
-    return {
-      libraryName: s.library_name || 'LIBRARICORE',
-      code: s.code || 'LIB-001',
-      timezone: s.timezone || 'Asia/Kolkata',
-      currency: s.currency || 'INR',
-      loanPeriodDays: s.default_loan_period_days || 14,
-      gracePeriodDays: s.fine_grace_period_days ?? 2,
-      maxRenewals: s.max_renewals ?? 2,
-      maxBooksPerMember: s.max_books_per_member ?? 5,
-      activeBranches: branchCount,
-      membershipPlans: planCount,
-      emailNotifications: Boolean(s.email_notifications_enabled ?? true),
-      smsNotifications: Boolean(s.sms_notifications_enabled ?? false),
-      whatsappNotifications: Boolean(s.whatsapp_notifications_enabled ?? false),
-      aiEnabled: Boolean(s.ai_enabled ?? true),
-      drmEnabled: Boolean(s.drm_enabled ?? true)
-    };
-  }
-
   async getSettings(tenantId) {
     return settingsRepository.getSettings(tenantId);
   }
@@ -52,18 +31,6 @@ class SettingsService {
 
   async updateSecuritySettings(tenantId, userId, data, ip) {
     return auditService.updateSettings(tenantId, userId, data, ip);
-  }
-
-  async getIntegrations(tenantId) {
-    const s = await settingsRepository.getIntegrationStatuses(tenantId);
-    return [
-      { id: 'email', name: 'SMTP Email Gateway', category: 'Notifications', status: s.email_notifications_enabled ? 'Connected' : 'Disabled', icon: 'Mail', configType: 'smtp' },
-      { id: 'sms', name: 'Twilio SMS Gateway', category: 'Notifications', status: s.sms_notifications_enabled ? 'Connected' : 'Disabled', icon: 'MessageSquare', configType: 'twilio' },
-      { id: 'whatsapp', name: 'WhatsApp Business API', category: 'Notifications', status: s.whatsapp_notifications_enabled ? 'Connected' : 'Disabled', icon: 'MessageSquare', configType: 'whatsapp' },
-      { id: 'payment', name: 'Stripe / Razorpay Payments', category: 'Finance', status: 'Connected', icon: 'CreditCard', configType: 'payment' },
-      { id: 'ai', name: 'AI Intelligence Engine', category: 'Automation', status: s.ai_enabled ? 'Connected' : 'Disabled', icon: 'Sparkles', configType: 'ai' },
-      { id: 'drm', name: 'DRM License Verification Engine', category: 'Security', status: s.drm_enabled ? 'Connected' : 'Disabled', icon: 'ShieldCheck', configType: 'drm' }
-    ];
   }
 
   async addHoliday(tenantId, holidayData) {

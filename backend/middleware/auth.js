@@ -76,7 +76,7 @@ function authenticateToken(req, res, next) {
   });
 }
 
-function enforceTenantIsolation(req, res, next) {
+async function enforceTenantIsolation(req, res, next) {
   const headerTenant = req.headers?.['x-tenant-id'];
   const rawBranch = req.headers?.['x-branch-id'] || req.query?.branchId || (req.body && req.body.branchId);
   const parsedBranch = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined' && rawBranch !== 'null') ? rawBranch : null;
@@ -84,15 +84,31 @@ function enforceTenantIsolation(req, res, next) {
   const userRole = req.user?.role;
   const isSuperAdmin = userRole === 'super_admin';
   const isBranchScopedStaff = ['librarian', 'assistant_librarian'].includes(userRole);
+  const isMember = userRole === 'member';
+  const isBranchScoped = isBranchScopedStaff || isMember;
 
-  // Librarian & Assistant Librarian branch lockdown
-  if (isBranchScopedStaff) {
-    const assignedBranchId = req.user?.branchId || req.user?.branch_id || null;
-    if (parsedBranch && assignedBranchId && parsedBranch !== assignedBranchId) {
-      return res.status(403).json({
-        code: 'FORBIDDEN_BRANCH_ACCESS',
-        error: 'You do not have permission to access branches other than your assigned branch.'
-      });
+  // Member, Librarian & Assistant Librarian branch lockdown
+  if (isBranchScoped) {
+    let assignedBranchId = req.user?.branchId || req.user?.branch_id || null;
+    if (!assignedBranchId && (req.user?.userId || req.user?.id)) {
+      try {
+        const userRes = await pool.query('SELECT branch_id FROM users WHERE id = $1', [req.user.userId || req.user.id]);
+        if (userRes.rows.length > 0 && userRes.rows[0].branch_id) {
+          assignedBranchId = userRes.rows[0].branch_id;
+          if (req.user) req.user.branchId = assignedBranchId;
+        }
+      } catch (err) {
+        console.error('Error resolving user branchId in enforceTenantIsolation:', err);
+      }
+    }
+
+    if (rawBranch && rawBranch !== 'undefined' && rawBranch !== 'null') {
+      if (assignedBranchId && rawBranch !== assignedBranchId) {
+        return res.status(403).json({
+          code: 'FORBIDDEN_BRANCH_ACCESS',
+          error: 'You do not have permission to access branches other than your assigned branch.'
+        });
+      }
     }
     req.branchId = assignedBranchId;
   } else {
@@ -112,6 +128,29 @@ function enforceTenantIsolation(req, res, next) {
       return res.status(403).json({ error: 'You do not have permission to access another library\'s data.' });
     }
     req.tenantId = userTenantId;
+
+    if (req.branchId) {
+      const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(req.branchId);
+      if (!isUuid) {
+        req.branchId = null;
+      } else {
+        try {
+          const branchCheck = await pool.query(
+            'SELECT id FROM branches WHERE id = $1 AND tenant_id = $2',
+            [req.branchId, userTenantId]
+          );
+          if (branchCheck.rows.length === 0) {
+            return res.status(403).json({
+              code: 'FORBIDDEN_BRANCH_ACCESS',
+              error: 'The requested branch does not exist or does not belong to your organization.'
+            });
+          }
+        } catch (dbErr) {
+          console.error('Branch verification error:', dbErr);
+        }
+      }
+    }
+
     return next();
   }
 

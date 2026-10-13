@@ -1,248 +1,373 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  Building2, 
-  Search, 
-  Plus, 
-  Filter, 
-  Edit3, 
-  Power, 
-  ShieldAlert, 
-  CheckCircle2, 
-  ExternalLink,
-  Layers,
-  Globe
+'use client';
+import React, { useState } from 'react';
+import {
+  Building2,
+  Plus,
+  PauseCircle,
+  PlayCircle,
+  Users,
+  BookOpen,
+  GitBranch,
+  X,
+  Search,
+  Pencil,
+  Eye,
+  KeyRound,
+  Trash2,
+  CheckCircle2
 } from 'lucide-react';
-import Badge from '../ui/Badge';
-import CreateTenantModal from './CreateTenantModal';
-import EditTenantPlanModal from './EditTenantPlanModal';
+import { api } from '../../lib/api';
+import TenantDetailsModal from './TenantDetailsModal';
+import DeleteTenantModal from './DeleteTenantModal';
 
-export default function TenantManagement({
-  tenants = [],
-  onRefresh,
-  onCreateTenant,
-  onUpdatePlan,
-  onSuspendTenant,
-  onActivateTenant,
-  isActionLoading,
-}) {
+const TIERS = [
+  { value: 'basic', label: 'Basic' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'premium', label: 'Premium' }
+];
+
+export default function TenantManagement({ tenants = [], refetchTenants }) {
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingPlanTenant, setEditingPlanTenant] = useState(null);
+  const [newPlanTier, setNewPlanTier] = useState('basic');
+
+  // Modals for details inspection & deletion
+  const [selectedTenantForDetails, setSelectedTenantForDetails] = useState(null);
+  const [deletingTenant, setDeletingTenant] = useState(null);
+  const [successToast, setSuccessToast] = useState('');
+
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [planFilter, setPlanFilter] = useState('all');
+  const [tierFilter, setTierFilter] = useState('all');
+  const [actionError, setActionError] = useState('');
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editingTenant, setEditingTenant] = useState(null);
+  const [orgName, setOrgName] = useState('');
+  const [subdomain, setSubdomain] = useState('');
+  const [adminName, setAdminName] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPhone, setAdminPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [tier, setTier] = useState('basic');
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
-  const filteredTenants = useMemo(() => {
-    return tenants.filter((t) => {
-      const matchesSearch =
-        (t.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (t.subdomain || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (t.id || '').toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredTenants = tenants.filter(t => {
+    const matchSearch = (t.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                        (t.subdomain || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchStatus = statusFilter === 'all' ? true : statusFilter === 'active' ? t.isActive : !t.isActive;
+    const matchTier = tierFilter === 'all' ? true : t.tier === tierFilter;
+    return matchSearch && matchStatus && matchTier;
+  });
 
-      const matchesStatus =
-        statusFilter === 'all'
-          ? true
-          : statusFilter === 'active'
-          ? t.isActive
-          : !t.isActive;
-
-      const matchesPlan =
-        planFilter === 'all' ? true : (t.planTier || '').toLowerCase() === planFilter.toLowerCase();
-
-      return matchesSearch && matchesStatus && matchesPlan;
-    });
-  }, [tenants, searchTerm, statusFilter, planFilter]);
-
-  const handleCreateSubmit = async (formData) => {
-    await onCreateTenant(formData);
-    setIsCreateOpen(false);
+  const handleCreateTenant = async (e) => {
+    e.preventDefault();
+    setSaveError('');
+    setIsSaving(true);
+    try {
+      await api.post('/platform/tenants', { orgName, subdomain, adminName, adminEmail, adminPhone, phone: adminPhone, password, tier });
+      await refetchTenants();
+      setShowAddModal(false);
+      setOrgName('');
+      setSubdomain('');
+      setAdminName('');
+      setAdminEmail('');
+      setAdminPhone('');
+      setPassword('');
+      setTier('basic');
+    } catch (err) {
+      setSaveError(err.message || 'Failed to create tenant');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handlePlanSubmit = async (tenantId, planTier) => {
-    await onUpdatePlan(tenantId, planTier);
-    setEditingTenant(null);
+  const handleToggleSuspend = async (tenant) => {
+    setActionError('');
+    const action = tenant.isActive ? 'suspend' : 'activate';
+    if (!window.confirm(`${action === 'suspend' ? 'Suspend' : 'Activate'} "${tenant.name}"?`)) return;
+    try {
+      await api.patch(`/platform/tenants/${tenant.id}/${action}`, {});
+      await refetchTenants();
+    } catch (err) {
+      setActionError(err.message || `Failed to ${action} tenant`);
+    }
+  };
+
+  const handleUpdatePlan = async (e) => {
+    e.preventDefault();
+    if (!editingPlanTenant) return;
+    setActionError('');
+    setIsSaving(true);
+    try {
+      await api.put(`/platform/tenants/${editingPlanTenant.id}/plan`, { tier: newPlanTier });
+      await refetchTenants();
+      setEditingPlanTenant(null);
+    } catch (err) {
+      setActionError(err.message || 'Failed to update tenant subscription plan');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 min-w-0">
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-indigo-400" />
-            Tenant Organizations & Libraries
-          </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Provision, monitor, and configure isolated university and institutional tenants.
+          <h2 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Tenant Governance</h2>
+          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
+            Global SaaS Organization Provisioning, Plan Upgrades & Cluster Isolation
           </p>
         </div>
-
-        <button
-          onClick={() => setIsCreateOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition-all self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          Provision New Tenant
+        <button className="btn btn-primary text-xs rounded-xl" onClick={() => { setSaveError(''); setShowAddModal(true); }}>
+          <Plus size={15} /> Provision New Tenant
         </button>
       </div>
 
-      {/* Filters & Search Toolbar */}
-      <div className="glass-panel rounded-2xl p-4 border border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-slate-500" />
+      {actionError && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError('')}><X size={14} /></button>
+        </div>
+      )}
+
+      {successToast && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400 flex items-center justify-between animate-fadeIn">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={15} />
+            <span>{successToast}</span>
+          </div>
+          <button onClick={() => setSuccessToast('')}><X size={14} /></button>
+        </div>
+      )}
+
+      {/* Filter Controls */}
+      <div className="glass-card p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
+        <div className="relative w-full md:w-80">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
-            type="text"
-            placeholder="Search by tenant name, subdomain, or ID..."
+            className="input-field pl-9 py-2 text-xs"
+            placeholder="Search tenant name or subdomain..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900/80 border border-slate-750 text-white text-sm focus:outline-none focus:border-indigo-500 transition-colors placeholder:text-slate-500"
           />
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-750 px-3 py-1.5 rounded-xl">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-300 focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Status</option>
-              <option value="active">Active Only</option>
-              <option value="suspended">Suspended Only</option>
-            </select>
-          </div>
+        <div className="flex flex-wrap gap-2 w-full md:w-auto">
+          <select className="input-field py-2 text-xs w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="all">All Statuses</option>
+            <option value="active">Active Only</option>
+            <option value="suspended">Suspended Only</option>
+          </select>
 
-          <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-750 px-3 py-1.5 rounded-xl">
-            <Layers className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={planFilter}
-              onChange={(e) => setPlanFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-300 focus:outline-none cursor-pointer capitalize"
-            >
-              <option value="all">All Plans</option>
-              <option value="free">Free</option>
-              <option value="basic">Basic</option>
-              <option value="standard">Standard</option>
-              <option value="premium">Premium</option>
-              <option value="enterprise">Enterprise</option>
-            </select>
-          </div>
+          <select className="input-field py-2 text-xs w-auto" value={tierFilter} onChange={(e) => setTierFilter(e.target.value)}>
+            <option value="all">All Plans</option>
+            <option value="basic">Basic Plan</option>
+            <option value="standard">Standard Plan</option>
+            <option value="premium">Premium Plan</option>
+          </select>
         </div>
       </div>
 
-      {/* Tenants Table */}
-      <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-300">
-            <thead className="bg-slate-950/80 text-xs uppercase font-semibold text-slate-400 border-b border-slate-800">
-              <tr>
-                <th className="px-5 py-3.5">Organization</th>
-                <th className="px-4 py-3.5">Subdomain & Routing</th>
-                <th className="px-4 py-3.5">Plan Tier</th>
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-4 py-3.5">Created Date</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/60">
-              {filteredTenants.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-slate-500 text-xs">
-                    No tenants matching the search and filter criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredTenants.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-900/40 transition-colors">
-                    <td className="px-5 py-4 font-medium text-white">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center font-bold text-indigo-400 text-xs">
-                          {t.name?.charAt(0) || 'T'}
-                        </div>
-                        <div>
-                          <div className="font-semibold">{t.name}</div>
-                          <div className="text-[11px] text-slate-500 font-mono">ID: {t.id}</div>
-                        </div>
-                      </div>
-                    </td>
+      {/* Grid of Tenant Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {filteredTenants.length === 0 ? (
+          <div className="col-span-full glass-card p-12 text-center text-xs text-slate-400">
+            No matching tenants found in platform index.
+          </div>
+        ) : (
+          filteredTenants.map((tenant) => (
+            <div key={tenant.id} className="glass-card p-6 flex flex-col justify-between hover:border-indigo-500/40 transition-all duration-200">
+              <div>
+                <div className="flex justify-between items-start mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0">
+                      <Building2 size={20} />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug truncate">{tenant.name}</h3>
+                      <span className="font-mono text-xs text-indigo-600 dark:text-cyan-400 block truncate">{tenant.subdomain}.libraricore.com</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <button
+                      onClick={() => { setEditingPlanTenant(tenant); setNewPlanTier(tenant.tier); }}
+                      className="badge badge-premium text-[10px] capitalize hover:opacity-80 transition cursor-pointer flex items-center gap-1"
+                      title="Click to upgrade/downgrade subscription tier"
+                    >
+                      {tenant.tier} <Pencil size={10} />
+                    </button>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${tenant.isActive ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10' : 'text-rose-500 bg-rose-500/10'}`}>
+                      {tenant.isActive ? 'Active' : 'Suspended'}
+                    </span>
+                  </div>
+                </div>
 
-                    <td className="px-4 py-4 font-mono text-xs text-slate-300">
-                      <div className="flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5 text-slate-500" />
-                        <span>{t.subdomain}</span>
-                        <span className="text-slate-600">.libraricore.io</span>
-                      </div>
-                    </td>
+                <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-white/[0.03] p-3 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 mb-5">
+                  <div className="flex items-center gap-1.5"><Users size={14} className="text-cyan-500 shrink-0" /> {tenant.userCount} Users</div>
+                  <div className="flex items-center gap-1.5"><BookOpen size={14} className="text-indigo-500 shrink-0" /> {tenant.bookCount} Books</div>
+                  <div className="flex items-center gap-1.5"><GitBranch size={14} className="text-emerald-500 shrink-0" /> {tenant.branchCount}/{tenant.maxBranches}</div>
+                </div>
+              </div>
 
-                    <td className="px-4 py-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold uppercase font-mono bg-slate-800 text-indigo-300 border border-indigo-500/20">
-                        {t.planTier || 'standard'}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-4">
-                      <Badge variant={t.isActive ? 'emerald' : 'rose'} size="sm">
-                        {t.isActive ? 'Active' : 'Suspended'}
-                      </Badge>
-                    </td>
-
-                    <td className="px-4 py-4 text-xs text-slate-400">
-                      {t.createdAt ? new Date(t.createdAt).toLocaleDateString() : 'N/A'}
-                    </td>
-
-                    <td className="px-5 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => setEditingTenant(t)}
-                          className="p-1.5 text-slate-400 hover:text-indigo-400 hover:bg-slate-800 rounded-lg transition-colors"
-                          title="Change subscription plan"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-
-                        {t.isActive ? (
-                          <button
-                            onClick={() => onSuspendTenant(t.id)}
-                            disabled={isActionLoading}
-                            className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
-                            title="Suspend Tenant"
-                          >
-                            <Power className="w-4 h-4" />
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => onActivateTenant(t.id)}
-                            disabled={isActionLoading}
-                            className="p-1.5 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors"
-                            title="Activate Tenant"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              <div className="flex items-center gap-2 pt-3 border-t border-slate-200 dark:border-white/5">
+                <button
+                  className="btn btn-secondary text-xs flex-1 justify-center py-2.5 rounded-xl flex items-center gap-1.5 text-indigo-600 dark:text-cyan-400 font-semibold cursor-pointer"
+                  onClick={() => setSelectedTenantForDetails(tenant.id)}
+                  title="View all information, admin credentials, users, and reset password"
+                >
+                  <Eye size={14} /> Details & Logins
+                </button>
+                <button
+                  className={`btn text-xs flex-1 justify-center py-2.5 rounded-xl cursor-pointer ${tenant.isActive ? 'btn-secondary text-amber-500 hover:bg-amber-500/10' : 'btn-emerald'}`}
+                  onClick={() => handleToggleSuspend(tenant)}
+                >
+                  {tenant.isActive ? (
+                    <><PauseCircle size={14} /> Suspend</>
+                  ) : (
+                    <><PlayCircle size={14} /> Activate</>
+                  )}
+                </button>
+                <button
+                  className="btn btn-secondary text-xs py-2.5 px-3 rounded-xl text-rose-500 hover:bg-rose-500/15 hover:border-rose-500/30 cursor-pointer shrink-0"
+                  onClick={() => setDeletingTenant(tenant)}
+                  title={`Delete ${tenant.name} workspace permanently`}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
-      <CreateTenantModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onSubmit={handleCreateSubmit}
-        isSubmitting={isActionLoading}
-      />
+      {/* Provision Tenant Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <form className="glass-card w-[460px] max-w-full max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl space-y-4" onSubmit={handleCreateTenant}>
+            <div className="flex justify-between items-center">
+              <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">Provision Tenant Workspace</h3>
+              <button type="button" className="btn btn-secondary text-xs p-1.5 rounded-lg shrink-0" onClick={() => setShowAddModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
 
-      <EditTenantPlanModal
-        isOpen={Boolean(editingTenant)}
-        onClose={() => setEditingTenant(null)}
-        tenant={editingTenant}
-        onSubmit={handlePlanSubmit}
-        isSubmitting={isActionLoading}
-      />
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Organization Name</label>
+              <input className="input-field" value={orgName} onChange={(e) => setOrgName(e.target.value)} required />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Subdomain</label>
+              <input className="input-field font-mono" value={subdomain} onChange={(e) => setSubdomain(e.target.value.toLowerCase())} required />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Admin Full Name</label>
+              <input className="input-field" value={adminName} onChange={(e) => setAdminName(e.target.value)} required />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Admin Email</label>
+              <input type="email" className="input-field" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
+              <input type="tel" className="input-field" placeholder="+1 (555) 000-0000" value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Temporary Password</label>
+              <input type="password" className="input-field" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Subscription Plan Tier</label>
+              <select className="input-field" value={tier} onChange={(e) => setTier(e.target.value)}>
+                {TIERS.map((t) => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </select>
+            </div>
+
+            {saveError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
+                {saveError}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className="btn btn-secondary text-xs rounded-xl" onClick={() => setShowAddModal(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary text-xs rounded-xl" disabled={isSaving}>
+                {isSaving ? 'Provisioning...' : 'Provision Tenant'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Change Subscription Plan Modal */}
+      {editingPlanTenant && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <form className="glass-card w-[400px] max-w-full max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/10 shadow-2xl space-y-4" onSubmit={handleUpdatePlan}>
+            <div className="flex justify-between items-center">
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Change Subscription Tier</h3>
+              <button type="button" className="btn btn-secondary text-xs p-1.5 rounded-lg shrink-0" onClick={() => setEditingPlanTenant(null)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Update plan tier for <strong className="text-slate-900 dark:text-white">{editingPlanTenant.name}</strong>
+            </p>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Select New Tier</label>
+              <select className="input-field" value={newPlanTier} onChange={(e) => setNewPlanTier(e.target.value)}>
+                {TIERS.map((t) => (
+                  <option key={t.value} value={t.value}>{t.label} Tier</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className="btn btn-secondary text-xs rounded-xl" onClick={() => setEditingPlanTenant(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary text-xs rounded-xl" disabled={isSaving}>
+                {isSaving ? 'Updating...' : 'Confirm Tier Change'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Tenant Full Details & Credentials Modal */}
+      {selectedTenantForDetails && (
+        <TenantDetailsModal
+          tenantId={selectedTenantForDetails}
+          isOpen={Boolean(selectedTenantForDetails)}
+          onClose={() => setSelectedTenantForDetails(null)}
+          onTenantUpdated={refetchTenants}
+        />
+      )}
+
+      {/* Delete Tenant Modal */}
+      {deletingTenant && (
+        <DeleteTenantModal
+          tenant={deletingTenant}
+          isOpen={Boolean(deletingTenant)}
+          onClose={() => setDeletingTenant(null)}
+          onDeleted={async (deleted) => {
+            setSuccessToast(`Tenant "${deleted.name}" was successfully deleted.`);
+            await refetchTenants();
+            setTimeout(() => setSuccessToast(''), 4000);
+          }}
+        />
+      )}
     </div>
   );
 }

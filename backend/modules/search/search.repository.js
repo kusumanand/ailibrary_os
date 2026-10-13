@@ -5,16 +5,19 @@ const pool = require('../../db/pool');
  * Single Responsibility: Database queries for full-text search, autocomplete, history, saved searches, and related books.
  */
 class SearchRepository {
-  async executeAdvancedSearch(tenantId, { whereConditions, queryParams, limitNum, offset }) {
+  async executeAdvancedSearch(tenantId, { whereConditions, queryParams, limitNum, offset, branchId = null }) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+    const bJoinFilter = bId ? `AND bc.branch_id = '${bId}'` : '';
     const sql = `
       SELECT
-        b.id, b.isbn, b.issn, b.title, b.author, b.publisher, b.publish_year AS "publishYear",
-        b.category, b.resource_type AS "resourceType", b.edition, b.language, b.subject, b.doi,
+        b.id, b.isbn, b.title, b.author, b.publisher, b.publish_year AS "publishYear",
+        b.category, b.edition, b.language, b.subject, b.description,
         b.is_digital AS "isDigital", b.created_at,
         COUNT(DISTINCT bc.id) FILTER (WHERE bc.status = 'available') AS "availableCopies",
         COUNT(DISTINCT bc.id) AS "totalCopies"
       FROM books b
-      LEFT JOIN book_copies bc ON bc.book_id = b.id
+      LEFT JOIN book_copies bc ON bc.book_id = b.id ${bJoinFilter}
       WHERE ${whereConditions.join(' AND ')}
       GROUP BY b.id
       ORDER BY b.created_at DESC
@@ -86,7 +89,7 @@ class SearchRepository {
 
   async getRelatedBooks(tenantId, bookId, category, author, subject) {
     const relatedRes = await pool.query(
-      `SELECT id, title, author, category, resource_type AS "resourceType", publisher
+      `SELECT id, title, author, category, publisher
        FROM books
        WHERE tenant_id = $1 AND id != $2 AND is_active = true
        AND (

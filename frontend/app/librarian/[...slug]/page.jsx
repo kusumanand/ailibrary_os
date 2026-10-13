@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Header from '../../../components/Header';
 import Navigation from '../../../components/Navigation';
@@ -104,17 +104,50 @@ export default function LibrarianDynamicRoutePage() {
   const [branches, setBranches] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const refetchBooks = async () => {
-    const res = await api.get('/books').catch(() => []);
-    setBooks(Array.isArray(res) ? res : (res?.data || []));
-  };
-  const refetchMembers = async () => {
-    const res = await api.get('/members').catch(() => []);
-    setMembers(Array.isArray(res) ? res : (res?.data || []));
-  };
-  const refetchCirculation = async () => setCirculation(await api.get('/circulation').catch(() => []));
-  const refetchNotifications = async () => setNotifications(await api.get('/notifications').catch(() => []));
-  const refetchBranches = async () => setBranches(await api.get('/branches').catch(() => []));
+  const refetchBooks = useCallback(async () => {
+    try {
+      const res = await api.get('/books');
+      setBooks(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchBooks error:', err.message);
+    }
+  }, []);
+
+  const refetchMembers = useCallback(async () => {
+    try {
+      const res = await api.get('/members');
+      setMembers(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchMembers error:', err.message);
+    }
+  }, []);
+
+  const refetchCirculation = useCallback(async () => {
+    try {
+      const res = await api.get('/circulation');
+      setCirculation(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchCirculation error:', err.message);
+    }
+  }, []);
+
+  const refetchNotifications = useCallback(async () => {
+    try {
+      const res = await api.get('/notifications');
+      setNotifications(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchNotifications error:', err.message);
+    }
+  }, []);
+
+  const refetchBranches = useCallback(async () => {
+    try {
+      const res = await api.get('/branches');
+      setBranches(Array.isArray(res) ? res : (res?.data || []));
+    } catch (err) {
+      console.warn('refetchBranches error:', err.message);
+    }
+  }, []);
 
   useEffect(() => {
     const tabFromUrl = SLUG_TO_TAB[primarySlug] || 'dashboard';
@@ -142,7 +175,7 @@ export default function LibrarianDynamicRoutePage() {
 
     (async () => {
       try {
-        const fetchSafe = (path) => api.get(path).catch(() => []);
+        const fetchSafe = (path) => api.get(path).catch(() => null);
 
         const [booksData, membersData, circulationData, notificationsData, branchesData] = await Promise.all([
           fetchSafe('/books'),
@@ -151,13 +184,15 @@ export default function LibrarianDynamicRoutePage() {
           fetchSafe('/notifications'),
           fetchSafe('/branches')
         ]);
-        setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
-        setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
-        setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
-        setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
-        const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
-        setBranches(bList);
-        if (typeof setBranchesList === 'function') setBranchesList(bList);
+        if (booksData !== null) setBooks(Array.isArray(booksData) ? booksData : (booksData?.data || []));
+        if (membersData !== null) setMembers(Array.isArray(membersData) ? membersData : (membersData?.data || []));
+        if (circulationData !== null) setCirculation(Array.isArray(circulationData) ? circulationData : (circulationData?.data || []));
+        if (notificationsData !== null) setNotifications(Array.isArray(notificationsData) ? notificationsData : (notificationsData?.data || []));
+        if (branchesData !== null) {
+          const bList = Array.isArray(branchesData) ? branchesData : (branchesData?.data || []);
+          setBranches(bList);
+          if (typeof setBranchesList === 'function') setBranchesList(bList);
+        }
       } catch (err) {
         if (err.status === 401) {
           clearAuth();
@@ -168,7 +203,7 @@ export default function LibrarianDynamicRoutePage() {
         setIsLoading(false);
       }
     })();
-  }, [router, activeBranchId]);
+  }, [router, activeBranchId, setBranchesList]);
 
   if (!activeTenant || isLoading) {
     return (
@@ -226,6 +261,8 @@ export default function LibrarianDynamicRoutePage() {
           setActiveTab={handleTabChange}
           activeTenant={activeTenant}
           setActiveTenant={setActiveTenant}
+          notifications={notifications}
+          refetchNotifications={refetchNotifications}
           onToggleMobileNav={() => setMobileNavOpen(true)}
           onNavigate={handleTabChange}
         />
@@ -247,6 +284,9 @@ export default function LibrarianDynamicRoutePage() {
             <>
               {activeTab === 'dashboard' && (
                 <DashboardModule
+                  user={user}
+                  activeTenant={activeTenant}
+                  activeRole={activeRole}
                   books={books}
                   members={members}
                   circulation={circulation}
@@ -265,9 +305,11 @@ export default function LibrarianDynamicRoutePage() {
                 <BooksModule
                   books={books}
                   branches={branches}
+                  refetchBooks={refetchBooks}
                   onRefresh={refetchBooks}
                   activeTenantTier={activeTenant.tier}
                   activeRole={activeRole}
+                  searchTerm={searchTerm}
                 />
               )}
               {activeTab === 'members' && (
@@ -277,6 +319,7 @@ export default function LibrarianDynamicRoutePage() {
                   activeTenantTier={activeTenant.tier}
                   activeRole={activeRole}
                   activeTenantId={activeTenant?.id}
+                  searchTerm={searchTerm}
                 />
               )}
               {activeTab === 'circulation' && (
@@ -295,7 +338,9 @@ export default function LibrarianDynamicRoutePage() {
               {activeTab === 'shelves' && (
                 <ShelvesModule
                   branches={branches}
+                  activeTenant={activeTenant}
                   activeTenantTier={activeTenant.tier}
+                  activeRole={activeRole}
                 />
               )}
               {(activeTab === 'guest_management' || activeTab === 'guest_dashboard' || activeTab === 'guest_all' || activeTab === 'guest_requests' || activeTab === 'guest_visits' || activeTab === 'guest_enquiries' || activeTab === 'guest_events') && (

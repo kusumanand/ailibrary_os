@@ -149,7 +149,7 @@ suite.test('ERP: Vendor and Purchase Order Lifecycle with DB Verification', asyn
       vendorId: vendorId,
       poNumber: `PO-${Date.now().toString().slice(-6)}`,
       totalAmount: 1450.00,
-      currency: 'USD',
+      currency: 'INR',
       items: [
         { title: 'Intro to Quantum Computing', quantity: 10, unitPrice: 85.00 },
         { title: 'Deep Learning with PyTorch', quantity: 10, unitPrice: 60.00 }

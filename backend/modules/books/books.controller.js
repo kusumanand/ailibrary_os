@@ -112,8 +112,9 @@ class BooksController {
   }
 
   async exportCsv(req, res) {
+    const branchId = req.branchId || req.query.branchId || null;
     try {
-      const csvStr = await booksService.exportCatalogCsv(req.tenantId);
+      const csvStr = await booksService.exportCatalogCsv(req.tenantId, branchId);
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', `attachment; filename=book_catalog_${Date.now()}.csv`);
       res.status(200).send(csvStr);
@@ -156,7 +157,9 @@ class BooksController {
 
   async getBookById(req, res) {
     try {
-      const book = await booksService.getBookDetail(req.tenantId, req.params.id);
+      const rawBranch = req.branchId || req.query.branchId || null;
+      const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
+      const book = await booksService.getBookDetail(req.tenantId, req.params.id, branchId);
       if (!book) return res.status(404).json({ error: 'Book not found' });
       res.json(book);
     } catch (err) {

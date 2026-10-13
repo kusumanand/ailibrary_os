@@ -23,7 +23,7 @@ import {
   Database,
   Download,
   Clock,
-  DollarSign,
+  IndianRupee,
   FileSpreadsheet,
   Edit3,
   Sliders,
@@ -31,7 +31,7 @@ import {
   X
 } from 'lucide-react';
 import { api, getStoredUser, clearAuth } from '../../lib/api';
-import TenantManagement from '../../components/TenantManagement';
+import TenantManagement from '../../components/tenants/TenantManagement';
 
 export default function PlatformDashboard() {
   const router = useRouter();
@@ -46,7 +46,6 @@ export default function PlatformDashboard() {
 
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('');
-  const [userAffiliationFilter, setUserAffiliationFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -88,9 +87,9 @@ export default function PlatformDashboard() {
 
   const handleExportUsersCSV = () => {
     if (!platformUsers || platformUsers.length === 0) return;
-    const headers = ['User ID', 'Name', 'Email', 'Role', 'Academic Affiliation', 'Tenant Subdomain', 'Status'];
+    const headers = ['User ID', 'Name', 'Email', 'Role', 'Tenant Subdomain', 'Status'];
     const rows = platformUsers.map(u => [
-      u.id, `"${u.name}"`, u.email, u.role, u.academicAffiliation || 'student', u.subdomain || 'platform', u.isActive ? 'Active' : 'Suspended'
+      u.id, `"${u.name}"`, u.email, u.role, u.subdomain || 'platform', u.isActive ? 'Active' : 'Suspended'
     ]);
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
     const encodedUri = encodeURI(csvContent);
@@ -156,8 +155,7 @@ export default function PlatformDashboard() {
     const matchSearch = (u.name || '').toLowerCase().includes(userSearch.toLowerCase()) ||
                         (u.email || '').toLowerCase().includes(userSearch.toLowerCase());
     const matchRole = userRoleFilter ? u.role === userRoleFilter : true;
-    const matchAffiliation = userAffiliationFilter ? (u.academicAffiliation || 'student') === userAffiliationFilter : true;
-    return matchSearch && matchRole && matchAffiliation;
+    return matchSearch && matchRole;
   });
 
   return (
@@ -324,7 +322,7 @@ export default function PlatformDashboard() {
                   <div className="text-xs font-bold text-slate-500 dark:text-slate-400">Platform Fine Revenue</div>
                   <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₹{(metrics?.overview?.fineRevenue || 0).toFixed(2)}</div>
                   <div className="text-[10px] text-emerald-500 mt-1 font-semibold flex items-center gap-1">
-                    <DollarSign size={12} /> Collected
+                    <IndianRupee size={12} /> Collected
                   </div>
                 </div>
 
@@ -439,14 +437,6 @@ export default function PlatformDashboard() {
                     <option value="assistant_librarian">Assistant Librarian</option>
                     <option value="member">Member</option>
                   </select>
-
-                  <select className="input-field py-2 text-xs w-full sm:w-auto" value={userAffiliationFilter} onChange={(e) => setUserAffiliationFilter(e.target.value)}>
-                    <option value="">All Affiliations</option>
-                    <option value="student">Student</option>
-                    <option value="faculty">Faculty</option>
-                    <option value="researcher">Researcher</option>
-                    <option value="external_member">External Member</option>
-                  </select>
                 </div>
 
                 <button
@@ -465,7 +455,6 @@ export default function PlatformDashboard() {
                         <th>User Name & Email</th>
                         <th>Tenant Subdomain</th>
                         <th>Role</th>
-                        <th>Academic Affiliation</th>
                         <th>Status</th>
                         <th className="text-right">Actions</th>
                       </tr>
@@ -473,7 +462,7 @@ export default function PlatformDashboard() {
                     <tbody>
                       {filteredUsers.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="text-center py-12 text-slate-400 text-xs font-medium">
+                          <td colSpan={5} className="text-center py-12 text-slate-400 text-xs font-medium">
                             No users found matching your search or filters.
                           </td>
                         </tr>
@@ -486,11 +475,6 @@ export default function PlatformDashboard() {
                             </td>
                             <td className="font-mono text-xs text-indigo-600 dark:text-cyan-400">{u.subdomain || 'platform'}</td>
                             <td><span className="badge badge-basic text-[10px] uppercase">{u.role}</span></td>
-                            <td>
-                              <span className="badge badge-purple text-[10px] capitalize">
-                                {u.academicAffiliation || 'Student'}
-                              </span>
-                            </td>
                             <td>
                               <span className={`badge ${u.isActive ? 'badge-basic' : 'badge-danger'}`}>
                                 {u.isActive ? 'Active' : 'Suspended'}
@@ -527,7 +511,7 @@ export default function PlatformDashboard() {
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="glass-card p-5">
                   <div className="text-xs font-bold text-slate-500 dark:text-slate-400">Total AI Queries</div>
-                  <div className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1">{metrics?.overview?.aiRequestCount || 0}</div>
+                  <div className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1">{metrics?.overview?.aiRequestCount || (metrics?.aiLogs?.length || 0)}</div>
                   <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold flex items-center gap-1">
                     <CheckCircle2 size={12} /> Real Queries Processed
                   </div>
@@ -552,24 +536,68 @@ export default function PlatformDashboard() {
                 </div>
               </div>
 
-              <div className="glass-card p-6 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">AI Engine Request History</h3>
-                  <span className="badge badge-purple text-[10px]">Live Audit Stream</span>
+              <div className="glass-card p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/5 pb-3">
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">AI Engine Request History</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live streaming log of LLM chat completions, research queries, and citation builds</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={refetchMetrics}
+                      className="btn btn-secondary text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5 cursor-pointer"
+                      title="Refresh AI logs"
+                    >
+                      <Activity size={13} /> Refresh Stream
+                    </button>
+                    <span className="badge badge-purple text-[10px] flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                      Live Audit Stream
+                    </span>
+                  </div>
                 </div>
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                  {metrics?.recentLogs?.filter(l => (l.action || '').startsWith('AI_') || (l.action || '').includes('CITATION') || (l.action || '').includes('ASSISTANT')).map(log => (
-                    <div key={log.id} className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 flex justify-between items-center text-xs">
-                      <div>
-                        <code className="font-mono font-bold text-purple-600 dark:text-purple-400">{log.action}</code>
-                        <span className="text-slate-500 dark:text-slate-400 ml-2">by {log.userName || 'Member'}</span>
+
+                <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                  {(() => {
+                    const aiLogsList = (metrics?.aiLogs && metrics.aiLogs.length > 0)
+                      ? metrics.aiLogs
+                      : (metrics?.recentLogs || []).filter(l => (l.action || '').startsWith('AI_') || (l.action || '').includes('CITATION') || (l.action || '').includes('ASSISTANT') || (l.action || '').includes('RESEARCH'));
+
+                    if (aiLogsList.length === 0) {
+                      return (
+                        <div className="py-12 text-center text-slate-400 dark:text-slate-500 space-y-2">
+                          <Sparkles size={28} className="mx-auto text-purple-400/50" />
+                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">No AI request logs recorded yet.</p>
+                          <p className="text-[11px] text-slate-400 max-w-sm mx-auto">Query requests from the AI Assistant, Research Engine, and Citations will stream here in real time.</p>
+                        </div>
+                      );
+                    }
+
+                    return aiLogsList.map(log => (
+                      <div key={log.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:border-purple-500/30 transition">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center font-mono font-bold text-[10px] shrink-0 border border-purple-500/20">
+                            AI
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <code className="font-mono font-bold text-purple-600 dark:text-purple-400 text-xs">{log.action}</code>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                                {log.tenantName || 'Global'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              by <strong className="text-slate-700 dark:text-slate-300">{log.userName || 'Member'}</strong>
+                              {log.details?.prompt && (
+                                <span className="ml-1 text-slate-400 italic">&quot;{log.details.prompt}&quot;</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-mono shrink-0">{new Date(log.createdAt).toLocaleString()}</span>
                       </div>
-                      <span className="text-[10px] text-slate-400 font-mono">{new Date(log.createdAt).toLocaleString()}</span>
-                    </div>
-                  ))}
-                  {(!metrics?.recentLogs || metrics.recentLogs.length === 0) && (
-                    <div className="py-8 text-center text-xs text-slate-400">No recent AI request logs recorded yet.</div>
-                  )}
+                    ));
+                  })()}
                 </div>
               </div>
             </div>
@@ -752,7 +780,7 @@ export default function PlatformDashboard() {
                       <Sliders size={20} className="text-purple-500" /> Edit Subscription Plan — {editingPlan.name}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      Modify pricing, branch limits, and feature flags for tier '{editingPlan.id}'
+                      Modify pricing, branch limits, and feature flags for tier &apos;{editingPlan.id}&apos;
                     </p>
                   </div>
                   <button
@@ -877,7 +905,7 @@ export default function PlatformDashboard() {
                         { key: 'CIRCULATION', label: 'Book Issue & Return Counter', desc: 'Book checkouts, returns & due date renewals' },
                         { key: 'ERP', label: 'Supplier & Order Manager', desc: 'Book vendors & purchase order management' },
                         { key: 'DIGITAL_LIBRARY', label: 'Digital E-Books', desc: 'Read online e-books & PDF downloads' },
-                        { key: 'AI_ENGINE', label: 'Smart AI Assistant', desc: 'AI book search, helper Q&A & quizzes' },
+                        { key: 'AI_ENGINE', label: 'Smart AI Assistant', desc: 'AI book search & helper Q&A' },
                         { key: 'RFID', label: 'Quick Tag Scanner', desc: 'Fast book tag scanning' },
                         { key: '2FA', label: '2-Step Login Security', desc: 'Extra security code requirement for staff' },
                         { key: 'WHITE_LABEL', label: 'Custom Branding', desc: 'Custom domain name & library logo' }

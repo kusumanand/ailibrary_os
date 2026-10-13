@@ -15,44 +15,43 @@ router.get(
   (req, res) => controller.getDashboard(req, res)
 );
 
-// 2. Publishers & Vendors
+// 2. Vendors (and Publisher aliases for backward compatibility)
 router.get(
-  ['/publishers', '/vendors', '/'],
+  ['/vendors', '/publishers'],
   requirePermission('VENDOR_VIEW'),
   requireFeature('VENDOR_MANAGEMENT'),
-  (req, res) => controller.listPublishers(req, res)
+  (req, res) => controller.listVendors(req, res)
 );
 
 router.post(
-  ['/publishers', '/vendors'],
+  ['/vendors', '/publishers'],
   requirePermission('VENDOR_MANAGE'),
   requireFeature('VENDOR_MANAGEMENT'),
-  (req, res) => controller.createPublisher(req, res)
+  (req, res) => controller.createVendor(req, res)
 );
 
-// 3. Acquisition Requests
 router.get(
-  '/acquisitions',
+  '/vendors/:id',
   requirePermission('VENDOR_VIEW'),
   requireFeature('VENDOR_MANAGEMENT'),
-  (req, res) => controller.listAcquisitions(req, res)
+  (req, res) => controller.getVendorById(req, res)
 );
 
-router.post(
-  '/acquisitions',
-  requirePermission('VENDOR_VIEW'),
-  requireFeature('VENDOR_MANAGEMENT'),
-  (req, res) => controller.createAcquisition(req, res)
-);
-
-router.post(
-  '/acquisitions/:id/approve',
+router.put(
+  '/vendors/:id',
   requirePermission('VENDOR_MANAGE'),
   requireFeature('VENDOR_MANAGEMENT'),
-  (req, res) => controller.approveAcquisition(req, res)
+  (req, res) => controller.updateVendor(req, res)
 );
 
-// 4. Purchase Orders
+router.delete(
+  '/vendors/:id',
+  requirePermission('VENDOR_MANAGE'),
+  requireFeature('VENDOR_MANAGEMENT'),
+  (req, res) => controller.deleteVendor(req, res)
+);
+
+// 3. Purchase Orders
 router.get(
   '/purchase-orders',
   requirePermission('PURCHASE_ORDER_MANAGE'),
@@ -67,10 +66,28 @@ router.post(
   (req, res) => controller.createPurchaseOrder(req, res)
 );
 
-// 5. Budgets Sub-Router
-router.use('/budgets', budgetsRouter);
+router.get(
+  '/purchase-orders/:id',
+  requirePermission('PURCHASE_ORDER_MANAGE'),
+  requireFeature('PURCHASE_ORDERS'),
+  (req, res) => controller.getPurchaseOrderById(req, res)
+);
 
-// 6. Goods Receiving
+router.patch(
+  '/purchase-orders/:id/status',
+  requirePermission('PURCHASE_ORDER_MANAGE'),
+  requireFeature('PURCHASE_ORDERS'),
+  (req, res) => controller.updatePoStatus(req, res)
+);
+
+router.post(
+  '/purchase-orders/:id/receive',
+  requirePermission('VENDOR_MANAGE'),
+  requireFeature('VENDOR_MANAGEMENT'),
+  (req, res) => controller.receiveShipment(req, res)
+);
+
+// 4. Goods Receiving Direct Route
 router.post(
   '/receiving',
   requirePermission('VENDOR_MANAGE'),
@@ -78,22 +95,10 @@ router.post(
   (req, res) => controller.receiveShipment(req, res)
 );
 
-// 7. Invoices & 3-Way Match
-router.get(
-  '/invoices',
-  requirePermission('VENDOR_VIEW'),
-  requireFeature('VENDOR_MANAGEMENT'),
-  (req, res) => controller.listInvoices(req, res)
-);
+// 5. Budgets Sub-Router
+router.use('/budgets', budgetsRouter);
 
-router.post(
-  '/invoices',
-  requirePermission('VENDOR_MANAGE'),
-  requireFeature('VENDOR_MANAGEMENT'),
-  (req, res) => controller.createInvoice(req, res)
-);
-
-// 8. Export CSV
+// 6. Export CSV
 router.get(
   '/export/csv',
   requirePermission('VENDOR_VIEW'),

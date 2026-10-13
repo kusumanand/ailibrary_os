@@ -7,13 +7,7 @@ import {
   BrainCircuit,
   ArrowRight,
   Send,
-  HelpCircle,
-  BookOpen,
-  CheckCircle,
-  FileText,
-  Bookmark,
-  Layers,
-  Award
+  BookOpen
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useBranch } from '../context/BranchContext';
@@ -24,24 +18,18 @@ export default function AIEngineModule({ activeTenant }) {
   const [summary, setSummary] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const [activeSubTab, setActiveSubTab] = useState('assistant'); // 'assistant' | 'telemetry' | 'quiz'
+  const [activeSubTab, setActiveSubTab] = useState('assistant'); // 'assistant' | 'telemetry'
 
   // AI Assistant Chat State
   const [chatPrompt, setChatPrompt] = useState('');
   const [chatMessages, setChatMessages] = useState([
     {
       sender: 'ai',
-      text: 'Hello! I am your LIBRARICORE AI Assistant. Ask me anything about books in your catalog, request summaries, or ask for study flashcards!',
+      text: 'Hello! I am your LIBRARICORE AI Assistant. Ask me anything about books in your catalog or request concept summaries!',
       sources: []
     }
   ]);
   const [isAsking, setIsAsking] = useState(false);
-
-  // Quiz State
-  const [quizData, setQuizData] = useState(null);
-  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
-  const [selectedAnswers, setSelectedAnswers] = useState({});
-  const [quizSubmitted, setQuizSubmitted] = useState(false);
 
   useEffect(() => {
     if (!isPremium) return;
@@ -73,7 +61,9 @@ export default function AIEngineModule({ activeTenant }) {
         {
           sender: 'ai',
           text: res.answer,
-          sources: res.sources || []
+          sources: res.sources || [],
+          model: res.model || 'Gemini AI',
+          provenance: res.provenance || 'REAL_AI_RESPONSE'
         }
       ]);
     } catch (err) {
@@ -81,26 +71,13 @@ export default function AIEngineModule({ activeTenant }) {
         ...prev,
         {
           sender: 'ai',
-          text: 'Apologies, I encountered an error searching your catalog. Please try again.',
+          isError: true,
+          text: err.message || 'AI service temporarily unavailable. Please verify your connection or retry.',
           sources: []
         }
       ]);
     } finally {
       setIsAsking(false);
-    }
-  };
-
-  const handleGenerateQuiz = async (topic) => {
-    setIsGeneratingQuiz(true);
-    setQuizSubmitted(false);
-    setSelectedAnswers({});
-    try {
-      const res = await api.post('/ai-engine/assistant/quiz', { topic: topic || 'Artificial Intelligence' });
-      setQuizData(res);
-    } catch (err) {
-      console.error('Failed to generate quiz:', err);
-    } finally {
-      setIsGeneratingQuiz(false);
     }
   };
 
@@ -112,7 +89,7 @@ export default function AIEngineModule({ activeTenant }) {
         </div>
         <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">AI Assistant Locked</h2>
         <p className="text-slate-500 dark:text-slate-400 text-xs mt-2 mb-4 leading-relaxed">
-          Interactive AI Q&A, natural language discovery, document summarization, and study flashcard generation require the <strong className="text-purple-600 dark:text-purple-400">Premium Plan</strong>.
+          Interactive AI Q&A, natural language discovery, and document summarization require the <strong className="text-purple-600 dark:text-purple-400">Premium Plan</strong>.
         </p>
         <span className="badge badge-premium text-xs px-3 py-1">
           Current Tier: {(activeTenant?.tier || 'basic').toUpperCase()}
@@ -130,7 +107,7 @@ export default function AIEngineModule({ activeTenant }) {
             <Sparkles size={20} className="text-purple-500" /> AI Knowledge & Assistant
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            AI catalog search, chat assistant, study flashcards & book demand stats
+            AI catalog search, chat assistant & book demand stats
           </p>
         </div>
 
@@ -145,19 +122,6 @@ export default function AIEngineModule({ activeTenant }) {
             }`}
           >
             AI Assistant Q&A
-          </button>
-          <button
-            onClick={() => {
-              setActiveSubTab('quiz');
-              if (!quizData) handleGenerateQuiz('Machine Learning & AI');
-            }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              activeSubTab === 'quiz'
-                ? 'bg-purple-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Study Quizzes
           </button>
           <button
             onClick={() => setActiveSubTab('telemetry')}
@@ -217,8 +181,13 @@ export default function AIEngineModule({ activeTenant }) {
                   }`}
                 >
                   <div className="whitespace-pre-wrap">{msg.text}</div>
+                  {msg.provenance === 'REAL_AI_RESPONSE' && (
+                    <div className="mt-2 pt-1 flex items-center gap-1.5 text-[9px] font-mono font-bold text-purple-600 dark:text-purple-400">
+                      <Sparkles size={10} /> Real Model Output ({msg.model || 'Gemini'})
+                    </div>
+                  )}
                   {msg.sources && msg.sources.length > 0 && (
-                    <div className="mt-3 pt-2 border-t border-slate-200 dark:border-white/10 text-[10px] text-purple-600 dark:text-purple-400 font-mono space-y-1">
+                    <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-white/10 text-[10px] text-purple-600 dark:text-purple-400 font-mono space-y-1">
                       <div className="font-bold uppercase tracking-wider">VERIFIED CATALOG SOURCES:</div>
                       {msg.sources.map((s, idx) => (
                         <div key={idx} className="flex items-center gap-1.5">
@@ -254,80 +223,6 @@ export default function AIEngineModule({ activeTenant }) {
               <Send size={14} /> Ask AI
             </button>
           </form>
-        </div>
-      )}
-
-      {activeSubTab === 'quiz' && (
-        <div className="glass-card p-6 border-slate-200 dark:border-[#26304a] bg-white dark:bg-[#111a30] space-y-5">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
-            <div>
-              <h2 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <Award size={18} className="text-purple-600 dark:text-purple-400" /> Interactive Study Flashcard Quiz
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Self-assessment generated from library catalog subjects</p>
-            </div>
-            <button
-              onClick={() => handleGenerateQuiz('Computer Science & AI')}
-              disabled={isGeneratingQuiz}
-              className="px-3.5 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-purple-500/20"
-            >
-              <Sparkles size={14} /> Regenerate Quiz
-            </button>
-          </div>
-
-          {isGeneratingQuiz ? (
-            <div className="py-12 text-center text-xs font-mono text-purple-500 animate-pulse">
-              Generating flashcard questions...
-            </div>
-          ) : quizData ? (
-            <div className="space-y-6">
-              {quizData.questions.map((q) => (
-                <div key={q.id} className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d1326] border border-slate-200 dark:border-white/5 space-y-3">
-                  <h3 className="font-bold text-xs text-slate-900 dark:text-white">
-                    Q{q.id}. {q.question}
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {q.options.map((opt, oIdx) => {
-                      const letter = opt.slice(0, 1);
-                      const isSelected = selectedAnswers[q.id] === letter;
-                      return (
-                        <button
-                          key={oIdx}
-                          onClick={() => {
-                            if (!quizSubmitted) {
-                              setSelectedAnswers({ ...selectedAnswers, [q.id]: letter });
-                            }
-                          }}
-                          className={`p-3 rounded-xl text-left text-xs font-medium transition cursor-pointer border ${
-                            isSelected
-                              ? 'bg-purple-600 text-white border-purple-600 font-bold shadow-sm'
-                              : 'bg-white dark:bg-[#111a30] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#26304a] hover:border-purple-500/40'
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {quizSubmitted && (
-                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">
-                      ✓ Correct Answer: {q.correctAnswer} — {q.explanation}
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              <div className="flex justify-end">
-                <button
-                  onClick={() => setQuizSubmitted(true)}
-                  disabled={quizSubmitted}
-                  className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-black text-xs transition cursor-pointer shadow-md"
-                >
-                  Submit & Review Answers
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
       )}
 

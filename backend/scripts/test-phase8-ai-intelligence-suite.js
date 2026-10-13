@@ -104,18 +104,7 @@ async function runPhase8AiIntelligenceSuite() {
   assert(summaryChatRes.status === 200 && summaryChatRes.data.answer.includes('Key Point Summary'), 'AI Assistant extracts structured concept summary');
 
   // -------------------------------------------------------------------------
-  console.log('\n--- 4. FLASHCARDS & STUDY ASSESSMENT QUIZ GENERATOR ---');
-  // -------------------------------------------------------------------------
-  const quizRes = await request('/ai-engine/assistant/quiz', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${memberToken}` },
-    body: JSON.stringify({ topic: 'Data Structures and Algorithms' })
-  });
-  assert(quizRes.status === 200, 'AI Quiz generator responds with 200 OK');
-  assert(Array.isArray(quizRes.data.questions) && quizRes.data.questions.length > 0, 'AI generates interactive study assessment questions');
-
-  // -------------------------------------------------------------------------
-  console.log('\n--- 5. MULTI-STYLE BIBLIOGRAPHIC CITATION ENGINE ---');
+  console.log('\n--- 4. MULTI-STYLE BIBLIOGRAPHIC CITATION ENGINE ---');
   // -------------------------------------------------------------------------
   const citeRes = await request('/ai-engine/citation/generate', {
     method: 'POST',

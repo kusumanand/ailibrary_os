@@ -9,8 +9,7 @@ const settingsController = require('./settings.controller');
 const router = express.Router();
 router.use(authenticate, requireTenant);
 
-// Settings Overview & Profile
-router.get('/dashboard', requirePermission('TENANT_SETTINGS_VIEW'), (req, res) => settingsController.getDashboard(req, res));
+// Core Tenant Settings
 router.get('/', requirePermission('TENANT_SETTINGS_VIEW'), (req, res) => settingsController.getSettings(req, res));
 router.patch('/', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.updateSettings(req, res));
 router.put('/', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.updateSettings(req, res));
@@ -19,16 +18,6 @@ router.put('/', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => setti
 router.get('/security', requirePermission('TENANT_SETTINGS_VIEW'), (req, res) => settingsController.getSecuritySettings(req, res));
 router.patch('/security', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.updateSecuritySettings(req, res));
 router.put('/security', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.updateSecuritySettings(req, res));
-
-// Integration Gateways (Demo & Custom)
-router.get('/integrations', requirePermission('TENANT_SETTINGS_VIEW'), (req, res) => settingsController.getIntegrations(req, res));
-router.get('/integrations/custom', requirePermission('TENANT_SETTINGS_VIEW'), (req, res) => settingsController.getCustomIntegrations(req, res));
-router.get('/integrations/custom/:id', requirePermission('TENANT_SETTINGS_VIEW'), (req, res) => settingsController.getCustomIntegrationById(req, res));
-router.post('/integrations/custom', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.createCustomIntegration(req, res));
-router.put('/integrations/custom/:id', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.updateCustomIntegration(req, res));
-router.patch('/integrations/custom/:id/toggle', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.toggleCustomIntegration(req, res));
-router.post('/integrations/custom/:id/test', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.testCustomIntegration(req, res));
-router.delete('/integrations/custom/:id', requirePermission('TENANT_SETTINGS_MANAGE'), (req, res) => settingsController.deleteCustomIntegration(req, res));
 
 
 // Holiday Management

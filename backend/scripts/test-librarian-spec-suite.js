@@ -38,7 +38,10 @@ async function runLibrarianSuite() {
   }
 
   // 1. Librarian Authentication
-  const login = await request('POST', '/auth/login', { email: 'librarian.basic@demo-library.com', password: 'Demo@12345' });
+  let login = await request('POST', '/auth/login', { email: 'librarian@demo-library.com', password: 'Demo@12345' });
+  if (login.status !== 200) {
+    login = await request('POST', '/auth/login', { email: 'librarian.basic@demo-library.com', password: 'Demo@12345' });
+  }
   const token = login.body?.tokens?.accessToken || login.body?.token;
   test('Librarian Login & Token Verification', login.status === 200 && Boolean(token), JSON.stringify(login.body));
 

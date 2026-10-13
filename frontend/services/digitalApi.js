@@ -19,6 +19,8 @@ export const digitalApi = {
     return api.get(`/digital/books${query ? `?${query}` : ''}`);
   },
   createBook: (data) => api.post('/digital/books', data),
+  updateBook: (bookId, data) => api.put(`/digital/books/${bookId}`, data),
+  deleteBook: (bookId) => api.del(`/digital/books/${bookId}`),
   downloadBook: (bookId) => api.get(`/digital/books/${bookId}/download`),
   searchBook: (bookId, query) => api.get(`/digital/books/${bookId}/search?q=${encodeURIComponent(query)}`),
 

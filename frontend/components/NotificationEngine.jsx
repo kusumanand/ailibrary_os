@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Send,
@@ -20,7 +20,7 @@ import {
   ShieldAlert,
   BookOpen,
   ShoppingBag,
-  DollarSign,
+  IndianRupee,
   FileText,
   Trash2,
   ExternalLink
@@ -80,15 +80,15 @@ export default function NotificationEngine({
   const [isBatchRunning, setIsBatchRunning] = useState(false);
 
   const [dispatchForm, setDispatchForm] = useState({ recipientId: memberList[0]?.id || '', title: '', message: '', channel: 'email', priority: 'normal', category: 'circulation' });
-  const [preferences, setPreferences] = useState({ inAppEnabled: true, emailEnabled: true, pushEnabled: true, smsEnabled: false });
+  const [preferences, setPreferences] = useState({ inAppEnabled: true, emailEnabled: true, pushEnabled: true });
 
-  const loadNotificationsData = async () => {
+  const loadNotificationsData = useCallback(async () => {
     setIsLoading(true);
     try {
       const [listRes, countRes, prefRes] = await Promise.all([
         api.get(`/notifications?tab=${activeTab}&category=${selectedCategory}&search=${encodeURIComponent(searchQuery)}`).catch(() => []),
         api.get('/notifications/unread-count').catch(() => ({ unreadCount: 0 })),
-        api.get('/notifications/preferences').catch(() => ({ inAppEnabled: true, emailEnabled: true, pushEnabled: true, smsEnabled: false }))
+        api.get('/notifications/preferences').catch(() => ({ inAppEnabled: true, emailEnabled: true, pushEnabled: true }))
       ]);
 
       if (Array.isArray(listRes)) setItems(listRes);
@@ -99,11 +99,11 @@ export default function NotificationEngine({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [activeTab, selectedCategory, searchQuery]);
 
   useEffect(() => {
     loadNotificationsData();
-  }, [activeTab, selectedCategory, searchQuery]);
+  }, [loadNotificationsData]);
 
   const handleMarkRead = async (id) => {
     try {
@@ -296,7 +296,7 @@ export default function NotificationEngine({
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                     item.priority === 'critical' ? 'bg-rose-500/10 text-rose-500' : item.priority === 'high' ? 'bg-amber-500/10 text-amber-500' : 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
                   }`}>
-                    {item.category === 'procurement' ? <ShoppingBag size={18} /> : item.category === 'budget' ? <DollarSign size={18} /> : item.category === 'circulation' ? <BookOpen size={18} /> : <Bell size={18} />}
+                    {item.category === 'procurement' ? <ShoppingBag size={18} /> : item.category === 'budget' ? <IndianRupee size={18} /> : item.category === 'circulation' ? <BookOpen size={18} /> : <Bell size={18} />}
                   </div>
 
                   <div className="space-y-1">
@@ -393,8 +393,7 @@ export default function NotificationEngine({
               {[
                 { key: 'inAppEnabled', label: 'In-App Notifications', desc: 'Header bell badge & notification center feed' },
                 { key: 'emailEnabled', label: 'Email Gateway', desc: 'Overdue reminders, return receipts & invoices' },
-                { key: 'pushEnabled', label: 'Web Push Gateway', desc: 'Instant desktop push alerts for urgent events' },
-                { key: 'smsEnabled', label: 'SMS Gateway', desc: 'Mobile text messages for instant alerts' }
+                { key: 'pushEnabled', label: 'Web Push Gateway', desc: 'Instant desktop push alerts for urgent events' }
               ].map(row => (
                 <div key={row.key} className="flex items-center justify-between p-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1329]">
                   <div>

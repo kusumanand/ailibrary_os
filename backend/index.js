@@ -24,7 +24,7 @@ const platformTenantsRouter = require('./routes/platform-tenants');
 const settingsRouter = require('./routes/settings');
 const searchRouter = require('./routes/search');
 const communityRouter = require('./routes/community');
-const { guestsRouter, guestVisitsRouter, guestRequestsRouter, guestEnquiriesRouter } = require('./routes/guest-management');
+const { guestsRouter, guestVisitsRouter, guestRequestsRouter, guestEnquiriesRouter, guestEventsRouter } = require('./routes/guest-management');
 const shelvesRouter = require('./routes/shelves');
 const kioskRouter = require('./routes/kiosk');
 const digitalRouter = require('./routes/digital');
@@ -190,6 +190,7 @@ app.use('/api/guests', guestsRouter);
 app.use('/api/guest-visits', guestVisitsRouter);
 app.use('/api/guest-requests', guestRequestsRouter);
 app.use('/api/guest-enquiries', guestEnquiriesRouter);
+app.use('/api/guest-events', guestEventsRouter);
 app.use('/api/shelves', shelvesRouter);
 app.use('/api/kiosk', kioskRouter);
 app.use('/api/digital', digitalRouter);
@@ -218,19 +219,22 @@ app.use((err, req, res, next) => {
   });
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`🚀 LIBRARICORE Express Backend running on http://localhost:${PORT}`);
-});
+let server = null;
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`🚀 LIBRARICORE Express Backend running on http://localhost:${PORT}`);
+  });
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`❌ Port ${PORT} is already in use by another process.`);
-    console.error(`👉 Run 'powershell -Command "Stop-Process -Name node -Force"' or kill the process on port ${PORT} to free it up.`);
-    process.exit(1);
-  } else {
-    console.error('Server startup error:', err);
-  }
-});
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`❌ Port ${PORT} is already in use by another process.`);
+      console.error(`👉 Run 'powershell -Command "Stop-Process -Name node -Force"' or kill the process on port ${PORT} to free it up.`);
+      process.exit(1);
+    } else {
+      console.error('Server startup error:', err);
+    }
+  });
+}
 
 // Graceful Shutdown for Production Orchestrators (Docker, Kubernetes, PM2, Render, Railway)
 function handleGracefulShutdown(signal) {
@@ -263,4 +267,6 @@ process.on('uncaughtException', (err) => {
 
 process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
+
+module.exports = { app, server };
 

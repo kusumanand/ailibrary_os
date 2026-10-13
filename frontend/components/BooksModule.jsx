@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   BookOpen, 
   Plus, 
@@ -53,17 +53,43 @@ export default function BooksModule({
   const { activeBranchId, branches: ctxBranches } = useBranch();
   const [dashboardStats, setDashboardStats] = useState(null);
   const [branches, setBranches] = useState(ctxBranches?.length ? ctxBranches : (propBranches || []));
+  const [catalogBooks, setCatalogBooks] = useState(Array.isArray(books) ? books : (books?.data || []));
+  const [isLoading, setIsLoading] = useState(!books || (Array.isArray(books) && books.length === 0));
 
-  const reloadBooks = async () => {
+  useEffect(() => {
+    if (Array.isArray(books)) {
+      setCatalogBooks(books);
+      if (books.length > 0) {
+        setIsLoading(false);
+      }
+    }
+  }, [books]);
+
+  const reloadBooks = useCallback(async () => {
+    try {
+      const res = await api.get('/books');
+      const fetched = Array.isArray(res) ? res : (res?.data || []);
+      setCatalogBooks(fetched);
+    } catch (err) {
+      console.warn('Failed to reload books directly, keeping existing catalog:', err.message);
+    } finally {
+      setIsLoading(false);
+    }
     if (typeof refetchBooks === 'function') await refetchBooks();
     if (typeof onRefresh === 'function') await onRefresh();
-  };
+  }, [refetchBooks, onRefresh]);
   
   // Search & Filters
-  const [searchQuery, setSearchQuery] = useState(searchTerm);
+  const [searchQuery, setSearchQuery] = useState(searchTerm || '');
   const [selectedBranch, setSelectedBranch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedAvailability, setSelectedAvailability] = useState('');
+
+  useEffect(() => {
+    if (typeof searchTerm === 'string') {
+      setSearchQuery(searchTerm);
+    }
+  }, [searchTerm]);
 
   // Modals & Drawers
   const [showAddModal, setShowAddModal] = useState(false);
@@ -156,7 +182,7 @@ export default function BooksModule({
   const [newShelfId, setNewShelfId] = useState('');
   const [addCopyShelfId, setAddCopyShelfId] = useState('');
 
-  const loadDashboardData = async () => {
+  const loadDashboardData = useCallback(async () => {
     try {
       const [dash, brRes, hRes, sRes] = await Promise.all([
         api.get('/books/dashboard').catch(() => null),
@@ -181,19 +207,19 @@ export default function BooksModule({
     } catch (err) {
       console.error('Failed to load book dashboard metrics:', err);
     }
-  };
+  }, [activeBranchId, propBranches]);
 
   useEffect(() => {
     loadDashboardData();
     reloadBooks();
-  }, [activeBranchId]);
+  }, [loadDashboardData, reloadBooks]);
 
   useEffect(() => {
     setSearchQuery(searchTerm);
   }, [searchTerm]);
 
   // Derived Filtered Books
-  const safeBooks = Array.isArray(books) ? books : (Array.isArray(books?.data) ? books.data : []);
+  const safeBooks = Array.isArray(catalogBooks) ? catalogBooks : (Array.isArray(catalogBooks?.data) ? catalogBooks.data : []);
   const categoriesList = Array.from(new Set(safeBooks.map(b => b.category).filter(Boolean)));
 
   const effectiveBranch = selectedBranch || activeBranchId;
@@ -491,11 +517,18 @@ export default function BooksModule({
   const handleArchiveBook = async (bookId) => {
     if (!confirm('Are you sure you want to archive this book? This will deactivate the book in the catalog.')) return;
     try {
+      // 1. Optimistically remove from catalog view immediately
+      setCatalogBooks(prev => (Array.isArray(prev) ? prev.filter(b => b.id !== bookId) : []));
+      if (selectedBook?.id === bookId) setSelectedBook(null);
+
+      // 2. Perform backend archive
       await api.delete(`/books/${bookId}`);
+
+      // 3. Sync live database state and dashboard metric numbers
       await reloadBooks();
       await loadDashboardData();
-      if (selectedBook?.id === bookId) setSelectedBook(null);
     } catch (err) {
+      await reloadBooks();
       alert(err.message || 'Failed to archive book');
     }
   };
@@ -711,7 +744,7 @@ export default function BooksModule({
           </div>
 
           {/* Branch Filter */}
-          {branches.length > 0 && (
+          {activeRole !== 'member' && branches.length > 0 && (
             <select
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
@@ -762,6 +795,7 @@ export default function BooksModule({
       {/* Main Catalog Table (Extracted for strict SRP) */}
       <BookCatalogTable
         books={filteredBooks}
+        isLoading={isLoading}
         searchQuery={searchQuery}
         selectedCategory={selectedCategory}
         selectedBranch={selectedBranch}
@@ -769,6 +803,7 @@ export default function BooksModule({
         canUpdate={canUpdate}
         canScan={canScan}
         canDelete={canDelete}
+        activeRole={activeRole}
         onClearFilters={() => { setSearchQuery(''); setSelectedBranch(''); setSelectedCategory(''); setSelectedAvailability(''); }}
         onOpenAddModal={() => { resetAddForm(); setShowAddModal(true); }}
         onSelectBook={(b) => { setSelectedBook(b); setDetailTab('info'); }}
@@ -981,6 +1016,20 @@ export default function BooksModule({
         onFileChange={handleCsvFileChange}
         onExecuteImport={handleExecuteCsvImport}
       />
+
+      {/* Book Details & Copy Drawer with Member Hold / Reservation actions */}
+      {selectedBook && (
+        <BookCopyDrawer
+          book={selectedBook}
+          onClose={() => setSelectedBook(null)}
+          canUpdate={canUpdate}
+          activeRole={activeRole}
+          activeTenant={activeTenant}
+          onOpenAddCopy={(bookId) => { resetAddCopyForm(bookId); setShowAddCopyModal(true); }}
+          onOpenReplaceBarcode={(copy) => { setSelectedCopyForBarcode(copy); setShowReplaceBarcodeModal(true); }}
+          onNavigate={onNavigate}
+        />
+      )}
     </div>
   );
 }

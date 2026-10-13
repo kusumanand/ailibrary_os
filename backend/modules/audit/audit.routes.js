@@ -9,8 +9,8 @@ const auditController = require('./audit.controller');
 const router = express.Router();
 router.use(authenticate, requireTenant);
 
-router.get('/dashboard', requirePermission('AUDIT_LOG_VIEW'), (req, res) => auditController.getDashboard(req, res));
-router.get('/', requirePermission('AUDIT_LOG_VIEW'), (req, res) => auditController.listLogs(req, res));
+router.get('/dashboard', requirePermission('AUDIT_LOG_VIEW', 'AUDIT_VIEW_LIMITED'), (req, res) => auditController.getDashboard(req, res));
+router.get('/', requirePermission('AUDIT_LOG_VIEW', 'AUDIT_VIEW_LIMITED'), (req, res) => auditController.listLogs(req, res));
 router.get('/sessions', requirePermission('AUDIT_LOG_VIEW'), (req, res) => auditController.listSessions(req, res));
 router.delete('/sessions/:id', requirePermission('AUDIT_LOG_VIEW'), (req, res) => auditController.revokeSession(req, res));
 router.get('/export/csv', requirePermission('AUDIT_LOG_VIEW'), (req, res) => auditController.exportCsv(req, res));

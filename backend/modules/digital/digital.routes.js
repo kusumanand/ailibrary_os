@@ -20,6 +20,8 @@ router.post('/licenses', requirePermission('DIGITAL_LICENSE_CREATE'), (req, res)
 // Digital Books Catalog
 router.get('/books', requirePermission('DIGITAL_LIBRARY_VIEW'), (req, res) => digitalController.listBooks(req, res));
 router.post('/books', requirePermission('DIGITAL_BOOK_CREATE'), requireFeature('DIGITAL_LIBRARY'), (req, res) => digitalController.createBook(req, res));
+router.put('/books/:id', requirePermission('DIGITAL_BOOK_UPDATE', 'EBOOK_MANAGE', 'BOOK_UPDATE'), (req, res) => digitalController.updateBook(req, res));
+router.delete('/books/:id', requirePermission('DIGITAL_BOOK_DELETE', 'EBOOK_MANAGE', 'BOOK_DELETE'), (req, res) => digitalController.deleteBook(req, res));
 router.get('/books/:id/download', (req, res) => digitalController.downloadBook(req, res));
 router.get('/books/:id/search', (req, res) => digitalController.searchBook(req, res));
 

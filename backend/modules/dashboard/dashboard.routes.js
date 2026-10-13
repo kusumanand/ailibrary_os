@@ -1,5 +1,5 @@
 const express = require('express');
-const { authenticate, requireTenant, requirePermission } = require('../../middleware/rbac');
+const { authenticate, requireTenant, requirePermission, requireFeature } = require('../../middleware/rbac');
 const dashboardController = require('./dashboard.controller');
 
 /**
@@ -21,6 +21,6 @@ router.get('/procurement', requirePermission('VENDOR_VIEW', 'PURCHASE_ORDER_MANA
 router.get('/alerts', (req, res) => dashboardController.getAlerts(req, res));
 router.get('/activity', (req, res) => dashboardController.getActivity(req, res));
 router.get('/popular-books', (req, res) => dashboardController.getPopularBooks(req, res));
-router.get('/ai-insights', (req, res) => dashboardController.getAiInsights(req, res));
+router.get('/ai-insights', requirePermission('AI_INSIGHTS_VIEW'), requireFeature('AI_ENGINE'), (req, res) => dashboardController.getAiInsights(req, res));
 
 module.exports = router;

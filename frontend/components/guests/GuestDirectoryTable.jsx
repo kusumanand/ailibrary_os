@@ -68,7 +68,7 @@ export default function GuestDirectoryTable({
       {/* Directory Table */}
       <div className="glass-card overflow-hidden shadow-sm">
         <div className="overflow-x-auto w-full custom-scrollbar">
-          <table className="custom-table text-xs min-w-[1050px] w-full">
+          <table className="custom-table text-xs min-w-[1150px] w-full">
             <thead>
               <tr>
                 <th className="w-24">Guest Code</th>
@@ -78,6 +78,7 @@ export default function GuestDirectoryTable({
                 <th>Type & Institution</th>
                 <th>Purpose</th>
                 <th>Status</th>
+                <th>Timing & Logs</th>
                 <th>Membership</th>
                 <th className="text-right w-44">Actions</th>
               </tr>
@@ -85,7 +86,7 @@ export default function GuestDirectoryTable({
             <tbody>
               {visitors.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400 font-medium">
+                  <td colSpan={10} className="py-8 text-center text-slate-400 font-medium">
                     No guest visitors found matching your search.
                   </td>
                 </tr>
@@ -133,6 +134,34 @@ export default function GuestDirectoryTable({
                       </span>
                     </td>
                     <td>
+                      {g.status === 'currently_inside' && g.latest_check_in ? (
+                        <div className="space-y-0.5 whitespace-nowrap">
+                          <div className="text-emerald-600 dark:text-emerald-400 font-bold text-[11px] font-mono flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
+                            In: {new Date(g.latest_check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {new Date(g.latest_check_in).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                          </div>
+                        </div>
+                      ) : g.status === 'checked_out' && (g.latest_check_in || g.latest_check_out) ? (
+                        <div className="space-y-0.5 whitespace-nowrap text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                          {g.latest_check_in && (
+                            <div>In: {new Date(g.latest_check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                          )}
+                          {g.latest_check_out && (
+                            <div>Out: {new Date(g.latest_check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                          )}
+                        </div>
+                      ) : g.valid_from ? (
+                        <div className="text-[10px] text-slate-400 whitespace-nowrap">
+                          Valid from: {new Date(g.valid_from).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">Not recorded</span>
+                      )}
+                    </td>
+                    <td>
                       {g.membership_status === 'converted' ? (
                         <span className="badge badge-success text-[10px] flex items-center gap-1 whitespace-nowrap">
                           <Check size={10} /> Member
@@ -145,14 +174,14 @@ export default function GuestDirectoryTable({
                       <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                         {g.status === 'currently_inside' ? (
                           <button
-                            onClick={() => onCheckOut(g.id)}
+                            onClick={() => onCheckOut(g)}
                             className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                           >
                             <LogOut size={12} /> Check-out
                           </button>
                         ) : (
                           <button
-                            onClick={() => onCheckIn(g.id)}
+                            onClick={() => onCheckIn(g)}
                             disabled={g.status === 'blocked'}
                             className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                           >

@@ -7,6 +7,7 @@ import { Layers, Info, Pencil, Archive } from 'lucide-react';
  */
 export default function ShelfTable({
   filteredShelves = [],
+  isLoading = false,
   searchQuery,
   selectedBranch,
   quickFilter,
@@ -27,7 +28,25 @@ export default function ShelfTable({
         <span className="text-xs text-slate-500">Real-time database occupancy metrics</span>
       </div>
 
-      {filteredShelves.length === 0 ? (
+      {isLoading ? (
+        <div className="p-6 space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center justify-between gap-4 py-2 border-b border-slate-100 dark:border-slate-800/50 last:border-none">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg skeleton-shimmer shrink-0" />
+                <div className="space-y-1.5">
+                  <div className="h-4 w-36 rounded-md skeleton-shimmer" />
+                  <div className="h-2.5 w-24 rounded-md skeleton-shimmer" />
+                </div>
+              </div>
+              <div className="h-4 w-40 rounded-md skeleton-shimmer hidden sm:block" />
+              <div className="h-4 w-24 rounded-md skeleton-shimmer hidden md:block" />
+              <div className="h-5 w-16 rounded-full skeleton-shimmer" />
+              <div className="h-7 w-16 rounded-lg skeleton-shimmer" />
+            </div>
+          ))}
+        </div>
+      ) : filteredShelves.length === 0 ? (
         <div className="p-12 text-center space-y-3">
           <Layers size={40} className="mx-auto text-slate-400 dark:text-slate-500" />
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">

@@ -52,14 +52,11 @@ class InAppProvider extends CommunicationProvider {
 }
 
 /**
- * Email Provider (SMTP / API / Sandbox)
+ * Email Provider (SMTP / Sandbox)
  */
 class EmailProvider extends CommunicationProvider {
   constructor() {
-    super(process.env.EMAIL_PROVIDER || 'smtp_sandbox', 'email');
-    this.apiKey = process.env.EMAIL_API_KEY || process.env.SMTP_PASSWORD;
-    this.fromEmail = process.env.EMAIL_FROM || 'no-reply@libraricore.com';
-    this.isLive = Boolean(process.env.EMAIL_API_KEY && !process.env.EMAIL_API_KEY.includes('mock'));
+    super(process.env.EMAIL_PROVIDER || 'smtp', 'email');
   }
 
   async send({ recipient, subject, body, metadata = {} }) {
@@ -67,34 +64,51 @@ class EmailProvider extends CommunicationProvider {
       return { success: false, error: 'Invalid email recipient address', errorCode: 'INVALID_RECIPIENT' };
     }
 
-    // If live API credentials configured
-    if (this.isLive) {
-      try {
-        // e.g. Resend / SendGrid / SES integration
-        // const response = await fetch(...);
-      } catch (err) {
-        return { success: false, error: err.message, errorCode: 'EMAIL_PROVIDER_ERROR' };
-      }
-    }
+    try {
+      const emailService = require('./email.service');
+      const { renderEmailHtml } = require('./emailTemplates');
 
-    // Deterministic Sandbox Delivery
-    const messageId = `msg_email_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
-    return {
-      success: true,
-      providerMessageId: messageId,
-      deliveredAt: new Date(),
-      isSandbox: !this.isLive
-    };
+      const eventName = metadata.eventName || 'GENERAL_NOTIFICATION';
+      const eventVars = metadata.variables || {};
+
+      const htmlBody = renderEmailHtml(eventName, {
+        ...eventVars,
+        subject,
+        body
+      });
+
+      const dispatchResult = await emailService.sendEmail({
+        to: recipient,
+        subject,
+        text: body,
+        html: htmlBody,
+        metadata
+      });
+
+      return {
+        success: true,
+        providerMessageId: dispatchResult.messageId || `msg_email_${Date.now()}`,
+        deliveredAt: dispatchResult.deliveredAt || new Date(),
+        isSandbox: Boolean(dispatchResult.sandbox)
+      };
+    } catch (err) {
+      console.warn('EmailProvider dispatch error:', err.message);
+      return {
+        success: false,
+        error: err.message,
+        errorCode: 'EMAIL_PROVIDER_ERROR'
+      };
+    }
   }
 
   getStatus() {
-    return {
-      provider: this.name,
-      channel: 'email',
-      isConfigured: true,
-      fromAddress: this.fromEmail,
-      mode: this.isLive ? 'Live API' : 'Secure Sandbox'
-    };
+    const emailService = require('./email.service');
+    return emailService.getStatus();
+  }
+
+  async verify() {
+    const emailService = require('./email.service');
+    return await emailService.verifyConnection();
   }
 }
 

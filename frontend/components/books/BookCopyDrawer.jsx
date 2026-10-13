@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import { BookOpen, X, Barcode, Heart, Clock, Star, FileText, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { BookOpen, X, Barcode, Heart, Clock, Star, FileText, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
 
 /**
@@ -25,13 +25,17 @@ export default function BookCopyDrawer({
   const [isInWishlist, setIsInWishlist] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [selectedPickupBranch, setSelectedPickupBranch] = useState('');
+  const [isReservedByMember, setIsReservedByMember] = useState(false);
+  const [memberLoanForBook, setMemberLoanForBook] = useState(null);
+  const [renewing, setRenewing] = useState(false);
 
   const isMember = (activeRole || '').toLowerCase() === 'member';
+  const targetBookId = book?.id || book?.bookId || book?.book_id || book?._id;
 
   useEffect(() => {
-    if (book?.id) {
+    if (targetBookId) {
       setLoadingReviews(true);
-      api.get(`/member/reviews/${book.id}`)
+      api.get(`/member/reviews/${targetBookId}`)
         .then(res => setReviewsData(res || { reviews: [], avgRating: 0, totalReviews: 0 }))
         .catch(() => setReviewsData({ reviews: [], avgRating: 0, totalReviews: 0 }))
         .finally(() => setLoadingReviews(false));
@@ -40,28 +44,55 @@ export default function BookCopyDrawer({
         api.get('/member/wishlist')
           .then(list => {
             if (Array.isArray(list)) {
-              setIsInWishlist(list.some(item => item.bookId === book.id));
+              setIsInWishlist(list.some(item => item.bookId === targetBookId));
+            }
+          })
+          .catch(() => null);
+
+        api.get('/reservations')
+          .then(resvs => {
+            if (Array.isArray(resvs)) {
+              const hasActive = resvs.some(r => r.bookId === targetBookId && ['pending', 'approved', 'ready'].includes(r.status));
+              setIsReservedByMember(hasActive);
+            }
+          })
+          .catch(() => null);
+
+        api.get('/member/loans')
+          .then(loansList => {
+            if (Array.isArray(loansList)) {
+              const activeLoan = loansList.find(l => (l.bookId === targetBookId || l.book_id === targetBookId) && ['issued', 'overdue'].includes(l.status));
+              setMemberLoanForBook(activeLoan || null);
             }
           })
           .catch(() => null);
       }
     }
-  }, [book?.id, isMember]);
+  }, [targetBookId, isMember]);
 
   if (!book) return null;
 
   const copies = book.copies || [];
   const availableCopies = copies.filter(c => c.status === 'available').length;
+  const issuedCopies = copies.filter(c => c.status === 'issued').length;
+  const reservedCopies = copies.filter(c => c.status === 'reserved').length;
+  const damagedCopies = copies.filter(c => c.status === 'damaged' || c.condition === 'damaged').length;
+  const lostCopies = copies.filter(c => c.status === 'lost' || c.condition === 'lost').length;
 
   const handleReserve = async () => {
+    if (!targetBookId) {
+      setActionFeedback({ type: 'error', message: 'Book identifier missing.' });
+      return;
+    }
     setReserving(true);
     setActionFeedback({ type: '', message: '' });
     try {
       await api.post('/reservations', {
-        bookId: book.id,
+        bookId: targetBookId,
         pickupBranchId: selectedPickupBranch || undefined
       });
-      setActionFeedback({ type: 'success', message: 'Book reservation placed! You will be notified when available for pickup.' });
+      setIsReservedByMember(true);
+      setActionFeedback({ type: 'success', message: 'Book reservation placed! You will be notified when ready for counter pickup.' });
     } catch (err) {
       setActionFeedback({ type: 'error', message: err.message || 'Failed to place reservation.' });
     } finally {
@@ -70,14 +101,15 @@ export default function BookCopyDrawer({
   };
 
   const handleToggleWishlist = async () => {
+    if (!targetBookId) return;
     setWishlistLoading(true);
     try {
       if (isInWishlist) {
-        await api.delete(`/member/wishlist/${book.id}`);
+        await api.delete(`/member/wishlist/${targetBookId}`);
         setIsInWishlist(false);
         setActionFeedback({ type: 'success', message: 'Removed from your wishlist.' });
       } else {
-        await api.post(`/member/wishlist/${book.id}`);
+        await api.post(`/member/wishlist/${targetBookId}`);
         setIsInWishlist(true);
         setActionFeedback({ type: 'success', message: 'Saved to your wishlist!' });
       }
@@ -85,6 +117,28 @@ export default function BookCopyDrawer({
       setActionFeedback({ type: 'error', message: err.message || 'Failed to update wishlist.' });
     } finally {
       setWishlistLoading(false);
+    }
+  };
+
+  const handleRenew = async () => {
+    if (!memberLoanForBook) return;
+    setRenewing(true);
+    setActionFeedback({ type: '', message: '' });
+    try {
+      const res = await api.post(`/member/loans/${memberLoanForBook.id}/renew`);
+      setActionFeedback({ type: 'success', message: res.message || 'Book renewed successfully!' });
+      if (res.newDueDate) {
+        setMemberLoanForBook(prev => ({
+          ...prev,
+          dueDate: res.newDueDate,
+          renewCount: (prev?.renewCount || 0) + 1,
+          status: 'issued'
+        }));
+      }
+    } catch (err) {
+      setActionFeedback({ type: 'error', message: err.message || 'Renewal failed. Limit reached or title is reserved.' });
+    } finally {
+      setRenewing(false);
     }
   };
 
@@ -152,6 +206,41 @@ export default function BookCopyDrawer({
 
         {/* Scrollable Tab Body */}
         <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar min-h-0">
+          {/* Member Active Borrowing Callout */}
+          {isMember && memberLoanForBook && (
+            <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shrink-0">
+                  <RefreshCw size={16} />
+                </div>
+                <div>
+                  <h4 className="font-bold text-xs text-indigo-950 dark:text-indigo-200">You Currently Have This Book Borrowed</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Barcode: <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{memberLoanForBook.barcode}</span> &nbsp;•&nbsp;
+                    Due Date: <span className="font-bold text-slate-900 dark:text-white">{new Date(memberLoanForBook.dueDate).toLocaleDateString()}</span> &nbsp;•&nbsp;
+                    Renewals: <span className="font-bold text-slate-800 dark:text-slate-200">{memberLoanForBook.renewCount || 0} / 3</span>
+                  </p>
+                </div>
+              </div>
+
+              {memberLoanForBook.renewCount >= 3 ? (
+                <span className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-500 border border-slate-300 dark:border-slate-700 shrink-0">
+                  Renewal Cap (3/3)
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRenew}
+                  disabled={renewing}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 shrink-0"
+                >
+                  <RefreshCw size={13} className={renewing ? 'animate-spin' : ''} />
+                  {renewing ? 'Renewing...' : 'Renew Loan (+14d)'}
+                </button>
+              )}
+            </div>
+          )}
+
           {detailTab === 'info' && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -183,11 +272,31 @@ export default function BookCopyDrawer({
                   <span className="text-slate-400 block font-bold">Pages</span>
                   <span className="text-slate-900 dark:text-white font-medium">{book.pages || 'N/A'}</span>
                 </div>
-                <div>
-                  <span className="text-slate-400 block font-bold">Current Stock Availability</span>
-                  <span className={`font-bold ${availableCopies > 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    {availableCopies > 0 ? `${availableCopies} of ${copies.length} Copies Available` : 'All Copies Currently Checked Out'}
-                  </span>
+                <div className="col-span-1 sm:col-span-2 space-y-2 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800">
+                  <span className="text-slate-400 block font-bold text-[11px]">Copy Inventory & Availability Status</span>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <span className="px-2.5 py-1 rounded-lg font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                      🟢 {availableCopies} Available
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg font-semibold bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                      🟡 {issuedCopies} Issued
+                    </span>
+                    {reservedCopies > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg font-semibold bg-purple-100 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
+                        🟣 {reservedCopies} On Hold / Reserved
+                      </span>
+                    )}
+                    {damagedCopies > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg font-semibold bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
+                        🔴 {damagedCopies} Damaged (In Repair)
+                      </span>
+                    )}
+                    {lostCopies > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg font-semibold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+                        ⚪ {lostCopies} Lost
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="col-span-1 sm:col-span-2">
                   <span className="text-slate-400 block font-bold">Description</span>
@@ -374,15 +483,47 @@ export default function BookCopyDrawer({
                 </button>
               )}
 
-              {availableCopies === 0 && (
-                <button
-                  type="button"
-                  onClick={handleReserve}
-                  disabled={reserving}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-500 transition flex items-center gap-1.5 shadow-sm"
-                >
-                  <Clock size={14} /> {reserving ? 'Reserving...' : 'Reserve Title'}
-                </button>
+              {memberLoanForBook ? (
+                (memberLoanForBook.renewCount >= 3) ? (
+                  <span className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-500 border border-slate-300 dark:border-slate-700">
+                    Loan Cap Reached (3/3)
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleRenew}
+                    disabled={renewing}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw size={14} className={renewing ? 'animate-spin' : ''} />
+                    {renewing ? 'Renewing...' : 'Renew Loan (+14d)'}
+                  </button>
+                )
+              ) : isReservedByMember ? (
+                <span className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 flex items-center gap-1.5 shadow-sm">
+                  <CheckCircle2 size={14} className="text-amber-600 dark:text-amber-400" /> Active Hold / Reserved
+                </span>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleReserve}
+                    disabled={reserving}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:from-purple-500 hover:to-indigo-500 transition flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    <Clock size={14} />
+                    {reserving
+                      ? 'Placing Hold...'
+                      : availableCopies > 0
+                        ? 'Hold & Reserve for Pickup'
+                        : 'Join Waitlist / Place Hold'}
+                  </button>
+                  {availableCopies > 0 && (
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60 hidden sm:inline-flex items-center gap-1">
+                      <CheckCircle2 size={12} className="text-emerald-600" /> {availableCopies} in stock
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           ) : <div />}

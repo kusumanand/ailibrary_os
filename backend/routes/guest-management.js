@@ -6,12 +6,14 @@ const {
   guestsRouter,
   guestVisitsRouter,
   guestRequestsRouter,
-  guestEnquiriesRouter
+  guestEnquiriesRouter,
+  guestEventsRouter
 } = require('../modules/guests/guests.routes');
 
 module.exports = {
   guestsRouter,
   guestVisitsRouter,
   guestRequestsRouter,
-  guestEnquiriesRouter
+  guestEnquiriesRouter,
+  guestEventsRouter
 };

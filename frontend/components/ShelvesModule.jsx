@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../lib/api';
 import { hasRolePermission } from '../lib/rbac-config';
 import { useBranch } from '../context/BranchContext';
@@ -52,27 +52,25 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
   const [isMoving, setIsMoving] = useState(false);
   const [moveError, setMoveError] = useState('');
 
-  const canCreate = hasRolePermission(activeRole, 'BRANCH_CREATE');
-  const canUpdate = hasRolePermission(activeRole, 'BRANCH_UPDATE');
-  const canDelete = hasRolePermission(activeRole, 'BRANCH_DELETE');
+  const canCreate = hasRolePermission(activeRole, 'SHELF_CREATE') || hasRolePermission(activeRole, 'BRANCH_CREATE');
+  const canUpdate = hasRolePermission(activeRole, 'SHELF_UPDATE') || hasRolePermission(activeRole, 'BRANCH_UPDATE');
+  const canDelete = hasRolePermission(activeRole, 'SHELF_DELETE') || hasRolePermission(activeRole, 'BRANCH_DELETE');
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
       const [sData, bData] = await Promise.all([
-        api.get(`/shelves${branchParam}`).catch(() => []),
-        api.get('/branches').catch(() => [])
+        api.get('/shelves').catch(() => null),
+        api.get('/branches').catch(() => null)
       ]);
-      setShelves(sData || []);
-      setBranches(bData || []);
+      if (sData !== null) setShelves(Array.isArray(sData) ? sData : (sData?.data || []));
+      if (bData !== null) setBranches(Array.isArray(bData) ? bData : (bData?.data || []));
       if (activeBranchId) {
         setFormBranchId(activeBranchId);
         setSelectedBranch(activeBranchId);
-      } else if (bData && bData.length > 0 && !formBranchId) {
-        setFormBranchId(bData[0].id);
-        setSelectedBranch('');
+      } else if (bData && bData.length > 0) {
+        setFormBranchId(prev => prev || bData[0].id);
       }
     } catch (err) {
       console.error('Failed to load shelves:', err);
@@ -80,14 +78,14 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [activeBranchId]);
 
   useEffect(() => {
     loadData();
-  }, [activeBranchId]);
+  }, [loadData]);
 
   // Filtered Shelves
-  const effectiveBranch = selectedBranch || activeBranchId;
+  const effectiveBranch = selectedBranch;
   const filteredShelves = shelves.filter((s) => {
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch =
@@ -286,6 +284,7 @@ export default function ShelvesModule({ activeTenant, activeRole }) {
       {/* Main Shelves Table */}
       <ShelfTable
         filteredShelves={filteredShelves}
+        isLoading={isLoading}
         searchQuery={searchQuery}
         selectedBranch={selectedBranch}
         quickFilter={quickFilter}

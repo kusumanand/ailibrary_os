@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   UserCog,
   UserPlus,
@@ -101,19 +101,22 @@ export default function StaffModule({ currentUserId }) {
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch Dashboard Stats & Master Lists
-  const loadOptionsAndStats = async () => {
+  // Fetch Dashboard Stats & Options
+  const loadOptionsAndStats = useCallback(async () => {
     try {
       const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
-      const [statsData, branchesData, rolesData] = await Promise.all([
+      const [statsData, branchesData, rolesData, activityData] = await Promise.all([
         api.get(`/staff/dashboard${branchParam}`).catch(() => null),
         api.get('/branches').catch(() => []),
-        api.get('/staff/roles-permissions').catch(() => ({ roles: [], allPermissions: [] }))
+        api.get('/staff/roles-permissions').catch(() => ({ roles: [], allPermissions: [] })),
+        api.get(`/staff/activity${branchParam}`).catch(() => [])
       ]);
       if (statsData) setStats(statsData);
       if (Array.isArray(branchesData)) setBranches(branchesData);
       if (rolesData?.roles) setRolesMatrix(rolesData.roles);
       if (Array.isArray(rolesData?.allPermissions)) setAllPermissions(rolesData.allPermissions);
+      if (Array.isArray(activityData)) setActivities(activityData);
+      else if (activityData?.activityLogs) setActivities(activityData.activityLogs);
       if (activeBranchId) {
         setFormData(prev => ({ ...prev, branchId: activeBranchId, branchIds: [activeBranchId] }));
         setBranchFilter(activeBranchId);
@@ -123,10 +126,10 @@ export default function StaffModule({ currentUserId }) {
     } catch (err) {
       console.error('Failed loading staff options:', err);
     }
-  };
+  }, [activeBranchId]);
 
   // Fetch Staff Directory
-  const loadStaff = async (page = 1) => {
+  const loadStaff = useCallback(async (page = 1) => {
     setIsLoading(true);
     setError('');
     try {
@@ -152,10 +155,10 @@ export default function StaffModule({ currentUserId }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [branchFilter, activeBranchId, pagination.limit, searchQuery, roleFilter, statusFilter]);
 
   // Fetch Invitations
-  const loadInvitations = async () => {
+  const loadInvitations = useCallback(async () => {
     try {
       const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
       const res = await api.get(`/staff/invitations${branchParam}`);
@@ -163,10 +166,10 @@ export default function StaffModule({ currentUserId }) {
     } catch (err) {
       console.error('Failed loading invitations:', err);
     }
-  };
+  }, [activeBranchId]);
 
   // Fetch Activity Logs
-  const loadActivities = async () => {
+  const loadActivities = useCallback(async () => {
     try {
       const branchParam = activeBranchId ? `?branchId=${activeBranchId}` : '';
       const res = await api.get(`/staff/activity${branchParam}`);
@@ -174,17 +177,17 @@ export default function StaffModule({ currentUserId }) {
     } catch (err) {
       console.error('Failed loading staff activity:', err);
     }
-  };
+  }, [activeBranchId]);
 
   useEffect(() => {
     loadOptionsAndStats();
-  }, [activeBranchId]);
+  }, [loadOptionsAndStats]);
 
   useEffect(() => {
     if (activeTab === 'directory') loadStaff(1);
     if (activeTab === 'invitations') loadInvitations();
     if (activeTab === 'activity') loadActivities();
-  }, [activeTab, searchQuery, roleFilter, branchFilter, statusFilter, activeBranchId]);
+  }, [activeTab, loadStaff, loadInvitations, loadActivities]);
 
   // Open Single Staff Profile Drawer
   const handleOpenProfile = async (staffId) => {

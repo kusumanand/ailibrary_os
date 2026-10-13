@@ -1,58 +1,27 @@
 'use client';
 
-import { useState } from 'react';
 import {
-  BookOpen, Users, ChevronLeft, ChevronRight,
+  BookOpen, Users,
   ArrowRight, TrendingUp, Compass, Activity
 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function LibraryAtAGlance() {
-  const [activeSlide, setActiveSlide] = useState(1);
-
-  const nextSlide = () => setActiveSlide((prev) => (prev % 3) + 1);
-  const prevSlide = () => setActiveSlide((prev) => (prev === 1 ? 3 : prev - 1));
-
   return (
     <section className="relative z-10 py-16 sm:py-24 lg:py-28 px-4 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#070b18]/70 backdrop-blur-xl overflow-hidden transition-colors duration-200 border-t border-b border-slate-200/80 dark:border-white/10">
       <div className="max-w-7xl mx-auto">
-        {/* Section Header with Slide Controls */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-14 gap-4 sm:gap-6">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/10 dark:bg-[#0e122b]/90 border border-purple-500/25 dark:border-purple-500/40 text-purple-700 dark:text-purple-300 text-[11px] font-semibold tracking-wide mb-4 shadow-sm backdrop-blur-md">
-              <Compass size={13} className="text-purple-600 dark:text-purple-400" />
-              Module Showcase
-            </div>
-            <h2 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.15]">
-              Your Library, <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">at a Glance.</span>
-            </h2>
-            <p className="mt-2 sm:mt-3 text-slate-600 dark:text-slate-300 text-xs sm:text-base font-normal">
-              Powerful modules for complete institutional control and transparent oversight.
-            </p>
+        {/* Section Header */}
+        <div className="mb-8 sm:mb-14">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/10 dark:bg-[#0e122b]/90 border border-purple-500/25 dark:border-purple-500/40 text-purple-700 dark:text-purple-300 text-[11px] font-semibold tracking-wide mb-4 shadow-sm backdrop-blur-md">
+            <Compass size={13} className="text-purple-600 dark:text-purple-400" />
+            Module Showcase
           </div>
-
-          {/* Slider Pagination Controls */}
-          <div className="flex items-center gap-4 self-start md:self-end">
-            <div className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-              <span className="text-purple-600 dark:text-cyan-400 font-extrabold text-sm">0{activeSlide}</span> / 03
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={prevSlide}
-                aria-label="Previous Slide"
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/90 text-slate-700 dark:text-white flex items-center justify-center hover:border-purple-400 hover:text-purple-600 dark:hover:text-cyan-400 transition-colors shadow-sm cursor-pointer"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button
-                onClick={nextSlide}
-                aria-label="Next Slide"
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0c1328]/90 text-slate-700 dark:text-white flex items-center justify-center hover:border-purple-400 hover:text-purple-600 dark:hover:text-cyan-400 transition-colors shadow-sm cursor-pointer"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
+          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-bold text-slate-900 dark:text-white tracking-tight leading-[1.15]">
+            Your Library, <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 dark:from-purple-400 dark:via-indigo-300 dark:to-cyan-400 bg-clip-text text-transparent">at a Glance.</span>
+          </h2>
+          <p className="mt-2 sm:mt-3 text-slate-600 dark:text-slate-300 text-xs sm:text-base font-normal max-w-2xl">
+            Powerful modules for complete institutional control and transparent oversight.
+          </p>
         </div>
 
         {/* 3 Showcase Grid Cards */}

@@ -1,4 +1,5 @@
 const aiEngineService = require('./ai-engine.service');
+const { logAction } = require('../../utils/audit');
 
 /**
  * AI Engine Controller
@@ -7,7 +8,17 @@ const aiEngineService = require('./ai-engine.service');
 class AiEngineController {
   async getSummary(req, res) {
     try {
-      const summary = await aiEngineService.getSummary(req.tenantId);
+      const branchId = req.branchId || req.query.branchId || null;
+      const summary = await aiEngineService.getSummary(req.tenantId, branchId);
+      await logAction({
+        tenantId: req.tenantId,
+        userId: req.user?.userId,
+        action: 'AI_INVENTORY_ANALYSIS',
+        module: 'ai_engine',
+        resourceType: 'analytics',
+        details: {},
+        ipAddress: req.ip
+      });
       res.json(summary);
     } catch (err) {
       console.error('AI engine summary error:', err);
@@ -17,7 +28,17 @@ class AiEngineController {
 
   async getRecommendations(req, res) {
     try {
-      const recs = await aiEngineService.getRecommendations(req.tenantId);
+      const branchId = req.branchId || req.query.branchId || null;
+      const recs = await aiEngineService.getRecommendations(req.tenantId, branchId);
+      await logAction({
+        tenantId: req.tenantId,
+        userId: req.user?.userId,
+        action: 'AI_RECOMMENDATIONS_FETCH',
+        module: 'ai_engine',
+        resourceType: 'recommendations',
+        details: {},
+        ipAddress: req.ip
+      });
       res.json(recs);
     } catch (err) {
       console.error('AI recommendations error:', err);
@@ -26,13 +47,23 @@ class AiEngineController {
   }
 
   async chat(req, res) {
-    const { prompt } = req.body;
+    const { prompt, branchId: bodyBranchId } = req.body;
     if (!prompt) {
       return res.status(400).json({ error: 'Prompt query is required' });
     }
 
     try {
-      const result = await aiEngineService.chat(req.tenantId, prompt);
+      const branchId = bodyBranchId || req.branchId || req.query.branchId || null;
+      const result = await aiEngineService.chat(req.tenantId, prompt, branchId);
+      await logAction({
+        tenantId: req.tenantId,
+        userId: req.user?.userId,
+        action: 'AI_ASSISTANT_CHAT',
+        module: 'ai_engine',
+        resourceType: 'ai_queries',
+        details: { prompt: String(prompt).slice(0, 80), aiMode: result.aiMode },
+        ipAddress: req.ip
+      });
       res.json(result);
     } catch (err) {
       console.error('AI assistant chat error:', err);
@@ -40,21 +71,19 @@ class AiEngineController {
     }
   }
 
-  async generateQuiz(req, res) {
-    const { topic, bookId } = req.body;
-    try {
-      const quiz = await aiEngineService.generateQuiz(req.tenantId, topic, bookId);
-      res.json(quiz);
-    } catch (err) {
-      console.error('AI assistant quiz error:', err);
-      res.status(500).json({ error: 'Failed to generate study flashcards quiz' });
-    }
-  }
-
   async generateCitation(req, res) {
     const { bookId, customData } = req.body;
     try {
       const citations = await aiEngineService.generateCitation(req.tenantId, bookId, customData);
+      await logAction({
+        tenantId: req.tenantId,
+        userId: req.user?.userId,
+        action: 'AI_CITATION_GENERATED',
+        module: 'ai_engine',
+        resourceType: 'citations',
+        details: { bookId: bookId || null },
+        ipAddress: req.ip
+      });
       res.json(citations);
     } catch (err) {
       console.error('Citation generation error:', err);

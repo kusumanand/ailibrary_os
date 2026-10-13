@@ -20,6 +20,7 @@ const ROLE_PERMISSIONS = {
     'STAFF_VIEW', 'STAFF_CREATE', 'STAFF_UPDATE', 'STAFF_DELETE', 'STAFF_SUSPEND', 'STAFF_PERMISSION_MANAGE',
     'REPORT_VIEW', 'REPORT_EXPORT', 'CUSTOM_REPORT_CREATE',
     'BRANCH_VIEW', 'BRANCH_CREATE', 'BRANCH_UPDATE', 'BRANCH_DELETE',
+    'SHELF_VIEW', 'SHELF_CREATE', 'SHELF_UPDATE', 'SHELF_DELETE',
     'VENDOR_VIEW', 'VENDOR_MANAGE', 'PURCHASE_ORDER_MANAGE', 'BUDGET_MANAGE',
     'DIGITAL_LIBRARY_VIEW', 'EBOOK_MANAGE', 'DRM_MANAGE', 'DIGITAL_BOOK_CREATE', 'DIGITAL_BOOK_UPDATE', 'DIGITAL_BOOK_DELETE', 'DIGITAL_LICENSE_CREATE',
     'AI_INSIGHTS_VIEW', 'AI_RECOMMENDATIONS', 'AI_DEMAND_FORECAST', 'AI_DEAD_STOCK', 'READING_ANALYTICS', 'CITATION_GENERATE',
@@ -38,7 +39,7 @@ const ROLE_PERMISSIONS = {
     'RESERVATION_MANAGE', 'RESERVATION_VIEW', 'RESERVATION_APPROVE', 'RESERVATION_UPDATE',
     'FINE_VIEW', 'FINE_COLLECT', 'FINE_PARTIAL_PAYMENT',
     'REPORT_VIEW', 'REPORT_EXPORT',
-    'BRANCH_VIEW', 'VENDOR_VIEW', 'DIGITAL_LIBRARY_VIEW', 'EBOOK_MANAGE', 'AI_INSIGHTS_VIEW', 'AI_RECOMMENDATIONS', 'CITATION_GENERATE',
+    'BRANCH_VIEW', 'SHELF_VIEW', 'SHELF_CREATE', 'SHELF_UPDATE', 'VENDOR_VIEW', 'DIGITAL_LIBRARY_VIEW', 'EBOOK_MANAGE', 'DRM_MANAGE', 'DIGITAL_BOOK_CREATE', 'DIGITAL_BOOK_UPDATE', 'DIGITAL_BOOK_DELETE', 'DIGITAL_LICENSE_CREATE', 'AI_INSIGHTS_VIEW', 'AI_RECOMMENDATIONS', 'CITATION_GENERATE',
     'DASHBOARD_VIEW', 'INVENTORY_VIEW', 'INVENTORY_UPDATE', 'NOTIFICATION_VIEW', 'AUDIT_VIEW_LIMITED',
     'GUEST_VIEW', 'GUEST_CREATE', 'GUEST_UPDATE', 'GUEST_CONVERT_MEMBER',
     'GUEST_VISIT_VIEW', 'GUEST_VISIT_CREATE', 'GUEST_VISIT_UPDATE', 'GUEST_REQUEST_VIEW', 'GUEST_REQUEST_MANAGE',
@@ -50,7 +51,7 @@ const ROLE_PERMISSIONS = {
     'MEMBER_VIEW',
     'CIRCULATION_VIEW', 'BOOK_ISSUE', 'BOOK_RETURN', 'BOOK_RENEW', 'CIRCULATION_ISSUE', 'CIRCULATION_RETURN', 'CIRCULATION_RENEW',
     'RESERVATION_VIEW', 'RESERVATION_UPDATE', 'DASHBOARD_VIEW', 'INVENTORY_VIEW', 'INVENTORY_UPDATE', 'NOTIFICATION_VIEW',
-    'FINE_VIEW', 'FINE_COLLECT', 'REPORT_VIEW', 'BRANCH_VIEW',
+    'FINE_VIEW', 'FINE_COLLECT', 'REPORT_VIEW', 'BRANCH_VIEW', 'SHELF_VIEW',
     'AI_INSIGHTS_VIEW', 'AI_RECOMMENDATIONS', 'CITATION_GENERATE',
     'GUEST_VIEW', 'GUEST_CREATE', 'GUEST_VISIT_VIEW', 'GUEST_VISIT_CREATE', 'GUEST_VISIT_UPDATE',
     'GUEST_REQUEST_VIEW', 'GUEST_REQUEST_MANAGE', 'GUEST_ENQUIRY_VIEW', 'GUEST_ENQUIRY_MANAGE', 'GUEST_MANAGE'
@@ -91,24 +92,40 @@ function authenticate(req, res, next) {
 }
 
 // 2. Tenant & Branch Isolation Guard
-function requireTenant(req, res, next) {
+async function requireTenant(req, res, next) {
   const headerTenant = req.headers?.['x-tenant-id'];
   const userTenantId = req.user?.tenant_id || req.user?.tenantId;
   const userRole = req.user ? normalizeRole(req.user.role) : 'guest';
   const isSuperAdmin = userRole === 'super_admin';
   const isBranchScopedStaff = ['librarian', 'assistant_librarian'].includes(userRole);
+  const isMember = userRole === 'member';
+  const isBranchScoped = isBranchScopedStaff || isMember;
 
   const rawBranch = req.headers?.['x-branch-id'] || req.query?.branchId || (req.body && req.body.branchId);
   const parsedBranch = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined' && rawBranch !== 'null') ? rawBranch : null;
 
-  // Librarian & Assistant Librarian branch lockdown
-  if (isBranchScopedStaff) {
-    const assignedBranchId = req.user?.branchId || req.user?.branch_id || null;
-    if (parsedBranch && assignedBranchId && parsedBranch !== assignedBranchId) {
-      return res.status(403).json({
-        code: 'FORBIDDEN_BRANCH_ACCESS',
-        error: 'You do not have permission to access branches other than your assigned branch.'
-      });
+  // Member, Librarian & Assistant Librarian branch lockdown
+  if (isBranchScoped) {
+    let assignedBranchId = req.user?.branchId || req.user?.branch_id || null;
+    if (!assignedBranchId && (req.user?.userId || req.user?.id)) {
+      try {
+        const userRes = await pool.query('SELECT branch_id FROM users WHERE id = $1', [req.user.userId || req.user.id]);
+        if (userRes.rows.length > 0 && userRes.rows[0].branch_id) {
+          assignedBranchId = userRes.rows[0].branch_id;
+          if (req.user) req.user.branchId = assignedBranchId;
+        }
+      } catch (err) {
+        console.error('Error resolving user branchId in requireTenant:', err);
+      }
+    }
+
+    if (rawBranch && rawBranch !== 'undefined' && rawBranch !== 'null') {
+      if (assignedBranchId && rawBranch !== assignedBranchId) {
+        return res.status(403).json({
+          code: 'FORBIDDEN_BRANCH_ACCESS',
+          error: 'You do not have permission to access branches other than your assigned branch.'
+        });
+      }
     }
     req.branchId = assignedBranchId;
   } else {
@@ -128,6 +145,29 @@ function requireTenant(req, res, next) {
       });
     }
     req.tenantId = userTenantId;
+
+    if (req.branchId) {
+      const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(req.branchId);
+      if (!isUuid) {
+        req.branchId = null;
+      } else {
+        try {
+          const branchCheck = await pool.query(
+            'SELECT id FROM branches WHERE id = $1 AND tenant_id = $2',
+            [req.branchId, userTenantId]
+          );
+          if (branchCheck.rows.length === 0) {
+            return res.status(403).json({
+              code: 'FORBIDDEN_BRANCH_ACCESS',
+              error: 'The requested branch does not exist or does not belong to your organization.'
+            });
+          }
+        } catch (dbErr) {
+          console.error('Branch verification error in requireTenant:', dbErr);
+        }
+      }
+    }
+
     return next();
   }
 
@@ -170,7 +210,11 @@ function requirePermission(...requiredPermissions) {
           [tenantId, userRole]
         );
         if (customRes.rows.length > 0) {
-          grantedPermissions = new Set(customRes.rows.map(r => r.permission_id));
+          if (userRole === 'tenant_admin') {
+            grantedPermissions = new Set([...(ROLE_PERMISSIONS[userRole] || []), ...customRes.rows.map(r => r.permission_id)]);
+          } else {
+            grantedPermissions = new Set(customRes.rows.map(r => r.permission_id));
+          }
         }
       } catch (err) {
         // Fallback to static permissions if table query fails
@@ -203,9 +247,13 @@ function requireFeature(featureFlag) {
       // If tenantId is set, fetch latest tier directly from DB to prevent stale JWT claims
       const tenantId = req.tenantId || req.user?.tenant_id || req.user?.tenantId;
       if (tenantId) {
-        const tenantRes = await pool.query('SELECT subscription_tier FROM tenants WHERE id = $1', [tenantId]);
-        if (tenantRes.rows.length > 0 && tenantRes.rows[0].subscription_tier) {
-          tier = tenantRes.rows[0].subscription_tier.toLowerCase();
+        try {
+          const tenantRes = await pool.query('SELECT subscription_tier FROM tenants WHERE id = $1', [tenantId]);
+          if (tenantRes.rows.length > 0 && tenantRes.rows[0].subscription_tier) {
+            tier = tenantRes.rows[0].subscription_tier.toLowerCase();
+          }
+        } catch (dbErr) {
+          console.warn('Feature check DB lookup fallback to token tier:', dbErr.message);
         }
       }
 

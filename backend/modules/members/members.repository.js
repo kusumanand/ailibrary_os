@@ -45,10 +45,12 @@ class MembersRepository {
       `SELECT u.id, u.full_name AS "name", u.email, u.phone_number AS "phone", u.wallet_balance AS "walletBalance",
               u.membership_expiry AS "expiryDate", u.qr_code_id AS "qrCodeId", u.card_number AS "cardNumber",
               u.card_barcode AS "cardBarcode", u.card_status AS "cardStatus",
+              u.branch_id AS "branchId", br.name AS "branchName", br.code AS "branchCode",
               u.address, u.city, u.state, u.pincode,
               mp.name AS "membershipPlan", mp.max_books_allowed AS "allowedBooks"
        FROM users u
        LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
+       LEFT JOIN branches br ON br.id = u.branch_id
        WHERE u.id = $1 AND u.tenant_id = $2`,
       [userId, tenantId]
     );
@@ -70,14 +72,17 @@ class MembersRepository {
     return result.rows[0] || null;
   }
 
-  async getExportRows(tenantId) {
+  async getExportRows(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+    const bFilter = bId ? `AND u.branch_id = '${bId}'` : '';
     const result = await pool.query(
       `SELECT u.id, u.full_name, u.email, u.phone_number, COALESCE(u.card_number, '') AS card_number, COALESCE(u.card_barcode, '') AS card_barcode,
               COALESCE(mp.name, 'Standard') AS plan_name, COALESCE(br.name, 'Main') AS branch_name, u.is_active, u.card_status, u.membership_expiry, u.created_at
        FROM users u
        LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
        LEFT JOIN branches br ON br.id = u.branch_id
-       WHERE u.tenant_id = $1 AND u.role = 'member'
+       WHERE u.tenant_id = $1 AND u.role = 'member' ${bFilter}
        ORDER BY u.created_at DESC`,
       [tenantId]
     );
@@ -232,7 +237,11 @@ class MembersRepository {
 
   async insertMember(tenantId, data) {
     const isBranchUuid = data.branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(data.branchId);
-    const branchId = isBranchUuid ? data.branchId : null;
+    let branchId = isBranchUuid ? data.branchId : null;
+    if (!branchId) {
+      const defaultBranchRes = await pool.query('SELECT id FROM branches WHERE tenant_id = $1 ORDER BY created_at ASC LIMIT 1', [tenantId]);
+      branchId = defaultBranchRes.rows[0]?.id || null;
+    }
     const isPlanUuid = data.membershipPlanId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(data.membershipPlanId);
     const isPlanInt = data.membershipPlanId && /^\d+$/.test(String(data.membershipPlanId));
     const membershipPlanId = (isPlanUuid || isPlanInt) ? data.membershipPlanId : null;
@@ -341,11 +350,43 @@ class MembersRepository {
   }
 
   async deactivateMember(tenantId, memberId) {
-    const result = await pool.query(
-      `UPDATE users SET is_active = false, card_status = 'inactive' WHERE id = $1 AND tenant_id = $2 AND role = 'member' RETURNING id`,
-      [memberId, tenantId]
-    );
-    return result.rows[0] || null;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const result = await client.query(
+        `UPDATE users SET is_active = false, card_status = 'inactive' WHERE id = $1 AND tenant_id = $2 AND role = 'member' RETURNING id`,
+        [memberId, tenantId]
+      );
+
+      if (result.rows.length > 0) {
+        // Invalidate any active password reset tokens for this deactivated member
+        await client.query(
+          `DELETE FROM password_reset_tokens WHERE user_id = $1`,
+          [memberId]
+        );
+
+        // Revoke all active refresh sessions
+        await client.query(
+          `UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`,
+          [memberId]
+        );
+
+        // Clean unread notifications
+        await client.query(
+          `DELETE FROM notifications WHERE recipient_id = $1 AND is_read = false`,
+          [memberId]
+        );
+      }
+
+      await client.query('COMMIT');
+      return result.rows[0] || null;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   // New repository methods for SRP compliance

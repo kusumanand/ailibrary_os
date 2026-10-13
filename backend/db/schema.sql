@@ -369,7 +369,7 @@ CREATE TABLE IF NOT EXISTS reservations (
   tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   book_id UUID NOT NULL REFERENCES books(id) ON DELETE CASCADE,
   member_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','fulfilled','cancelled','expired')),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'ready', 'fulfilled', 'cancelled', 'expired')),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
   fulfilled_at TIMESTAMP WITH TIME ZONE
 );

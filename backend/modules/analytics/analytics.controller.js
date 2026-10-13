@@ -4,14 +4,21 @@ const analyticsService = require('./analytics.service');
  * Analytics Controller
  * Single Responsibility: HTTP request handling and JSON response dispatch for analytics endpoints.
  */
+function extractBranchId(req) {
+  const raw = req.branchId || req.query.branchId || req.body?.branchId || null;
+  const isUuid = raw && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(raw);
+  return (isUuid && raw !== 'all' && raw !== 'undefined') ? raw : null;
+}
+
 class AnalyticsController {
   async getOverview(req, res) {
     const dateRange = req.query.dateRange || '30days';
     const startDate = req.query.startDate || null;
-    const branchId = req.branchId || req.query.branchId || null;
+    const endDate = req.query.endDate || null;
+    const branchId = extractBranchId(req);
 
     try {
-      const data = await analyticsService.getOverview(req.tenantId, branchId, dateRange, startDate);
+      const data = await analyticsService.getOverview(req.tenantId, branchId, dateRange, startDate, endDate);
       res.json(data);
     } catch (err) {
       console.error('Analytics overview error:', err);
@@ -20,12 +27,13 @@ class AnalyticsController {
   }
 
   async getCirculationReport(req, res) {
-    const branchId = req.branchId || req.query.branchId || null;
+    const branchId = extractBranchId(req);
     const dateRange = req.query.dateRange || '30days';
     const startDate = req.query.startDate || null;
+    const endDate = req.query.endDate || null;
 
     try {
-      const data = await analyticsService.getCirculationReport(req.tenantId, branchId, dateRange, startDate);
+      const data = await analyticsService.getCirculationReport(req.tenantId, branchId, dateRange, startDate, endDate);
       res.json(data);
     } catch (err) {
       console.error('Circulation report error:', err);
@@ -34,7 +42,7 @@ class AnalyticsController {
   }
 
   async getInventoryReport(req, res) {
-    const branchId = req.branchId || req.query.branchId || null;
+    const branchId = extractBranchId(req);
     try {
       const data = await analyticsService.getInventoryReport(req.tenantId, branchId);
       res.json(data);
@@ -45,8 +53,9 @@ class AnalyticsController {
   }
 
   async getBooksCatalogReport(req, res) {
+    const branchId = extractBranchId(req);
     try {
-      const data = await analyticsService.getBooksCatalogReport(req.tenantId);
+      const data = await analyticsService.getBooksCatalogReport(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('Books catalog report error:', err);
@@ -55,8 +64,9 @@ class AnalyticsController {
   }
 
   async getMembersReport(req, res) {
+    const branchId = extractBranchId(req);
     try {
-      const data = await analyticsService.getMembersReport(req.tenantId);
+      const data = await analyticsService.getMembersReport(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('Members report error:', err);
@@ -65,8 +75,9 @@ class AnalyticsController {
   }
 
   async getStaffReport(req, res) {
+    const branchId = extractBranchId(req);
     try {
-      const data = await analyticsService.getStaffReport(req.tenantId);
+      const data = await analyticsService.getStaffReport(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('Staff report error:', err);
@@ -95,8 +106,9 @@ class AnalyticsController {
   }
 
   async getKioskReport(req, res) {
+    const branchId = extractBranchId(req);
     try {
-      const data = await analyticsService.getKioskReport(req.tenantId);
+      const data = await analyticsService.getKioskReport(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('Kiosk report error:', err);
@@ -105,8 +117,9 @@ class AnalyticsController {
   }
 
   async getAuditReport(req, res) {
+    const branchId = extractBranchId(req);
     try {
-      const data = await analyticsService.getAuditReport(req.tenantId);
+      const data = await analyticsService.getAuditReport(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       console.error('Audit report error:', err);
@@ -114,92 +127,70 @@ class AnalyticsController {
     }
   }
 
-  async getSavedReports(req, res) {
-    try {
-      const data = await analyticsService.getSavedReports(req.tenantId);
-      res.json(data);
-    } catch (err) {
-      console.error('Saved reports error:', err);
-      res.status(500).json({ error: 'Internal server error loading saved reports' });
-    }
-  }
-
-  async createSavedReport(req, res) {
-    const { name, description, dataSource, columns, filters } = req.body;
-    if (!name || !dataSource) return res.status(400).json({ error: 'name and dataSource are required' });
-
-    try {
-      const report = await analyticsService.createSavedReport(req.tenantId, req.user.userId, {
-        name,
-        description,
-        dataSource,
-        columns,
-        filters
-      });
-      res.status(201).json(report);
-    } catch (err) {
-      console.error('Create saved report error:', err);
-      res.status(500).json({ error: 'Internal server error creating saved report' });
-    }
-  }
-
-  async getScheduledReports(req, res) {
-    try {
-      const data = await analyticsService.getScheduledReports(req.tenantId);
-      res.json(data);
-    } catch (err) {
-      console.error('Scheduled reports error:', err);
-      res.status(500).json({ error: 'Internal server error loading scheduled reports' });
-    }
-  }
-
-  async createScheduledReport(req, res) {
-    const { reportName, dataSource, frequency, recipients, format } = req.body;
-    if (!reportName || !recipients) return res.status(400).json({ error: 'reportName and recipients are required' });
-
-    try {
-      const report = await analyticsService.createScheduledReport(req.tenantId, req.user.userId, {
-        reportName,
-        dataSource,
-        frequency,
-        recipients,
-        format
-      });
-      res.status(201).json(report);
-    } catch (err) {
-      console.error('Create scheduled report error:', err);
-      res.status(500).json({ error: 'Internal server error creating scheduled report' });
-    }
-  }
-
   async getPopularBooks(req, res) {
+    const branchId = extractBranchId(req);
     try {
-      const data = await analyticsService.getPopularBooks(req.tenantId);
+      const data = await analyticsService.getPopularBooks(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
       res.status(500).json({ error: 'Internal server error' });
     }
   }
 
-  getInsights(req, res) {
-    res.json(analyticsService.getAiInsights());
+  async getInsights(req, res) {
+    const branchId = extractBranchId(req);
+    try {
+      const data = await analyticsService.getAiInsights(req.tenantId, branchId);
+      res.json(data);
+    } catch (err) {
+      console.error('getInsights error:', err);
+      res.status(500).json({ error: 'Failed to generate AI insights' });
+    }
   }
 
-  getPredictions(req, res) {
-    res.json(analyticsService.getAiPredictions());
+  async getPredictions(req, res) {
+    const branchId = extractBranchId(req);
+    try {
+      const data = await analyticsService.getAiPredictions(req.tenantId, branchId);
+      res.json(data);
+    } catch (err) {
+      console.error('getPredictions error:', err);
+      res.status(500).json({ error: 'Failed to compute predictions' });
+    }
   }
 
-  askAi(req, res) {
-    res.json(analyticsService.askAi(req.body.question));
+  async askAi(req, res) {
+    const branchId = extractBranchId(req);
+    try {
+      const data = await analyticsService.askAi(req.tenantId, req.body?.question, branchId);
+      res.json(data);
+    } catch (err) {
+      console.error('askAi error:', err);
+      res.status(500).json({ error: 'Failed to process AI question' });
+    }
   }
 
   async exportCsv(req, res) {
+    const branchId = extractBranchId(req);
+    const dateRange = req.query.dateRange || '30days';
+    const startDate = req.query.startDate || null;
+    const endDate = req.query.endDate || null;
+    const reportType = req.query.report || 'circulation';
+
     try {
-      const csv = await analyticsService.generateExportCsv(req.tenantId);
+      const csv = await analyticsService.generateExportCsv(req.tenantId, {
+        reportType,
+        branchId,
+        dateRange,
+        startDate,
+        endDate
+      });
+      const filename = `library_report_${reportType}_${new Date().toISOString().slice(0, 10)}.csv`;
       res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', 'attachment; filename="library_report.csv"');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       res.send(csv);
     } catch (err) {
+      console.error('Export CSV error:', err);
       res.status(500).json({ error: 'Failed exporting CSV report' });
     }
   }

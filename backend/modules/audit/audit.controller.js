@@ -23,7 +23,7 @@ class AuditController {
       return res.status(403).json({ error: 'Missing required permission: PLATFORM_AUDIT_LOGS' });
     }
 
-    const { tab, module: modFilter, severity, search, branchId: queryBranchId } = req.query;
+    const { tab, module: modFilter, severity, search, branchId: queryBranchId, page, limit } = req.query;
     const branchId = queryBranchId || req.branchId || null;
 
     try {
@@ -34,7 +34,9 @@ class AuditController {
         modFilter,
         severity,
         search,
-        branchId
+        branchId,
+        page,
+        limit
       });
       res.json(logs);
     } catch (err) {
@@ -64,7 +66,8 @@ class AuditController {
 
   async exportCsv(req, res) {
     try {
-      const csv = await auditService.exportCsv(req.tenantId, req.user.userId, req.ip);
+      const branchId = req.branchId || req.query.branchId || null;
+      const csv = await auditService.exportCsv(req.tenantId, req.user.userId, req.ip, branchId);
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="audit_logs_export.csv"');
       res.send(csv);

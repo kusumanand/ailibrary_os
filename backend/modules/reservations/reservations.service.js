@@ -7,33 +7,14 @@ const { logAction } = require('../../utils/audit');
  */
 class ReservationsService {
   async createReservation(tenantId, userId, { bookId, memberId, pickupBranchId, copyId }, ip) {
-    const bookExists = await reservationsRepository.checkBookExists(bookId, tenantId);
-    if (!bookExists) {
-      return { error: 'Book not found', status: 404 };
+    const bookRecord = await reservationsRepository.checkBookExists(bookId, tenantId);
+    if (!bookRecord) {
+      return { error: 'Book not found in library catalog', status: 404 };
     }
+    const resolvedBookId = bookRecord.id;
+    const resolvedTenantId = bookRecord.tenant_id || tenantId;
 
-    const availableCountTotal = await reservationsRepository.countAvailableCopies(bookId, tenantId);
-    let transferRequired = false;
-
-    if (pickupBranchId) {
-      const availableAtPickup = await reservationsRepository.countAvailableCopies(bookId, tenantId, pickupBranchId);
-      if (availableAtPickup > 0) {
-        return {
-          error: 'This book currently has available copies at the selected pickup branch — issue it directly.',
-          status: 409
-        };
-      }
-      if (availableCountTotal > 0) {
-        transferRequired = true;
-      }
-    } else if (availableCountTotal > 0) {
-      return {
-        error: 'This book currently has available copies — issue it directly instead of reserving.',
-        status: 409
-      };
-    }
-
-    const hasDuplicate = await reservationsRepository.hasPendingReservation(bookId, memberId, tenantId);
+    const hasDuplicate = await reservationsRepository.hasPendingReservation(resolvedBookId, memberId, resolvedTenantId);
     if (hasDuplicate) {
       return {
         error: 'A pending reservation for this book already exists for this member',
@@ -41,12 +22,30 @@ class ReservationsService {
       };
     }
 
-    const reservation = await reservationsRepository.createReservation(tenantId, bookId, memberId, pickupBranchId, copyId);
+    const availableCountTotal = await reservationsRepository.countAvailableCopies(resolvedBookId, resolvedTenantId);
+    let transferRequired = false;
+
+    if (pickupBranchId) {
+      const availableAtPickup = await reservationsRepository.countAvailableCopies(resolvedBookId, resolvedTenantId, pickupBranchId);
+      if (availableAtPickup === 0 && availableCountTotal > 0) {
+        transferRequired = true;
+      }
+    }
+
+    let assignedCopyId = copyId || null;
+    if (!assignedCopyId && availableCountTotal > 0) {
+      const availableCopy = await reservationsRepository.findFirstAvailableCopy(resolvedBookId, resolvedTenantId, pickupBranchId);
+      if (availableCopy) {
+        assignedCopyId = availableCopy.id;
+      }
+    }
+
+    const reservation = await reservationsRepository.createReservation(resolvedTenantId, resolvedBookId, memberId, pickupBranchId, assignedCopyId);
 
     const communicationService = require('../../services/communicationService');
-    const bookTitle = await reservationsRepository.getBookTitle(bookId);
+    const bookTitle = await reservationsRepository.getBookTitle(resolvedBookId);
     communicationService.emitEvent('RESERVATION_CREATED', {
-      tenantId,
+      tenantId: resolvedTenantId,
       userId: memberId,
       eventId: `evt_res_${reservation.id}`,
       category: 'circulation',
@@ -56,12 +55,12 @@ class ReservationsService {
     });
 
     await logAction({
-      tenantId,
+      tenantId: resolvedTenantId,
       userId,
       action: 'RESERVATION_CREATE',
       resourceType: 'reservations',
       resourceId: reservation.id,
-      details: { bookId, memberId, pickupBranchId, copyId, transferRequired },
+      details: { bookId: resolvedBookId, memberId, pickupBranchId, copyId: assignedCopyId, transferRequired },
       ipAddress: ip
     });
 

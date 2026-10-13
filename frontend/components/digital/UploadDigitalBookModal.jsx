@@ -40,7 +40,8 @@ export default function UploadDigitalBookModal({
   formError,
   setFormError,
   isSubmitting,
-  onSubmit
+  onSubmit,
+  isEdit = false
 }) {
   const [isCustomFormat, setIsCustomFormat] = useState(false);
   const [customFormatVal, setCustomFormatVal] = useState('');
@@ -59,7 +60,7 @@ export default function UploadDigitalBookModal({
         setCustomFormatVal('');
       }
     }
-  }, [isOpen]);
+  }, [isOpen, formData?.fileFormat]);
 
   if (!isOpen) return null;
 
@@ -192,8 +193,14 @@ export default function UploadDigitalBookModal({
               <BookOpen size={18} />
             </span>
             <div>
-              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Add Digital Publication</h3>
-              <p className="text-[11px] text-slate-500">Configure publication metadata, digital asset source & DRM licensing</p>
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                {isEdit ? 'Edit Digital Publication & DRM' : 'Add Digital Publication'}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                {isEdit
+                  ? 'Update publication metadata, digital asset source & DRM licensing policies'
+                  : 'Configure publication metadata, digital asset source & DRM licensing'}
+              </p>
             </div>
           </div>
           <button
@@ -578,11 +585,11 @@ export default function UploadDigitalBookModal({
                   className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 transition shadow-sm flex items-center gap-1.5"
                 >
                   {isSubmitting ? (
-                    <span>Publishing Asset...</span>
+                    <span>{isEdit ? 'Saving Changes...' : 'Publishing Asset...'}</span>
                   ) : (
                     <>
                       <CheckCircle2 size={14} />
-                      <span>Create Digital Publication</span>
+                      <span>{isEdit ? 'Save Changes' : 'Create Digital Publication'}</span>
                     </>
                   )}
                 </button>

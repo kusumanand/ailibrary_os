@@ -102,6 +102,46 @@ class PlatformTenantsController {
     }
   }
 
+  async getTenantDetails(req, res) {
+    try {
+      const result = await platformTenantsService.getTenantDetails(req.params.id);
+      if (result.error) {
+        return res.status(result.status || 404).json({ error: result.error });
+      }
+      res.json(result.data);
+    } catch (err) {
+      console.error('Get tenant details error:', err);
+      res.status(500).json({ error: 'Internal server error while fetching tenant details' });
+    }
+  }
+
+  async deleteTenant(req, res) {
+    try {
+      const result = await platformTenantsService.deleteTenant(req.params.id, req.user.userId, req.ip);
+      if (result.error) {
+        return res.status(result.status || 404).json({ error: result.error });
+      }
+      res.json(result);
+    } catch (err) {
+      console.error('Delete tenant error:', err);
+      res.status(500).json({ error: 'Internal server error while deleting tenant' });
+    }
+  }
+
+  async resetAdminPassword(req, res) {
+    const { newPassword, userId } = req.body;
+    try {
+      const result = await platformTenantsService.resetAdminPassword(req.params.id, req.user.userId, { newPassword, userId }, req.ip);
+      if (result.error) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      res.json(result);
+    } catch (err) {
+      console.error('Reset tenant admin password error:', err);
+      res.status(500).json({ error: 'Internal server error while resetting admin password' });
+    }
+  }
+
   async getSubscriptionPlans(req, res) {
     try {
       const plans = await platformTenantsService.getSubscriptionPlans();

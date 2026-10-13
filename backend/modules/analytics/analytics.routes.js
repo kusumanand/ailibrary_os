@@ -19,12 +19,6 @@ router.get('/reports/branch-comparison', requirePermission('BRANCH_VIEW'), (req,
 router.get('/reports/digital-library', requirePermission('DIGITAL_LIBRARY_VIEW'), (req, res) => analyticsController.getDigitalReport(req, res));
 router.get('/reports/kiosk', requirePermission('REPORT_VIEW'), (req, res) => analyticsController.getKioskReport(req, res));
 router.get('/reports/audit', requirePermission('AUDIT_LOG_VIEW'), (req, res) => analyticsController.getAuditReport(req, res));
-
-router.get('/saved', requirePermission('REPORT_VIEW'), (req, res) => analyticsController.getSavedReports(req, res));
-router.post('/saved', requirePermission('REPORT_VIEW'), (req, res) => analyticsController.createSavedReport(req, res));
-router.get('/scheduled', requirePermission('REPORT_VIEW'), (req, res) => analyticsController.getScheduledReports(req, res));
-router.post('/scheduled', requirePermission('REPORT_VIEW'), (req, res) => analyticsController.createScheduledReport(req, res));
-
 router.get('/books', requirePermission('REPORT_VIEW'), (req, res) => analyticsController.getPopularBooks(req, res));
 router.get('/insights', requirePermission('AI_INSIGHTS_VIEW'), (req, res) => analyticsController.getInsights(req, res));
 router.get('/predictions', requirePermission('AI_INSIGHTS_VIEW'), (req, res) => analyticsController.getPredictions(req, res));

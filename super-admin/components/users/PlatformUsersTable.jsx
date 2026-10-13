@@ -6,8 +6,7 @@ import {
   Download, 
   Power, 
   CheckCircle2, 
-  ShieldCheck, 
-  GraduationCap 
+  ShieldCheck 
 } from 'lucide-react';
 import Badge from '../ui/Badge';
 import UserStatusModal from './UserStatusModal';
@@ -19,7 +18,6 @@ export default function PlatformUsersTable({
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
-  const [affiliationFilter, setAffiliationFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [targetUser, setTargetUser] = useState(null);
 
@@ -33,11 +31,6 @@ export default function PlatformUsersTable({
       const matchesRole =
         roleFilter === 'all' ? true : (u.role || '').toLowerCase() === roleFilter.toLowerCase();
 
-      const matchesAffiliation =
-        affiliationFilter === 'all'
-          ? true
-          : (u.academicAffiliation || '').toLowerCase() === affiliationFilter.toLowerCase();
-
       const matchesStatus =
         statusFilter === 'all'
           ? true
@@ -45,19 +38,18 @@ export default function PlatformUsersTable({
           ? u.isActive
           : !u.isActive;
 
-      return matchesSearch && matchesRole && matchesAffiliation && matchesStatus;
+      return matchesSearch && matchesRole && matchesStatus;
     });
-  }, [users, searchTerm, roleFilter, affiliationFilter, statusFilter]);
+  }, [users, searchTerm, roleFilter, statusFilter]);
 
   const handleExportCSV = () => {
     if (!filteredUsers || filteredUsers.length === 0) return;
-    const headers = ['User ID', 'Name', 'Email', 'Role', 'Academic Affiliation', 'Tenant Subdomain', 'Status'];
+    const headers = ['User ID', 'Name', 'Email', 'Role', 'Tenant Subdomain', 'Status'];
     const rows = filteredUsers.map((u) => [
       u.id,
       `"${u.name}"`,
       u.email,
       u.role,
-      u.academicAffiliation || 'student',
       u.subdomain || 'platform',
       u.isActive ? 'Active' : 'Suspended',
     ]);
@@ -100,7 +92,7 @@ export default function PlatformUsersTable({
       </div>
 
       {/* Filters Toolbar */}
-      <div className="glass-panel rounded-2xl p-4 border border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="glass-panel rounded-2xl p-4 border border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-3 text-slate-500" />
           <input
@@ -108,11 +100,11 @@ export default function PlatformUsersTable({
             placeholder="Search name, email, tenant..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900/80 border border-slate-750 text-white text-xs focus:outline-none focus:border-cyan-500 transition-colors placeholder:text-slate-500"
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900/80 border border-slate-755 text-white text-xs focus:outline-none focus:border-cyan-500 transition-colors placeholder:text-slate-500"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-750 px-3 py-1.5 rounded-xl">
+        <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-755 px-3 py-1.5 rounded-xl">
           <Filter className="w-3.5 h-3.5 text-slate-400" />
           <select
             value={roleFilter}
@@ -129,23 +121,7 @@ export default function PlatformUsersTable({
           </select>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-750 px-3 py-1.5 rounded-xl">
-          <GraduationCap className="w-3.5 h-3.5 text-slate-400" />
-          <select
-            value={affiliationFilter}
-            onChange={(e) => setAffiliationFilter(e.target.value)}
-            className="w-full bg-transparent text-xs font-semibold text-slate-300 focus:outline-none cursor-pointer capitalize"
-          >
-            <option value="all">All Affiliations</option>
-            <option value="faculty">Faculty</option>
-            <option value="student">Student</option>
-            <option value="researcher">Researcher</option>
-            <option value="staff">Staff</option>
-            <option value="guest">Guest</option>
-          </select>
-        </div>
-
-        <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-750 px-3 py-1.5 rounded-xl">
+        <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-755 px-3 py-1.5 rounded-xl">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -166,7 +142,6 @@ export default function PlatformUsersTable({
               <tr>
                 <th className="px-5 py-3.5">User Identity</th>
                 <th className="px-4 py-3.5">Role</th>
-                <th className="px-4 py-3.5">Academic Affiliation</th>
                 <th className="px-4 py-3.5">Tenant Subdomain</th>
                 <th className="px-4 py-3.5">Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
@@ -175,7 +150,7 @@ export default function PlatformUsersTable({
             <tbody className="divide-y divide-slate-800/60">
               {filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-slate-500 text-xs">
+                  <td colSpan={5} className="px-5 py-8 text-center text-slate-500 text-xs">
                     No users matching the filters found.
                   </td>
                 </tr>
@@ -198,10 +173,6 @@ export default function PlatformUsersTable({
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold uppercase bg-slate-800/80 text-cyan-300 border border-cyan-500/20">
                         {u.role}
                       </span>
-                    </td>
-
-                    <td className="px-4 py-3.5 text-xs text-slate-300 capitalize">
-                      {u.academicAffiliation || 'student'}
                     </td>
 
                     <td className="px-4 py-3.5 text-xs font-mono text-slate-400">

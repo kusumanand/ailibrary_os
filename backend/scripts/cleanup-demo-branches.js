@@ -91,7 +91,6 @@ async function cleanup() {
           await client.query(`UPDATE staff_invitations SET branch_id = $1 WHERE branch_id = $2`, [mainBranchId, eb.id]);
           await client.query(`UPDATE user_branch_access SET branch_id = $1 WHERE branch_id = $2`, [mainBranchId, eb.id]);
           await client.query(`UPDATE analytics_alerts SET branch_id = $1 WHERE branch_id = $2`, [mainBranchId, eb.id]);
-          await client.query(`UPDATE scheduled_reports SET branch_id = $1 WHERE branch_id = $2`, [mainBranchId, eb.id]);
           await client.query(`UPDATE notifications SET branch_id = $1 WHERE branch_id = $2`, [mainBranchId, eb.id]);
           await client.query(`UPDATE audit_logs SET branch_id = $1 WHERE branch_id = $2`, [mainBranchId, eb.id]);
           await client.query(`UPDATE fiscal_budgets SET branch_id = $1 WHERE branch_id = $2`, [mainBranchId, eb.id]);

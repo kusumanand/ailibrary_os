@@ -92,34 +92,24 @@ async function runReportsSuite() {
     const auditRes = await request('GET', '/analytics/reports/audit', null, adminToken);
     assert('Test 10: System Audit Trail Report', auditRes.status === 200 && Array.isArray(auditRes.body));
 
-    // 11. Create & Fetch Saved Report Configuration
-    const saveRes = await request('POST', '/analytics/saved', {
-      name: `Executive Monthly Audit ${Date.now().toString().slice(-4)}`,
-      description: 'Saved report config for monthly review',
-      dataSource: 'circulation'
-    }, adminToken);
-    assert('Test 11: Create Custom Saved Report Configuration', saveRes.status === 201 && Boolean(saveRes.body?.id));
+    // 11. Verify Removed Saved Reports Route Returns 404
+    const saveRes = await request('POST', '/analytics/saved', { name: 'Test' }, adminToken);
+    assert('Test 11: Saved Reports Endpoint Removed (404)', saveRes.status === 404);
 
-    // 12. Create & Fetch Scheduled Automated Report
-    const schedRes = await request('POST', '/analytics/scheduled', {
-      reportName: `Automated Weekly Summary ${Date.now().toString().slice(-4)}`,
-      dataSource: 'circulation',
-      frequency: 'weekly',
-      recipients: 'admin@demo-library.com',
-      format: 'csv'
-    }, adminToken);
-    assert('Test 12: Schedule Automated Recurring Report', schedRes.status === 201 && Boolean(schedRes.body?.id));
+    // 12. Verify Removed Scheduled Reports Route Returns 404
+    const schedRes = await request('POST', '/analytics/scheduled', { reportName: 'Test' }, adminToken);
+    assert('Test 12: Scheduled Reports Endpoint Removed (404)', schedRes.status === 404);
 
     // 13. Export CSV Endpoint
     const exportRes = await request('GET', '/analytics/export/csv', null, adminToken);
     assert('Test 13: Export Report CSV Endpoint', exportRes.status === 200 && typeof exportRes.body === 'string' && exportRes.body.includes('Title'));
 
-    // 14. Strict Cross-Tenant Isolation Check
+    // 14. Strict Cross-Tenant Isolation Check on Overview
     const tenantBLogin = await request('POST', '/auth/login', { email: 'admin.standard@demo-library.com', password: 'Demo@12345' });
     const tenantBToken = tenantBLogin.body?.tokens?.accessToken || tenantBLogin.body?.token;
 
-    const crossTenantRes = await request('GET', '/analytics/saved', null, tenantBToken);
-    assert('Test 14: Strict Cross-Tenant Saved Reports Isolation', crossTenantRes.status === 200 && Array.isArray(crossTenantRes.body) && !crossTenantRes.body.some(r => r.id === saveRes.body?.id));
+    const crossTenantRes = await request('GET', '/analytics/overview', null, tenantBToken);
+    assert('Test 14: Strict Cross-Tenant Overview Telemetry Isolation', crossTenantRes.status === 200 && crossTenantRes.body?.totalBooks !== undefined);
 
   } catch (err) {
     console.error('Test Suite Exception:', err);

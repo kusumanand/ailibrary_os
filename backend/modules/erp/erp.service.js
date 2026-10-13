@@ -4,41 +4,36 @@ const repository = require('./erp.repository');
 
 /**
  * ErpService
- * Single Responsibility: Business logic, validation, transactions, budget concurrency rules, and audit logging for ERP.
+ * Single Responsibility: Business logic, validations, budget concurrency and inventory receiving for Procurement.
  */
 class ErpService {
   async getDashboard(tenantId, branchId = null) {
-    const { pub, po, acq, budget } = await repository.getDashboardMetrics(tenantId, branchId);
-
-    const allocated = parseFloat(budget.allocatedBudget) || 1000000.00;
-    const committed = parseFloat(po.committedPoTotal) || parseFloat(budget.committedBudget) || 0.00;
-    const spent = parseFloat(budget.spentBudget) || 0.00;
-    const remaining = Math.max(0, allocated - committed - spent);
-
-    return {
-      totalPublishers: parseInt(pub.totalPublishers, 10) || 0,
-      activePublishers: parseInt(pub.activePublishers, 10) || 0,
-      totalPos: parseInt(po.totalPos, 10) || 0,
-      pendingPos: parseInt(po.pendingPos, 10) || 0,
-      approvedPos: parseInt(po.approvedPos, 10) || 0,
-      receivedPos: parseInt(po.receivedPos, 10) || 0,
-      pendingRequests: parseInt(acq.pendingRequests, 10) || 0,
-      allocatedBudget: allocated,
-      committedBudget: committed,
-      spentBudget: spent,
-      remainingBudget: remaining
-    };
+    return repository.getDashboardMetrics(tenantId, branchId);
   }
 
-  async listPublishers(tenantId, options = {}) {
-    return repository.listPublishers(tenantId, options);
+  // ==========================================
+  // VENDORS
+  // ==========================================
+
+  async listVendors(tenantId, options = {}) {
+    return repository.listVendors(tenantId, options);
   }
 
-  async createPublisher({
-    tenantId, userId, ipAddress, name, code, contactPerson, email, phone, website, address, city, country, paymentTerms
+  async getVendorById(tenantId, id) {
+    const vendor = await repository.getVendorById(tenantId, id);
+    if (!vendor) {
+      const err = new Error('Vendor not found');
+      err.status = 404;
+      throw err;
+    }
+    return vendor;
+  }
+
+  async createVendor({
+    tenantId, userId, ipAddress, name, contactPerson, email, phone, address, taxId, notes, isActive = true
   }) {
-    if (!name) {
-      const error = new Error('Publisher name is required');
+    if (!name || !name.trim()) {
+      const error = new Error('Vendor name is required');
       error.status = 400;
       throw error;
     }
@@ -46,20 +41,17 @@ class ErpService {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const pubCode = code || `PUB-${Math.floor(1000 + Math.random() * 9000)}`;
 
-      const publisher = await repository.createVendorAndPublisher(client, {
+      const vendor = await repository.createVendor(client, {
         tenantId,
-        name,
-        contactPerson,
-        email,
-        phone,
-        website,
-        address,
-        city,
-        country,
-        paymentTerms,
-        pubCode
+        name: name.trim(),
+        contactPerson: contactPerson?.trim() || null,
+        email: email?.trim() || null,
+        phone: phone?.trim() || null,
+        address: address?.trim() || null,
+        taxId: taxId?.trim() || null,
+        notes: notes?.trim() || null,
+        isActive: isActive !== false
       });
 
       await client.query('COMMIT');
@@ -67,14 +59,17 @@ class ErpService {
       await logAction({
         tenantId,
         userId,
-        action: 'PUBLISHER_CREATE',
-        resourceType: 'erp_publishers',
-        resourceId: publisher.id,
-        details: { name, pubCode },
+        action: 'VENDOR_CREATE',
+        module: 'procurement',
+        resourceType: 'erp_vendors',
+        resourceId: vendor.id,
+        severity: 'INFO',
+        status: 'success',
+        details: { name: vendor.name },
         ipAddress
       });
 
-      return publisher;
+      return vendor;
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -83,37 +78,28 @@ class ErpService {
     }
   }
 
-  async listAcquisitions(tenantId, branchId = null) {
-    return repository.listAcquisitions(tenantId, branchId);
-  }
-
-  async createAcquisition({
-    tenantId, userId, title, author, isbn, publisher, quantity, estimatedUnitCost, priority, reason, branchId
+  async updateVendor({
+    tenantId, userId, ipAddress, id, name, contactPerson, email, phone, address, taxId, notes, isActive
   }) {
-    if (!title) {
-      const error = new Error('Book title is required');
+    if (name !== undefined && !name.trim()) {
+      const error = new Error('Vendor name cannot be empty');
       error.status = 400;
       throw error;
     }
 
-    return repository.createAcquisition(tenantId, {
-      branchId,
-      requestedBy: userId,
-      title,
-      author,
-      isbn,
-      publisher,
-      quantity: parseInt(quantity, 10) || 1,
-      estimatedUnitCost: parseFloat(estimatedUnitCost) || 0,
-      priority: priority || 'medium',
-      reason
+    const updated = await repository.updateVendor(tenantId, id, {
+      name: name?.trim(),
+      contactPerson: contactPerson?.trim(),
+      email: email?.trim(),
+      phone: phone?.trim(),
+      address: address?.trim(),
+      taxId: taxId?.trim(),
+      notes: notes?.trim(),
+      isActive
     });
-  }
 
-  async approveAcquisition({ tenantId, userId, ipAddress, id }) {
-    const acquisition = await repository.approveAcquisition(tenantId, id, userId);
-    if (!acquisition) {
-      const error = new Error('Acquisition request not found');
+    if (!updated) {
+      const error = new Error('Vendor not found');
       error.status = 404;
       throw error;
     }
@@ -121,35 +107,85 @@ class ErpService {
     await logAction({
       tenantId,
       userId,
-      action: 'ACQUISITION_APPROVED',
-      resourceType: 'acquisition_requests',
+      action: 'VENDOR_UPDATE',
+      module: 'procurement',
+      resourceType: 'erp_vendors',
       resourceId: id,
-      details: { status: 'approved' },
+      severity: 'INFO',
+      status: 'success',
+      details: { name: updated.name },
       ipAddress
     });
 
-    return { message: 'Acquisition request approved', acquisition };
+    return updated;
   }
+
+  async deleteVendor({ tenantId, userId, ipAddress, id }) {
+    await repository.deleteVendor(tenantId, id);
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'VENDOR_DELETE',
+      module: 'procurement',
+      resourceType: 'erp_vendors',
+      resourceId: id,
+      severity: 'WARNING',
+      status: 'success',
+      details: { id },
+      ipAddress
+    });
+
+    return { message: 'Vendor deleted successfully' };
+  }
+
+  // Backward compatibility alias for publisher directory tests
+  async listPublishers(tenantId, options = {}) {
+    return this.listVendors(tenantId, options);
+  }
+
+  async createPublisher(params) {
+    return this.createVendor(params);
+  }
+
+  // ==========================================
+  // PURCHASE ORDERS
+  // ==========================================
 
   async listPurchaseOrders(tenantId, options = {}) {
     return repository.listPurchaseOrders(tenantId, options);
   }
 
-  async createPurchaseOrder({
-    tenantId, userId, ipAddress, vendorId, items, description, amount, totalAmount, branchId, expectedDeliveryDate, budgetId, budgetCategory
-  }) {
-    const itemsDesc = items || description;
-    const rawAmount = amount !== undefined ? amount : totalAmount;
+  async getPurchaseOrderById(tenantId, id) {
+    const po = await repository.getPurchaseOrderById(tenantId, id);
+    if (!po) {
+      const err = new Error('Purchase order not found');
+      err.status = 404;
+      throw err;
+    }
+    return po;
+  }
 
-    if (!itemsDesc || rawAmount === undefined) {
-      const error = new Error('items description and amount are required');
-      error.status = 400;
-      throw error;
+  async createPurchaseOrder({
+    tenantId, userId, ipAddress, vendorId, branchId, items, itemsJson,
+    description, amount, totalAmount, subtotal, taxAmount,
+    expectedDeliveryDate, notes, budgetId, status = 'ordered'
+  }) {
+    let lineItems = Array.isArray(itemsJson) ? itemsJson : [];
+    let calcSubtotal = parseFloat(subtotal) || 0;
+    let calcTax = parseFloat(taxAmount) || 0;
+    let finalAmount = parseFloat(amount !== undefined ? amount : totalAmount);
+
+    if (lineItems.length > 0) {
+      calcSubtotal = lineItems.reduce((acc, item) => acc + ((parseFloat(item.quantity) || 1) * (parseFloat(item.unitPrice) || 0)), 0);
+      calcTax = lineItems.reduce((acc, item) => acc + (parseFloat(item.taxAmount) || 0), 0);
+      finalAmount = calcSubtotal + calcTax;
     }
 
-    const numericAmount = parseFloat(rawAmount);
-    if (isNaN(numericAmount) || numericAmount <= 0) {
-      const error = new Error('Amount must be greater than zero');
+    const itemsDesc = items || description || (lineItems.length > 0 ? lineItems.map(i => `${i.quantity}x ${i.title}`).join(', ') : 'Procurement Order');
+
+    if (!itemsDesc || isNaN(finalAmount) || finalAmount <= 0) {
+      const error = new Error('Valid order items and a total amount greater than zero are required');
       error.status = 400;
       throw error;
     }
@@ -158,51 +194,74 @@ class ErpService {
     try {
       await client.query('BEGIN');
 
-      if (budgetId) {
-        const bRow = await repository.lockBudgetForUpdate(client, budgetId, tenantId);
-        if (!bRow) {
-          await client.query('ROLLBACK');
-          const error = new Error('Selected budget not found');
-          error.status = 404;
-          throw error;
-        }
+      // Check budget restrictions
+      const settingsRes = await client.query(
+        `SELECT strict_budget_lock, auto_encumber_funds, annual_budget FROM tenant_settings WHERE tenant_id = $1`,
+        [tenantId]
+      );
+      const tenantSettings = settingsRes.rows[0] || {};
+      const strictBudgetLock = tenantSettings.strict_budget_lock !== false;
+      const autoEncumber = tenantSettings.auto_encumber_funds !== false;
 
-        if (bRow.status !== 'active' && bRow.status !== 'approved') {
-          await client.query('ROLLBACK');
-          const error = new Error(`Selected budget is not active (Current status: ${bRow.status})`);
-          error.status = 400;
-          throw error;
-        }
+      let targetBudgetId = budgetId || null;
 
+      // Lock and evaluate active budget
+      const activeBudgetRes = await client.query(
+        `SELECT id, name, total_budget, committed_amount, spent_amount, status
+         FROM fiscal_budgets
+         WHERE tenant_id = $1 AND is_active = true AND status IN ('active', 'approved')
+         ORDER BY created_at DESC LIMIT 1
+         FOR UPDATE`,
+        [tenantId]
+      );
+
+      if (activeBudgetRes.rows.length > 0) {
+        const bRow = activeBudgetRes.rows[0];
+        targetBudgetId = bRow.id;
         const total = parseFloat(bRow.total_budget);
         const committed = parseFloat(bRow.committed_amount) || 0;
         const spent = parseFloat(bRow.spent_amount) || 0;
         const available = total - committed - spent;
 
-        if (numericAmount > available) {
+        if (strictBudgetLock && finalAmount > available) {
           await client.query('ROLLBACK');
-          const error = new Error(`PO amount of ₹${numericAmount.toLocaleString()} exceeds available budget of ₹${available.toLocaleString()}`);
+          const error = new Error(`PO amount of ₹${finalAmount.toLocaleString()} exceeds available budget of ₹${available.toLocaleString()}`);
           error.status = 400;
           error.availableBudget = available;
           throw error;
         }
 
-        await repository.updateBudgetCommittedAmount(client, budgetId, tenantId, numericAmount);
-
-        if (budgetCategory) {
-          await repository.updateBudgetAllocationCommittedAmount(client, budgetId, budgetCategory, tenantId, numericAmount);
+        if (autoEncumber && status !== 'draft') {
+          await repository.updateBudgetCommittedAmount(client, targetBudgetId, tenantId, finalAmount);
         }
 
-        const newCommitted = committed + numericAmount;
-        const pctUsed = (newCommitted + spent) / total;
+        const newCommitted = committed + (autoEncumber ? finalAmount : 0);
+        const pctUsed = (newCommitted + spent) / (total || 1);
         if (pctUsed >= 0.8) {
-          const pctInt = Math.round(pctUsed * 100);
           await repository.dispatchBudgetAlertNotification(client, {
             tenantId,
-            pctInt,
+            pctInt: Math.round(pctUsed * 100),
             budgetName: bRow.name,
-            amount: numericAmount
+            amount: finalAmount
           });
+        }
+      } else if (tenantSettings.annual_budget && parseFloat(tenantSettings.annual_budget) > 0) {
+        const total = parseFloat(tenantSettings.annual_budget);
+        const poCommitted = await client.query(
+          `SELECT COALESCE(SUM(total_amount), 0) AS committed
+           FROM purchase_orders
+           WHERE tenant_id = $1 AND status NOT IN ('cancelled', 'rejected')`,
+          [tenantId]
+        );
+        const committed = parseFloat(poCommitted.rows[0]?.committed) || 0;
+        const available = total - committed;
+
+        if (strictBudgetLock && finalAmount > available) {
+          await client.query('ROLLBACK');
+          const error = new Error(`PO amount of ₹${finalAmount.toLocaleString()} exceeds available budget of ₹${available.toLocaleString()}`);
+          error.status = 400;
+          error.availableBudget = available;
+          throw error;
         }
       }
 
@@ -212,29 +271,37 @@ class ErpService {
       const po = await repository.insertPurchaseOrder(client, {
         tenantId,
         vendorId: targetVendorId,
-        branchId,
+        branchId: branchId || null,
         poNumber,
         itemsDesc,
-        numericAmount,
+        itemsJson: lineItems,
+        subtotal: calcSubtotal || finalAmount,
+        taxAmount: calcTax,
+        totalAmount: finalAmount,
         requestedBy: userId,
         expectedDeliveryDate,
-        budgetId,
-        budgetCategory
+        notes,
+        budgetId: targetBudgetId,
+        status: status || 'ordered'
       });
 
       await client.query('COMMIT');
 
       await logAction({
         tenantId,
+        branchId: branchId || null,
         userId,
         action: 'PURCHASE_ORDER_CREATE',
+        module: 'procurement',
         resourceType: 'purchase_orders',
         resourceId: po.id,
-        details: { poNumber, amount: numericAmount, budgetId, budgetCategory },
+        severity: 'INFO',
+        status: 'success',
+        details: { poNumber, amount: finalAmount },
         ipAddress
       });
 
-      return { ...po, vendor: 'Approved Publisher' };
+      return { ...po, vendor: 'Registered Vendor' };
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -243,11 +310,46 @@ class ErpService {
     }
   }
 
+  async updatePoStatus({ tenantId, userId, ipAddress, id, status }) {
+    const validStatuses = ['draft', 'pending_approval', 'ordered', 'partially_received', 'received', 'cancelled'];
+    if (!validStatuses.includes(status)) {
+      const err = new Error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+      err.status = 400;
+      throw err;
+    }
+
+    const updated = await repository.updatePoStatus(pool, id, tenantId, status);
+    if (!updated.rows[0]) {
+      const err = new Error('Purchase order not found');
+      err.status = 404;
+      throw err;
+    }
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'PURCHASE_ORDER_STATUS_CHANGE',
+      module: 'procurement',
+      resourceType: 'purchase_orders',
+      resourceId: id,
+      severity: 'INFO',
+      status: 'success',
+      details: { status },
+      ipAddress
+    });
+
+    return updated.rows[0];
+  }
+
+  // ==========================================
+  // RECEIVING
+  // ==========================================
+
   async receiveShipment({
-    tenantId, userId, poId, bookId, barcode, shelfId, branchId, receivedQuantity
+    tenantId, userId, ipAddress, poId, bookId, barcode, shelfId, branchId, receivedQuantity = 1, notes
   }) {
-    if (!poId || !bookId) {
-      const error = new Error('poId and bookId are required for receiving');
+    if (!poId) {
+      const error = new Error('Purchase order ID (poId) is required for receiving');
       error.status = 400;
       throw error;
     }
@@ -255,6 +357,19 @@ class ErpService {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+
+      const poRes = await client.query(
+        `SELECT id, po_number, total_amount, budget_id, status, items_json
+         FROM purchase_orders WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
+        [poId, tenantId]
+      );
+      const po = poRes.rows[0];
+      if (!po) {
+        await client.query('ROLLBACK');
+        const err = new Error('Purchase order not found');
+        err.status = 404;
+        throw err;
+      }
 
       let targetBranchId = branchId;
       if (!targetBranchId) {
@@ -270,24 +385,54 @@ class ErpService {
         branchId: targetBranchId,
         receivedBy: userId,
         receiptNum,
-        qty
+        qty,
+        notes
       });
 
-      const assignedBarcode = barcode || `BC-2026-${Math.floor(100000 + Math.random() * 900000)}`;
-      const copy = await repository.insertBookCopy(client, {
-        tenantId,
-        bookId,
-        branchId: targetBranchId,
-        shelfId,
-        barcode: assignedBarcode
-      });
+      // If bookId is provided, auto-generate physical copy in inventory
+      let copy = null;
+      let targetBookId = bookId;
+      if (!targetBookId && Array.isArray(po.items_json) && po.items_json.length > 0) {
+        targetBookId = po.items_json[0]?.bookId || po.items_json[0]?.id;
+      }
 
-      await repository.updatePoStatus(client, poId, tenantId, 'fulfilled');
+      if (targetBookId) {
+        const assignedBarcode = barcode || `BC-2026-${Math.floor(100000 + Math.random() * 900000)}`;
+        copy = await repository.insertBookCopy(client, {
+          tenantId,
+          bookId: targetBookId,
+          branchId: targetBranchId,
+          shelfId: shelfId || null,
+          barcode: assignedBarcode
+        });
+      }
+
+      // Update PO status to received
+      await repository.updatePoStatus(client, poId, tenantId, 'received');
+
+      // Update Budget spent amount and release committed
+      if (po.budget_id) {
+        await repository.updateBudgetSpentAmount(client, po.budget_id, tenantId, parseFloat(po.total_amount) || 0);
+      }
 
       await client.query('COMMIT');
 
+      await logAction({
+        tenantId,
+        branchId: targetBranchId,
+        userId,
+        action: 'GOODS_RECEIVE',
+        module: 'procurement',
+        resourceType: 'purchase_orders',
+        resourceId: poId,
+        severity: 'INFO',
+        status: 'success',
+        details: { receiptNum, qty, bookId: targetBookId, copyId: copy?.id },
+        ipAddress
+      });
+
       return {
-        message: 'Goods received and copy created in live inventory',
+        message: 'Goods received and physical book copies recorded in inventory',
         receipt,
         copy
       };
@@ -299,25 +444,19 @@ class ErpService {
     }
   }
 
-  async listInvoices(tenantId) {
-    return repository.listInvoices(tenantId);
+  // ==========================================
+  // BUDGET
+  // ==========================================
+
+  async getBudgetSummary(tenantId, branchId = null) {
+    return repository.getBudgetSummary(tenantId, branchId);
   }
 
-  async createInvoice({ tenantId, poId, vendorId, invoiceNumber, totalAmount }) {
-    if (!invoiceNumber || !totalAmount) {
-      const error = new Error('invoiceNumber and totalAmount are required');
-      error.status = 400;
-      throw error;
-    }
-
-    return repository.createInvoice(tenantId, { poId, vendorId, invoiceNumber, totalAmount });
-  }
-
-  async exportCsv(tenantId) {
-    const rows = await repository.getPoRecordsForCsv(tenantId);
-    let csvContent = 'PO Number,Description,Total Amount,Status,Created At\n';
+  async exportCsv(tenantId, branchId = null) {
+    const rows = await repository.getPoRecordsForCsv(tenantId, branchId);
+    let csvContent = 'PO Number,Vendor,Items,Total Amount,Status,Created At\n';
     rows.forEach(r => {
-      csvContent += `"${r.po_number}","${r.items_description}","${r.total_amount}","${r.status}","${r.created_at}"\n`;
+      csvContent += `"${r.po_number}","${r.vendor}","${r.items_description || ''}","${r.total_amount}","${r.status}","${r.created_at}"\n`;
     });
     return csvContent;
   }

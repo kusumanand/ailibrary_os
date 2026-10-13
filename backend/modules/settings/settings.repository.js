@@ -4,20 +4,26 @@ const pool = require('../../db/pool');
  * Settings Repository
  * Single Responsibility: Database persistence for tenant configuration, holidays, membership plans, and backup dumps.
  */
-class SettingsRepository {
-  async getDashboardData(tenantId) {
-    const [setRes, branchRes, planRes] = await Promise.all([
-      pool.query('SELECT * FROM tenant_settings WHERE tenant_id = $1', [tenantId]),
-      pool.query('SELECT COUNT(*) AS count FROM branches WHERE tenant_id = $1', [tenantId]),
-      pool.query('SELECT COUNT(*) AS count FROM membership_plans WHERE tenant_id = $1', [tenantId])
-    ]);
-    return {
-      settings: setRes.rows[0] || {},
-      branchCount: parseInt(branchRes.rows[0]?.count, 10) || 1,
-      planCount: parseInt(planRes.rows[0]?.count, 10) || 3
-    };
-  }
+function getFiscalYearString(startMonth = 'April', date = new Date()) {
+  const norm = (startMonth || 'April').toLowerCase();
+  const year = date.getFullYear();
+  const month = date.getMonth(); // 0 = Jan, 3 = Apr, 6 = Jul, 9 = Oct
 
+  if (norm.startsWith('jan')) {
+    return `${year}`;
+  }
+  let startIdx = 3;
+  if (norm.startsWith('jul')) startIdx = 6;
+  else if (norm.startsWith('oct')) startIdx = 9;
+
+  if (month >= startIdx) {
+    return `${year}-${year + 1}`;
+  } else {
+    return `${year - 1}-${year}`;
+  }
+}
+
+class SettingsRepository {
   async getSettings(tenantId) {
     const result = await pool.query(
       `SELECT tenant_id AS "tenantId", library_name AS "libraryName", code, description,
@@ -42,6 +48,7 @@ class SettingsRepository {
               strict_budget_lock AS "strictBudgetLock",
               auto_encumber_funds AS "autoEncumberFunds",
               default_payment_terms AS "defaultPaymentTerms",
+              annual_budget AS "annualBudget",
               ai_auto_catalog AS "aiAutoCatalog",
               ai_overdue_risk_scoring AS "aiOverdueRiskScoring",
               ai_recommendations AS "aiRecommendations",
@@ -55,12 +62,14 @@ class SettingsRepository {
               member_id_prefix AS "memberIdPrefix",
               primary_color AS "primaryColor",
               logo_url AS "logoUrl",
-              ui_density AS "uiDensity"
+              ui_density AS "uiDensity",
+              erp_governance_rules AS "erpGovernanceRules"
        FROM tenant_settings WHERE tenant_id = $1`,
       [tenantId]
     );
 
-    if (result.rows.length === 0) {
+    let baseSettings = result.rows[0];
+    if (!baseSettings) {
       const created = await pool.query(
         `INSERT INTO tenant_settings (tenant_id, library_name)
          SELECT $1, name FROM tenants WHERE id = $1
@@ -87,6 +96,7 @@ class SettingsRepository {
                    strict_budget_lock AS "strictBudgetLock",
                    auto_encumber_funds AS "autoEncumberFunds",
                    default_payment_terms AS "defaultPaymentTerms",
+                   annual_budget AS "annualBudget",
                    ai_auto_catalog AS "aiAutoCatalog",
                    ai_overdue_risk_scoring AS "aiOverdueRiskScoring",
                    ai_recommendations AS "aiRecommendations",
@@ -100,25 +110,67 @@ class SettingsRepository {
                    member_id_prefix AS "memberIdPrefix",
                    primary_color AS "primaryColor",
                    logo_url AS "logoUrl",
-                   ui_density AS "uiDensity"`,
+                   ui_density AS "uiDensity",
+                   erp_governance_rules AS "erpGovernanceRules"`,
         [tenantId]
       );
-      return created.rows[0] ? this._formatSettings(created.rows[0]) : null;
+      baseSettings = created.rows[0];
     }
 
-    return this._formatSettings(result.rows[0]);
+    const formatted = this._formatSettings(baseSettings);
+    if (!formatted) return null;
+
+    const fyStr = getFiscalYearString(formatted.fiscalYearStart || 'April');
+    const budgetRes = await pool.query(
+      `SELECT id, name, total_budget, committed_amount, spent_amount, status
+       FROM fiscal_budgets
+       WHERE tenant_id = $1 AND is_active = true AND status IN ('active', 'approved')
+       ORDER BY created_at DESC LIMIT 1`,
+      [tenantId]
+    );
+
+    const poCommitRes = await pool.query(
+      `SELECT COALESCE(SUM(total_amount), 0.00) AS "committedFromPOs"
+       FROM purchase_orders
+       WHERE tenant_id = $1 AND status IN ('approved', 'issued', 'completed')`,
+      [tenantId]
+    );
+
+    let allocated = parseFloat(budgetRes.rows[0]?.total_budget) || parseFloat(formatted.annualBudget) || 0.00;
+    let committed = Math.max(
+      parseFloat(budgetRes.rows[0]?.committed_amount) || 0.00,
+      parseFloat(poCommitRes.rows[0]?.committedFromPOs) || 0.00
+    );
+    let spent = parseFloat(budgetRes.rows[0]?.spent_amount) || 0.00;
+    let available = Math.max(0, allocated - committed - spent);
+
+    formatted.annualBudget = allocated;
+    formatted.totalBudget = allocated;
+    formatted.committedAmount = committed;
+    formatted.spentAmount = spent;
+    formatted.availableAmount = available;
+    formatted.currentFiscalYear = fyStr;
+
+    return formatted;
   }
 
   _formatSettings(row) {
     if (!row) return null;
     return {
       ...row,
+      annualBudget: parseFloat(row.annualBudget || 0),
       poApprovalThreshold: parseFloat(row.poApprovalThreshold || 50000),
-      defaultTaxRate: parseFloat(row.defaultTaxRate || 18)
+      defaultTaxRate: parseFloat(row.defaultTaxRate || 18),
+      erpGovernanceRules: Array.isArray(row.erpGovernanceRules)
+        ? row.erpGovernanceRules
+        : (typeof row.erpGovernanceRules === 'string' ? JSON.parse(row.erpGovernanceRules || '[]') : (row.erpGovernanceRules || []))
     };
   }
 
   async updateSettings(tenantId, d) {
+    const rawBudget = d.annualBudget !== undefined ? d.annualBudget : d.totalBudget;
+    const numericBudget = rawBudget !== undefined ? (parseFloat(rawBudget) || 0.00) : null;
+
     const result = await pool.query(
       `UPDATE tenant_settings SET
          library_name = COALESCE($1, library_name),
@@ -172,8 +224,10 @@ class SettingsRepository {
          primary_color = COALESCE($49, primary_color),
          logo_url = COALESCE($50, logo_url),
          ui_density = COALESCE($51, ui_density),
+         erp_governance_rules = COALESCE($52::jsonb, erp_governance_rules),
+         annual_budget = COALESCE($53, annual_budget),
          updated_at = CURRENT_TIMESTAMP
-       WHERE tenant_id = $52
+       WHERE tenant_id = $54
        RETURNING tenant_id AS "tenantId", library_name AS "libraryName", code, description,
                  email, phone, website, address, city, state, country, timezone, currency,
                  date_format AS "dateFormat", time_format AS "timeFormat",
@@ -196,6 +250,7 @@ class SettingsRepository {
                  strict_budget_lock AS "strictBudgetLock",
                  auto_encumber_funds AS "autoEncumberFunds",
                  default_payment_terms AS "defaultPaymentTerms",
+                 annual_budget AS "annualBudget",
                  ai_auto_catalog AS "aiAutoCatalog",
                  ai_overdue_risk_scoring AS "aiOverdueRiskScoring",
                  ai_recommendations AS "aiRecommendations",
@@ -209,7 +264,8 @@ class SettingsRepository {
                  member_id_prefix AS "memberIdPrefix",
                  primary_color AS "primaryColor",
                  logo_url AS "logoUrl",
-                 ui_density AS "uiDensity"`,
+                 ui_density AS "uiDensity",
+                 erp_governance_rules AS "erpGovernanceRules"`,
       [
         d.libraryName ?? null, d.code ?? null, d.description ?? null,
         d.email ?? null, d.phone ?? null, d.website ?? null, d.address ?? null,
@@ -232,28 +288,87 @@ class SettingsRepository {
         d.memberSelfRegistrationEnabled ?? null, d.memberAutoApprovalEnabled ?? null,
         d.memberIdPrefix ?? null, d.primaryColor ?? null,
         d.logoUrl ?? null, d.uiDensity ?? null,
+        d.erpGovernanceRules ? JSON.stringify(d.erpGovernanceRules) : null,
+        numericBudget,
         tenantId
       ]
     );
-    return this._formatSettings(result.rows[0]);
-  }
 
-  async getIntegrationStatuses(tenantId) {
-    const sRes = await pool.query('SELECT * FROM tenant_settings WHERE tenant_id = $1', [tenantId]);
-    return sRes.rows[0] || {};
+    const updatedRow = result.rows[0];
+    const fyStart = d.fiscalYearStart || updatedRow?.fiscal_year_start || 'April';
+    const fyStr = getFiscalYearString(fyStart);
+
+    // Synchronize with fiscal_budgets table
+    if (numericBudget !== null) {
+      const existingFb = await pool.query(
+        `SELECT id FROM fiscal_budgets WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        [tenantId]
+      );
+
+      if (existingFb.rows.length > 0) {
+        await pool.query(
+          `UPDATE fiscal_budgets
+           SET total_budget = $1, allocated_amount = $1, status = 'active', is_active = true, fiscal_year = $2, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $3`,
+          [numericBudget, fyStr, existingFb.rows[0].id]
+        );
+        await pool.query(
+          `UPDATE fiscal_budgets SET is_active = false WHERE tenant_id = $1 AND id != $2`,
+          [tenantId, existingFb.rows[0].id]
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO fiscal_budgets (
+             tenant_id, name, code, fiscal_year, budget_type, currency,
+             total_budget, allocated_amount, committed_amount, spent_amount,
+             status, is_active, scope, description
+           ) VALUES (
+             $1, $2, $3, $4, 'Annual Acquisition', $5,
+             $6, $6, 0.00, 0.00,
+             'active', true, 'tenant', 'Annual acquisition budget configured from settings'
+           )`,
+          [
+            tenantId,
+            `Acquisition Budget ${fyStr}`,
+            `ACQ-${fyStr}`,
+            fyStr,
+            d.currency || updatedRow?.currency || 'INR',
+            numericBudget
+          ]
+        );
+      }
+    }
+
+    return this.getSettings(tenantId);
   }
 
   async addHoliday(tenantId, holidayData) {
     const result = await pool.query(
-      `UPDATE tenant_settings SET holidays = holidays || $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = $2 RETURNING holidays`,
-      [JSON.stringify([holidayData]), tenantId]
+      `UPDATE tenant_settings 
+       SET holidays = (
+         SELECT COALESCE(jsonb_agg(h), '[]'::jsonb) || $1::jsonb 
+         FROM jsonb_array_elements(COALESCE(holidays, '[]'::jsonb)) h 
+         WHERE h->>'date' != $2
+       ),
+       updated_at = CURRENT_TIMESTAMP 
+       WHERE tenant_id = $3 
+       RETURNING holidays`,
+      [JSON.stringify([holidayData]), holidayData.date, tenantId]
     );
     return result.rows[0];
   }
 
   async removeHoliday(tenantId, date) {
     const result = await pool.query(
-      `UPDATE tenant_settings SET holidays = (SELECT COALESCE(jsonb_agg(h), '[]'::jsonb) FROM jsonb_array_elements(holidays) h WHERE h->>'date' != $1), updated_at = CURRENT_TIMESTAMP WHERE tenant_id = $2 RETURNING holidays`,
+      `UPDATE tenant_settings 
+       SET holidays = (
+         SELECT COALESCE(jsonb_agg(h), '[]'::jsonb) 
+         FROM jsonb_array_elements(COALESCE(holidays, '[]'::jsonb)) h 
+         WHERE h->>'date' != $1
+       ), 
+       updated_at = CURRENT_TIMESTAMP 
+       WHERE tenant_id = $2 
+       RETURNING holidays`,
       [date, tenantId]
     );
     return result.rows[0];

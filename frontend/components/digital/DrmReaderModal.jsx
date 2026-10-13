@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -96,40 +96,43 @@ export default function DrmReaderModal({
     setPageInput(currentPage);
   }, [currentPage]);
 
-  // Load Bookmarks & Notes on Modal Open
-  useEffect(() => {
+  const loadBookmarks = useCallback(async () => {
     if (!readingBook?.id) return;
-    loadBookmarks();
-    loadNotes();
-    loadHighlights();
-  }, [readingBook?.id]);
-
-  const loadBookmarks = async () => {
     try {
       const res = await digitalApi.getBookmarks(readingBook.id);
       if (Array.isArray(res)) setBookmarks(res);
     } catch (e) {
       console.warn('Failed loading bookmarks', e);
     }
-  };
+  }, [readingBook?.id]);
 
-  const loadNotes = async () => {
+  const loadNotes = useCallback(async () => {
+    if (!readingBook?.id) return;
     try {
       const res = await digitalApi.getNotes(readingBook.id);
       if (Array.isArray(res)) setNotes(res);
     } catch (e) {
       console.warn('Failed loading notes', e);
     }
-  };
+  }, [readingBook?.id]);
 
-  const loadHighlights = async () => {
+  const loadHighlights = useCallback(async () => {
+    if (!readingBook?.id) return;
     try {
       const res = await digitalApi.getHighlights(readingBook.id);
       if (Array.isArray(res)) setHighlights(res);
     } catch (e) {
       console.warn('Failed loading highlights', e);
     }
-  };
+  }, [readingBook?.id]);
+
+  // Load Bookmarks & Notes on Modal Open
+  useEffect(() => {
+    if (!readingBook?.id) return;
+    loadBookmarks();
+    loadNotes();
+    loadHighlights();
+  }, [readingBook?.id, loadBookmarks, loadNotes, loadHighlights]);
 
   // Fullscreen Handler
   const toggleFullscreen = () => {

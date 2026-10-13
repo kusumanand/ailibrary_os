@@ -69,6 +69,91 @@ class CirculationController {
     }
   }
 
+  async getReturnDetails(req, res) {
+    try {
+      const result = await circulationService.getReturnDetails({
+        tenantId: req.tenantId,
+        circulationId: req.params.id
+      });
+
+      if (result.error === 'RECORD_NOT_FOUND') {
+        return res.status(404).json({ error: 'Circulation record not found' });
+      }
+
+      res.json(result.data);
+    } catch (err) {
+      console.error('Get return details error:', err);
+      res.status(500).json({ error: 'Internal server error fetching return transaction details' });
+    }
+  }
+
+  async getFinePayments(req, res) {
+    try {
+      const payments = await circulationService.getFinePayments({
+        tenantId: req.tenantId,
+        circulationId: req.params.id
+      });
+      res.json(payments);
+    } catch (err) {
+      console.error('Get fine payments error:', err);
+      res.status(500).json({ error: 'Internal server error fetching payment history' });
+    }
+  }
+
+  async processReturnTransaction(req, res) {
+    try {
+      const {
+        outcome,
+        returnStatus,
+        returnDate,
+        damageSeverity,
+        damageReason,
+        damageFine,
+        replacementCharge,
+        remarks,
+        paidAmount,
+        paymentMethod
+      } = req.body || {};
+
+      const returnBranchId = req.body?.returnBranchId || req.branchId || null;
+
+      const result = await circulationService.processReturnTransaction({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        circulationId: req.params.id,
+        outcome: outcome || returnStatus || 'returned',
+        returnDate,
+        damageSeverity,
+        damageReason,
+        damageFine,
+        replacementCharge,
+        remarks,
+        paidAmount,
+        paymentMethod,
+        returnBranchId,
+        ipAddress: req.ip
+      });
+
+      if (result.error === 'RECORD_NOT_FOUND') {
+        return res.status(404).json({ error: 'Circulation record not found' });
+      }
+      if (result.error === 'ALREADY_PROCESSED' || result.error === 'ALREADY_RETURNED') {
+        return res.status(409).json({ error: 'This circulation record has already been returned or marked as lost' });
+      }
+      if (result.error === 'INVALID_PAYMENT_AMOUNT') {
+        return res.status(400).json({ error: result.message || 'Invalid payment amount' });
+      }
+      if (result.error === 'PAYMENT_EXCEEDS_OUTSTANDING') {
+        return res.status(400).json({ error: result.message || 'Payment amount exceeds outstanding balance' });
+      }
+
+      res.json(result.data);
+    } catch (err) {
+      console.error('Process return transaction error:', err);
+      res.status(500).json({ error: 'Internal server error while processing return transaction' });
+    }
+  }
+
   async issueBook(req, res) {
     const { barcode, copyId, rfidTag, memberId, borrowDays, holidayAware, branchId } = req.body;
 
@@ -119,17 +204,58 @@ class CirculationController {
 
   async returnBook(req, res) {
     try {
+      const { returnStatus, outcome, damageReason, damageFine, replacementCharge, remarks, paidAmount, paymentMethod } = req.body || {};
       const returnBranchId = req.body?.returnBranchId || req.branchId || null;
       const result = await circulationService.returnBook({
         tenantId: req.tenantId,
         userId: req.user.userId,
         circulationId: req.params.id,
         returnBranchId,
+        returnStatus: outcome || returnStatus,
+        outcome: outcome || returnStatus,
+        damageReason,
+        damageFine,
+        replacementCharge,
+        remarks,
+        paidAmount,
+        paymentMethod,
         ipAddress: req.ip
       });
 
       if (result.error === 'RECORD_NOT_FOUND') {
         return res.status(404).json({ error: 'Circulation record not found' });
+      }
+      if (result.error === 'ALREADY_PROCESSED' || result.error === 'ALREADY_RETURNED') {
+        return res.status(409).json({ error: 'This circulation record has already been returned or marked as lost' });
+      }
+      if (result.error === 'INVALID_PAYMENT_AMOUNT' || result.error === 'PAYMENT_EXCEEDS_OUTSTANDING') {
+        return res.status(400).json({ error: result.message || 'Invalid payment amount' });
+      }
+
+      res.json(result.data);
+    } catch (err) {
+      console.error('Return book error:', err);
+      res.status(500).json({ error: 'Internal server error while returning book' });
+    }
+  }
+
+  async markAsLost(req, res) {
+    try {
+      const { replacementCharge, remarks } = req.body || {};
+      const result = await circulationService.markAsLost({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        circulationId: req.params.id,
+        replacementCharge,
+        remarks,
+        ipAddress: req.ip
+      });
+
+      if (result.error === 'RECORD_NOT_FOUND') {
+        return res.status(404).json({ error: 'Circulation record not found' });
+      }
+      if (result.error === 'ALREADY_MARKED_LOST' || result.error === 'ALREADY_PROCESSED') {
+        return res.status(409).json({ error: 'This book loan has already been marked as lost' });
       }
       if (result.error === 'ALREADY_RETURNED') {
         return res.status(409).json({ error: 'This book has already been returned' });
@@ -137,8 +263,90 @@ class CirculationController {
 
       res.json(result.data);
     } catch (err) {
-      console.error('Return book error:', err);
-      res.status(500).json({ error: 'Internal server error while returning book' });
+      console.error('Mark as lost error:', err);
+      res.status(500).json({ error: 'Internal server error while marking book as lost' });
+    }
+  }
+
+  async markAsDamaged(req, res) {
+    try {
+      const { damageFine, damageReason, condition, remarks } = req.body || {};
+      const result = await circulationService.markAsDamaged({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        circulationId: req.params.id,
+        damageFine,
+        damageReason,
+        condition,
+        remarks,
+        ipAddress: req.ip
+      });
+
+      if (result.error === 'RECORD_NOT_FOUND') {
+        return res.status(404).json({ error: 'Circulation record not found' });
+      }
+
+      res.json(result.data);
+    } catch (err) {
+      console.error('Mark as damaged error:', err);
+      res.status(500).json({ error: 'Internal server error while marking book as damaged' });
+    }
+  }
+
+  async assessFine(req, res) {
+    try {
+      const { fineAmount, amount, fineType, reason, remarks } = req.body || {};
+      const result = await circulationService.assessFine({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        circulationId: req.params.id,
+        fineAmount: fineAmount !== undefined ? fineAmount : amount,
+        fineType,
+        reason,
+        remarks,
+        ipAddress: req.ip
+      });
+
+      if (result.error === 'RECORD_NOT_FOUND') {
+        return res.status(404).json({ error: 'Circulation record not found' });
+      }
+      if (result.error === 'INVALID_FINE_AMOUNT') {
+        return res.status(400).json({ error: 'Fine amount must be a positive number' });
+      }
+
+      res.json(result.data);
+    } catch (err) {
+      console.error('Assess fine error:', err);
+      res.status(500).json({ error: 'Internal server error while assessing fine' });
+    }
+  }
+
+  async waiveFine(req, res) {
+    const { amount, waiveAmount, remarks, reason, notes } = req.body || {};
+    try {
+      const result = await circulationService.waiveFine({
+        tenantId: req.tenantId,
+        userId: req.user.userId,
+        circulationId: req.params.id,
+        amount: amount !== undefined ? amount : waiveAmount,
+        remarks: remarks || reason || notes,
+        ipAddress: req.ip
+      });
+
+      if (result.error === 'RECORD_NOT_FOUND') {
+        return res.status(404).json({ error: 'Circulation record not found' });
+      }
+      if (result.error === 'NO_OUTSTANDING_FINE') {
+        return res.status(400).json({ error: 'There is no outstanding fine balance to waive on this record' });
+      }
+      if (result.error === 'INVALID_WAIVE_AMOUNT') {
+        return res.status(400).json({ error: 'Waive amount must be a positive number' });
+      }
+
+      res.json(result.data);
+    } catch (err) {
+      console.error('Waive fine error:', err);
+      res.status(500).json({ error: 'Internal server error while waiving fine' });
     }
   }
 
@@ -164,13 +372,15 @@ class CirculationController {
   }
 
   async payFine(req, res) {
-    const { amount } = req.body;
+    const { amount, paymentMethod, notes } = req.body || {};
     try {
       const result = await circulationService.payFine({
         tenantId: req.tenantId,
         userId: req.user.userId,
         circulationId: req.params.id,
         amount,
+        paymentMethod,
+        notes,
         ipAddress: req.ip
       });
 

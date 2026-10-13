@@ -2,7 +2,7 @@ import React from 'react';
 import { 
   Building2, 
   Users, 
-  DollarSign, 
+  IndianRupee, 
   Activity, 
   ShieldAlert, 
   Layers, 
@@ -46,7 +46,7 @@ export default function PlatformMetrics({ metrics, healthStatus }) {
           title="Monthly Recurring Revenue"
           value={`₹${Number(mrr).toLocaleString()}`}
           subtitle="Active subscription billing"
-          icon={DollarSign}
+          icon={IndianRupee}
           color="emerald"
           trend="+18.5%"
           trendDirection="up"

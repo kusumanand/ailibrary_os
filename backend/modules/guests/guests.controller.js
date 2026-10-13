@@ -117,7 +117,8 @@ class GuestController {
 
   async checkInGuest(req, res, next) {
     try {
-      const result = await guestService.checkInGuest(req.params.id, req.tenantId, req.user.userId, req.body.notes);
+      const { notes, checkInTime } = req.body || {};
+      const result = await guestService.checkInGuest(req.params.id, req.tenantId, req.user.userId, notes, checkInTime);
       res.json(result);
     } catch (err) {
       if (err.statusCode) {
@@ -129,7 +130,8 @@ class GuestController {
 
   async checkOutGuest(req, res, next) {
     try {
-      const result = await guestService.checkOutGuest(req.params.id, req.tenantId, req.user.userId);
+      const { checkOutTime } = req.body || {};
+      const result = await guestService.checkOutGuest(req.params.id, req.tenantId, req.user.userId, checkOutTime);
       res.json(result);
     } catch (err) {
       if (err.statusCode) {
@@ -249,6 +251,79 @@ class GuestController {
       if (err.statusCode) {
         return res.status(err.statusCode).json({ error: err.message });
       }
+      next(err);
+    }
+  }
+
+  // Sub-routes: Events
+  async listEvents(req, res, next) {
+    try {
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const status = req.query.status || null;
+      const events = await guestService.listEvents(req.tenantId, effectiveBranchId, status);
+      res.json({ events });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getEvent(req, res, next) {
+    try {
+      const event = await guestService.getEventById(req.params.id, req.tenantId);
+      res.json({ event });
+    } catch (err) {
+      if (err.statusCode) {
+        return res.status(err.statusCode).json({ error: err.message });
+      }
+      next(err);
+    }
+  }
+
+  async createEvent(req, res, next) {
+    try {
+      const event = await guestService.createEvent(req.tenantId, req.user.userId, req.body);
+      res.status(201).json({ message: 'Event scheduled successfully.', event });
+    } catch (err) {
+      if (err.statusCode) {
+        return res.status(err.statusCode).json({ error: err.message });
+      }
+      next(err);
+    }
+  }
+
+  async updateEvent(req, res, next) {
+    try {
+      const event = await guestService.updateEvent(req.params.id, req.tenantId, req.user.userId, req.body);
+      res.json({ message: 'Event updated successfully.', event });
+    } catch (err) {
+      if (err.statusCode) {
+        return res.status(err.statusCode).json({ error: err.message });
+      }
+      next(err);
+    }
+  }
+
+  async deleteEvent(req, res, next) {
+    try {
+      const result = await guestService.deleteEvent(req.params.id, req.tenantId, req.user.userId);
+      res.json(result);
+    } catch (err) {
+      if (err.statusCode) {
+        return res.status(err.statusCode).json({ error: err.message });
+      }
+      next(err);
+    }
+  }
+
+  // Sub-routes: Activity Logs
+  async listActivityLogs(req, res, next) {
+    try {
+      const rawBranch = req.query.branchId || req.branchId || null;
+      const effectiveBranchId = (rawBranch && rawBranch !== 'all') ? rawBranch : null;
+      const logs = await guestService.listActivityLogs(req.tenantId, effectiveBranchId);
+      res.json({ logs });
+    } catch (err) {
       next(err);
     }
   }

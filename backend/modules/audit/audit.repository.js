@@ -8,7 +8,7 @@ class AuditRepository {
   async getDashboardKpis(tenantId, branchId = null) {
     const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
     const bId = isUuid ? branchId : null;
-    const bFilter = bId ? `AND branch_id = '${bId}'` : '';
+    const bFilter = bId ? `AND (branch_id = '${bId}' OR branch_id IS NULL)` : '';
 
     const todayRes = await pool.query(
       `SELECT COUNT(*) AS "eventsToday"
@@ -38,7 +38,7 @@ class AuditRepository {
       `SELECT COUNT(*) AS "successfulLogins"
        FROM audit_logs
        WHERE (tenant_id = $1 OR ($1 IS NULL AND tenant_id IS NULL)) ${bFilter}
-         AND action = 'LOGIN_SUCCESS'`,
+         AND (action = 'LOGIN_SUCCESS' OR action = 'LOGIN')`,
       [tenantId]
     );
 
@@ -77,13 +77,14 @@ class AuditRepository {
     };
   }
 
-  async findLogs({ tenantId, isPlatformWide, tab, modFilter, severity, search, branchId }) {
+  async findLogs({ tenantId, isPlatformWide, tab, modFilter, severity, search, branchId, page = 1, limit = 50 }) {
     let whereClause = isPlatformWide ? 'WHERE 1=1' : 'WHERE (al.tenant_id = $1 OR ($1 IS NULL AND al.tenant_id IS NULL))';
     const queryParams = isPlatformWide ? [] : [tenantId];
     let paramIndex = isPlatformWide ? 1 : 2;
 
-    if (branchId) {
-      whereClause += ` AND al.branch_id = $${paramIndex}`;
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    if (isUuid) {
+      whereClause += ` AND (al.branch_id = $${paramIndex} OR al.branch_id IS NULL)`;
       queryParams.push(branchId);
       paramIndex++;
     }
@@ -91,7 +92,7 @@ class AuditRepository {
     if (tab === 'logins') {
       whereClause += ` AND (al.action ILIKE '%LOGIN%' OR al.action ILIKE '%LOGOUT%')`;
     } else if (tab === 'security_events') {
-      whereClause += ` AND (al.severity = 'HIGH' OR al.severity = 'CRITICAL' OR al.status = 'denied' OR al.status = 'failed')`;
+      whereClause += ` AND (al.severity = 'HIGH' OR al.severity = 'CRITICAL' OR al.status = 'failed' OR al.status = 'denied')`;
     } else if (tab === 'permission_changes') {
       whereClause += ` AND (al.action ILIKE '%ROLE%' OR al.action ILIKE '%PERMISSION%')`;
     } else if (tab === 'data_changes') {
@@ -111,10 +112,25 @@ class AuditRepository {
     }
 
     if (search && search.trim()) {
-      whereClause += ` AND (al.action ILIKE $${paramIndex} OR al.resource_type ILIKE $${paramIndex} OR u.full_name ILIKE $${paramIndex})`;
+      whereClause += ` AND (al.action ILIKE $${paramIndex} OR al.resource_type ILIKE $${paramIndex} OR u.full_name ILIKE $${paramIndex} OR al.ip_address ILIKE $${paramIndex})`;
       queryParams.push(`%${search.trim()}%`);
       paramIndex++;
     }
+
+    const countRes = await pool.query(
+      `SELECT COUNT(*) AS total
+       FROM audit_logs al
+       LEFT JOIN users u ON u.id = al.user_id
+       ${whereClause}`,
+      queryParams
+    );
+    const total = parseInt(countRes.rows[0]?.total, 10) || 0;
+
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
+    const offset = (parsedPage - 1) * parsedLimit;
+
+    const pageParams = [...queryParams, parsedLimit, offset];
 
     const result = await pool.query(
       `SELECT al.id, COALESCE(u.full_name, 'System Engine') AS "user", al.action,
@@ -131,10 +147,18 @@ class AuditRepository {
        LEFT JOIN branches br ON br.id = al.branch_id
        ${whereClause}
        ORDER BY al.timestamp DESC
-       LIMIT 100`,
-      queryParams
+       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
+      pageParams
     );
-    return result.rows;
+
+    const rows = result.rows;
+    rows.pagination = {
+      total,
+      page: parsedPage,
+      limit: parsedLimit,
+      totalPages: Math.ceil(total / parsedLimit) || 1
+    };
+    return rows;
   }
 
   async findActiveSessions(tenantId) {
@@ -157,12 +181,15 @@ class AuditRepository {
     );
   }
 
-  async getExportLogs(tenantId) {
+  async getExportLogs(tenantId, branchId = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bId = isUuid ? branchId : null;
+    const bFilter = bId ? `AND (al.branch_id = '${bId}' OR al.branch_id IS NULL)` : '';
     const result = await pool.query(
       `SELECT al.timestamp, u.full_name AS user_name, al.action, al.module, al.severity, al.status, al.ip_address
        FROM audit_logs al
        LEFT JOIN users u ON u.id = al.user_id
-       WHERE al.tenant_id = $1
+       WHERE al.tenant_id = $1 ${bFilter}
        ORDER BY al.timestamp DESC`,
       [tenantId]
     );

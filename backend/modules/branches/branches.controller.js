@@ -115,7 +115,8 @@ class BranchesController {
     const search = (req.query.search || req.query.q || '').trim();
     const userRole = req.user?.role;
     const isBranchScopedStaff = ['librarian', 'assistant_librarian'].includes(userRole);
-    const branchId = isBranchScopedStaff ? req.branchId : (req.query.branchId || null);
+    const rawBranch = isBranchScopedStaff ? req.branchId : (req.query.branchId || null);
+    const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
 
     try {
       const branches = await branchesService.listBranches(req.tenantId, search, branchId);

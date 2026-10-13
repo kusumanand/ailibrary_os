@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import { DollarSign, X } from 'lucide-react';
+import { IndianRupee, X } from 'lucide-react';
 
 /**
  * PayFineModal Component
@@ -22,7 +22,7 @@ export default function PayFineModal({
         {/* Header */}
         <div className="px-6 py-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-800 shrink-0">
           <h3 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
-            <DollarSign size={18} className="text-emerald-600" /> Settle Overdue Fine
+            <IndianRupee size={18} className="text-emerald-600" /> Settle Overdue Fine
           </h3>
           <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
             <X size={18} />

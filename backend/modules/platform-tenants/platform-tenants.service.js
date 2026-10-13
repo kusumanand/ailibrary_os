@@ -158,6 +158,56 @@ class PlatformTenantsService {
     return { id: tenantId, activated: true };
   }
 
+  async getTenantDetails(tenantId) {
+    const details = await platformTenantsRepository.getTenantDetails(tenantId);
+    if (!details) {
+      return { error: 'Tenant not found', status: 404 };
+    }
+    return { data: details };
+  }
+
+  async deleteTenant(tenantId, actorId, ip) {
+    const deleted = await platformTenantsRepository.deleteTenantTx(tenantId);
+    if (!deleted) {
+      return { error: 'Tenant not found', status: 404 };
+    }
+
+    await logAction({
+      tenantId: null,
+      userId: actorId,
+      action: 'PLATFORM_TENANT_DELETE',
+      resourceType: 'tenants',
+      resourceId: tenantId,
+      details: { name: deleted.name, subdomain: deleted.subdomain },
+      ipAddress: ip
+    });
+
+    return { message: `Tenant "${deleted.name}" and all associated assets were permanently deleted.`, tenant: deleted };
+  }
+
+  async resetAdminPassword(tenantId, actorId, { newPassword, userId }, ip) {
+    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+      return { error: 'Password must be at least 6 characters.', status: 400 };
+    }
+
+    const updatedUser = await platformTenantsRepository.resetAdminPassword(tenantId, newPassword, userId);
+    if (!updatedUser) {
+      return { error: 'User or tenant not found.', status: 404 };
+    }
+
+    await logAction({
+      tenantId: null,
+      userId: actorId,
+      action: 'PLATFORM_TENANT_ADMIN_PASSWORD_RESET',
+      resourceType: 'users',
+      resourceId: updatedUser.id,
+      details: { email: updatedUser.email, role: updatedUser.role },
+      ipAddress: ip
+    });
+
+    return { message: `Password for ${updatedUser.fullName} (${updatedUser.email}) updated successfully.`, user: updatedUser };
+  }
+
   async getSubscriptionPlans() {
     return platformTenantsRepository.getSubscriptionPlans();
   }

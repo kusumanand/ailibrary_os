@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   RefreshCw,
   Clock,
-  DollarSign,
+  IndianRupee,
   X,
   UserCheck,
   Sparkles
@@ -21,11 +21,16 @@ import HoldReservationsTable from './circulation/HoldReservationsTable';
 import IssueBookKiosk from './circulation/IssueBookKiosk';
 import PayFineModal from './circulation/PayFineModal';
 import ThermalReceiptModal from './circulation/ThermalReceiptModal';
+import ReturnTransactionModal from './circulation/ReturnTransactionModal';
+import AssessFineModal from './circulation/AssessFineModal';
+import WaiveFineModal from './circulation/WaiveFineModal';
 import KpiCard from './ui/KpiCard';
 
 export default function CirculationModule({ circulation = [], refetchCirculation, refetchBooks, books = [], members = [], activeTenant, activeTenantTier, activeRole, initialSubTab = 'active' }) {
   const { activeBranchId } = useBranch();
-  const memberList = Array.isArray(members) ? members : (members?.data || []);
+  const [localBooks, setLocalBooks] = useState(Array.isArray(books) ? books : (books?.data || []));
+  const [localMembers, setLocalMembers] = useState(Array.isArray(members) ? members : (members?.data || []));
+  const memberList = localMembers;
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
   const [reservations, setReservations] = useState([]);
@@ -40,12 +45,50 @@ export default function CirculationModule({ circulation = [], refetchCirculation
   const [holidayAware, setHolidayAware] = useState(true);
 
   const [payingFineId, setPayingFineId] = useState(null);
-  const [partialPayment, setPartialPayment] = useState('10.00');
+  const [payingRecord, setPayingRecord] = useState(null);
+
+  const [returningRecord, setReturningRecord] = useState(null);
+  const [assessingFineRecord, setAssessingFineRecord] = useState(null);
+  const [waivingFineRecord, setWaivingFineRecord] = useState(null);
+  const [isProcessingAction, setIsProcessingAction] = useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
-  const tenantCirculation = circulation;
+  const [localCirculation, setLocalCirculation] = useState(Array.isArray(circulation) ? circulation : (circulation?.data || []));
+  const [isLoading, setIsLoading] = useState(!circulation || (Array.isArray(circulation) && circulation.length === 0));
+
+  React.useEffect(() => {
+    if (Array.isArray(circulation) && circulation.length > 0) {
+      setLocalCirculation(circulation);
+      setIsLoading(false);
+    }
+  }, [circulation]);
+
+  React.useEffect(() => {
+    if (Array.isArray(books) && books.length > 0) {
+      setLocalBooks(books);
+    } else {
+      api.get('/books').then(res => {
+        setLocalBooks(Array.isArray(res) ? res : (res?.data || []));
+      }).catch(() => {});
+    }
+  }, [books]);
+
+  React.useEffect(() => {
+    if (Array.isArray(members) && members.length > 0) {
+      setLocalMembers(members);
+      setScanMemberId(prev => (!prev && members[0]?.id ? members[0].id : prev));
+    } else {
+      api.get('/members').then(res => {
+        const m = Array.isArray(res) ? res : (res?.data || []);
+        setLocalMembers(m);
+        setScanMemberId(prev => (!prev && m[0]?.id ? m[0].id : prev));
+      }).catch(() => {});
+    }
+  }, [members]);
+
+  const tenantCirculation = localCirculation;
   const overdueCirculation = tenantCirculation.filter(item => item.status === 'overdue' || (item.dueDate && new Date(item.dueDate) < new Date() && item.status === 'issued'));
 
   const fetchReservations = async () => {
@@ -60,12 +103,25 @@ export default function CirculationModule({ circulation = [], refetchCirculation
     }
   };
 
+  const loadCirculationData = React.useCallback(async () => {
+    try {
+      const res = await api.get('/circulation');
+      const data = Array.isArray(res) ? res : (res?.data || []);
+      setLocalCirculation(data);
+    } catch (err) {
+      console.warn('Failed to load circulation directly:', err.message);
+    } finally {
+      setIsLoading(false);
+    }
+    if (typeof refetchCirculation === 'function') await refetchCirculation();
+  }, [refetchCirculation]);
+
   React.useEffect(() => {
-    if (typeof refetchCirculation === 'function') refetchCirculation();
+    loadCirculationData();
     if (activeSubTab === 'reservations') {
       fetchReservations();
     }
-  }, [activeBranchId, activeSubTab]);
+  }, [activeBranchId, activeSubTab, loadCirculationData]);
 
   const calculateSmartDueDate = (days) => {
     let date = new Date();
@@ -92,15 +148,15 @@ export default function CirculationModule({ circulation = [], refetchCirculation
         holidayAware,
         branchId: activeBranchId || undefined
       });
-      await Promise.all([refetchCirculation?.(), refetchBooks?.()]);
+      await Promise.all([refetchCirculation?.(), refetchBooks?.(), loadCirculationData()]);
 
       const memberObj = memberList.find((m) => String(m.id) === String(scanMemberId));
       let bookObj = null;
       if (selectedCopyId) {
-        bookObj = books.find(b => b.copies && b.copies.some(c => c.id === selectedCopyId));
+        bookObj = (localBooks || books).find(b => b.copies && b.copies.some(c => c.id === selectedCopyId));
       }
       if (!bookObj && barcodeToIssue) {
-        bookObj = books.find(
+        bookObj = (localBooks || books).find(
           (b) =>
             b.isbn === barcodeToIssue ||
             (b.copies && b.copies.some((c) => c.barcode === barcodeToIssue))
@@ -178,47 +234,135 @@ export default function CirculationModule({ circulation = [], refetchCirculation
     }
   };
 
-  const handleReturnBook = async (record) => {
+  // Unified Return Transaction Handler
+  const handleProcessUnifiedReturn = async (payload) => {
     setSaveError('');
+    setIsProcessingAction(true);
     try {
-      const result = await api.post(`/circulation/${record.id}/return`, {});
-      await Promise.all([refetchCirculation?.(), refetchBooks?.()]);
+      const result = await api.post(`/circulation/${payload.circulationId}/return-transaction`, {
+        outcome: payload.outcome,
+        returnDate: payload.returnDate,
+        damageSeverity: payload.damageSeverity,
+        damageReason: payload.damageReason,
+        damageFine: payload.damageFine,
+        replacementCharge: payload.replacementCharge,
+        remarks: payload.remarks,
+        paidAmount: payload.paidAmount,
+        paymentMethod: payload.paymentMethod,
+        returnBranchId: activeBranchId || undefined
+      });
+
+      await Promise.all([refetchCirculation?.(), refetchBooks?.(), loadCirculationData()]);
+      setReturningRecord(null);
 
       setSelectedReceipt({
-        receiptNo: 'RCP-' + Math.floor(100000 + Math.random() * 900000),
-        type: 'RETURN',
-        bookTitle: result.bookTitle || record.bookTitle,
-        memberName: result.memberName || record.memberName,
-        barcode: record.barcode || '',
+        receiptNo: result.breakdown?.receiptNumber || ('RCP-' + Math.floor(100000 + Math.random() * 900000)),
+        type: payload.outcome === 'damaged' ? 'RETURN (DAMAGED)' : payload.outcome === 'lost' ? 'RETURN (LOST)' : 'RETURN',
+        bookTitle: result.bookTitle || returningRecord?.bookTitle,
+        memberName: result.memberName || returningRecord?.memberName,
+        barcode: returningRecord?.barcode || '',
         transactionDate: new Date().toLocaleDateString(),
-        returnedAt: new Date().toLocaleDateString(),
-        finePaid: parseFloat(result.accruedFine || 0),
+        returnedAt: payload.returnDate ? new Date(payload.returnDate).toLocaleDateString() : new Date().toLocaleDateString(),
+        finePaid: parseFloat(result.breakdown?.paidToday || 0),
+        accruedFine: parseFloat(result.breakdown?.currentTransactionFine || 0),
+        totalOutstanding: parseFloat(result.breakdown?.totalOutstanding || 0),
+        remainingBalance: parseFloat(result.breakdown?.totalRemainingBalance || 0),
+        paymentStatus: result.breakdown?.paymentStatus || 'PAID',
         tenantName: activeTenant?.name || 'LIBRARICORE'
       });
+
+      if (result.readyReservationId) {
+        setNotifSuccess(`Book returned! Copy was automatically allocated to a waiting hold reservation.`);
+        setTimeout(() => setNotifSuccess(''), 5000);
+      } else {
+        const label = payload.outcome === 'damaged' ? 'as DAMAGED' : payload.outcome === 'lost' ? 'as LOST' : 'successfully';
+        setNotifSuccess(`Book copy #${returningRecord?.barcode} processed ${label}.`);
+        setTimeout(() => setNotifSuccess(''), 4000);
+      }
     } catch (err) {
-      setSaveError(err.message || 'Failed to return book');
+      setSaveError(err.message || 'Failed to process return transaction');
+    } finally {
+      setIsProcessingAction(false);
     }
   };
 
-  const handleRenewBook = async (record) => {
+  const handleProcessAssessFine = async (payload) => {
+    setSaveError('');
+    setIsProcessingAction(true);
+    try {
+      await api.post(`/circulation/${payload.circulationId}/assess-fine`, {
+        fineAmount: payload.fineAmount,
+        fineType: payload.fineType,
+        reason: payload.reason,
+        remarks: payload.remarks
+      });
+      await Promise.all([refetchCirculation?.(), loadCirculationData()]);
+      setAssessingFineRecord(null);
+      setNotifSuccess(`Fine of ₹${payload.fineAmount.toFixed(2)} (${payload.reason}) successfully assessed.`);
+      setTimeout(() => setNotifSuccess(''), 4000);
+    } catch (err) {
+      setSaveError(err.message || 'Failed to assess fine');
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
+  const handleProcessWaiveFine = async (payload) => {
+    setSaveError('');
+    setIsProcessingAction(true);
+    try {
+      await api.post(`/circulation/${payload.circulationId}/waive-fine`, {
+        amount: payload.amount,
+        remarks: payload.remarks
+      });
+      await Promise.all([refetchCirculation?.(), loadCirculationData()]);
+      setWaivingFineRecord(null);
+      setNotifSuccess(`Fine amount of ₹${payload.amount.toFixed(2)} successfully waived.`);
+      setTimeout(() => setNotifSuccess(''), 4000);
+    } catch (err) {
+      setSaveError(err.message || 'Failed to waive fine');
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
+  const handleRenewBook = async ({ id, borrowDays: days }) => {
     setSaveError('');
     try {
-      await api.post(`/circulation/${record.id}/renew`, { borrowDays });
-      await refetchCirculation?.();
+      await api.post(`/circulation/${id}/renew`, { borrowDays: days || borrowDays });
+      await Promise.all([refetchCirculation?.(), loadCirculationData()]);
+      setNotifSuccess('Book loan successfully renewed!');
+      setTimeout(() => setNotifSuccess(''), 3000);
     } catch (err) {
       setSaveError(err.message || 'Failed to renew book');
     }
   };
 
-  const handlePayPartialFine = async (recordId) => {
+  const handlePayFineSubmit = async ({ circulationId, amount, paymentMethod, notes }) => {
     setSaveError('');
+    setIsProcessingAction(true);
     try {
-      await api.post(`/circulation/${recordId}/pay-fine`, { amount: parseFloat(partialPayment) });
-      await refetchCirculation?.();
+      const res = await api.post(`/circulation/${circulationId}/pay-fine`, {
+        amount,
+        paymentMethod,
+        notes
+      });
+      await Promise.all([refetchCirculation?.(), loadCirculationData()]);
       setPayingFineId(null);
+      setPayingRecord(null);
+      setNotifSuccess(`Payment of ₹${parseFloat(amount).toFixed(2)} recorded successfully.`);
+      setTimeout(() => setNotifSuccess(''), 4000);
     } catch (err) {
       setSaveError(err.message || 'Failed to record fine payment');
+    } finally {
+      setIsProcessingAction(false);
     }
+  };
+
+  const openPayFineModal = (id) => {
+    const item = tenantCirculation.find(c => c.id === id);
+    setPayingRecord(item || null);
+    setPayingFineId(id);
   };
 
   return (
@@ -228,7 +372,7 @@ export default function CirculationModule({ circulation = [], refetchCirculation
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Circulation & Issue Desk</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Barcode checkout, holiday-aware smart due dates, overdue triage, holds & fine settlements
+            Unified return transaction desk, holiday-aware smart due dates, overdue triage, holds & fine settlements
           </p>
         </div>
 
@@ -310,17 +454,20 @@ export default function CirculationModule({ circulation = [], refetchCirculation
         </div>
       )}
 
-      {/* Overdue Loans Sub-tab (Extracted for strict SRP) */}
+      {/* Overdue Loans Sub-tab */}
       {activeSubTab === 'overdue' && (
         <OverdueLoansTable
           overdueLoans={overdueCirculation}
+          isLoading={isLoading}
           onSendReminder={handleSendReminder}
-          onReturn={handleReturnBook}
-          onPayFine={(id) => setPayingFineId(id)}
+          onReturn={(item) => setReturningRecord(item)}
+          onAssessFine={(item) => setAssessingFineRecord(item)}
+          onPayFine={openPayFineModal}
+          onWaiveFine={(item) => setWaivingFineRecord(item)}
         />
       )}
 
-      {/* Hold Queue & Reservations Sub-tab (Extracted for strict SRP) */}
+      {/* Hold Queue & Reservations Sub-tab */}
       {activeSubTab === 'reservations' && (
         <HoldReservationsTable
           reservations={reservations}
@@ -333,20 +480,23 @@ export default function CirculationModule({ circulation = [], refetchCirculation
         />
       )}
 
-      {/* Active Loans Sub-tab (Extracted for strict SRP) */}
+      {/* Active Loans Sub-tab */}
       {activeSubTab === 'active' && (
         <ActiveLoansTable
           loans={tenantCirculation}
-          onReturn={handleReturnBook}
+          isLoading={isLoading}
+          onReturn={(item) => setReturningRecord(item)}
+          onAssessFine={(item) => setAssessingFineRecord(item)}
           onRenew={handleRenewBook}
-          onPayFine={(id) => setPayingFineId(id)}
+          onPayFine={openPayFineModal}
+          onWaiveFine={(item) => setWaivingFineRecord(item)}
         />
       )}
 
-      {/* Issue Book Kiosk Form (Extracted for strict SRP) */}
+      {/* Issue Book Kiosk Form */}
       {activeSubTab === 'issue' && (
         <IssueBookKiosk
-          books={books}
+          books={localBooks}
           selectedCopyId={selectedCopyId}
           setSelectedCopyId={setSelectedCopyId}
           selectedRfid={selectedRfid}
@@ -368,16 +518,44 @@ export default function CirculationModule({ circulation = [], refetchCirculation
         />
       )}
 
-      {/* Pay Fine Modal (Extracted for strict SRP) */}
-      <PayFineModal
-        payingFineId={payingFineId}
-        partialPayment={partialPayment}
-        setPartialPayment={setPartialPayment}
-        onClose={() => setPayingFineId(null)}
-        onSubmit={handlePayPartialFine}
+      {/* Unified Return Transaction Modal */}
+      <ReturnTransactionModal
+        record={returningRecord}
+        onClose={() => setReturningRecord(null)}
+        onComplete={handleProcessUnifiedReturn}
+        onRenew={handleRenewBook}
+        isProcessing={isProcessingAction}
       />
 
-      {/* Thermal Receipt Modal (Extracted for strict SRP) */}
+      {/* Assess / Mark Fine Modal */}
+      <AssessFineModal
+        record={assessingFineRecord}
+        onClose={() => setAssessingFineRecord(null)}
+        onSubmit={handleProcessAssessFine}
+        isProcessing={isProcessingAction}
+      />
+
+      {/* Waive Fine Modal */}
+      <WaiveFineModal
+        record={waivingFineRecord}
+        onClose={() => setWaivingFineRecord(null)}
+        onSubmit={handleProcessWaiveFine}
+        isProcessing={isProcessingAction}
+      />
+
+      {/* Pay Fine Modal (For subsequent installment collections) */}
+      <PayFineModal
+        payingFineId={payingFineId}
+        loanRecord={payingRecord}
+        onClose={() => {
+          setPayingFineId(null);
+          setPayingRecord(null);
+        }}
+        onSubmit={handlePayFineSubmit}
+        isProcessing={isProcessingAction}
+      />
+
+      {/* Thermal Receipt Modal */}
       <ThermalReceiptModal
         selectedReceipt={selectedReceipt}
         onClose={() => setSelectedReceipt(null)}

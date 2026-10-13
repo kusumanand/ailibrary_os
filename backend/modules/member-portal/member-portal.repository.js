@@ -29,6 +29,7 @@ class MemberPortalRepository {
       `SELECT cr.id, cr.due_date AS "dueDate", cr.issued_at AS "issuedAt", cr.status,
               cr.fine_amount AS "fineAmount", cr.fine_paid AS "finePaid",
               (cr.due_date - CURRENT_DATE) AS "daysRemaining",
+              COALESCE((SELECT COUNT(*) FROM circulation_events ce WHERE ce.circulation_id = cr.id AND ce.event_type = 'renew'), 0) AS "renewCount",
               b.id AS "bookId", b.title, b.author, b.cover_image_url AS "coverUrl", b.category,
               bc.barcode, br.name AS "branchName"
        FROM circulation_records cr
@@ -46,19 +47,23 @@ class MemberPortalRepository {
 
     const resvRes = await pool.query(
       `SELECT r.id, r.status, r.created_at AS "createdAt",
+              r.pickup_branch_id AS "pickupBranchId", br.name AS "pickupBranchName",
+              r.copy_id AS "copyId", bc.barcode AS "copyBarcode",
               b.id AS "bookId", b.title, b.author, b.cover_image_url AS "coverUrl",
               (SELECT COUNT(*) FROM reservations r2 WHERE r2.book_id = r.book_id AND r2.status = 'pending' AND r2.created_at <= r.created_at) AS "queuePosition"
        FROM reservations r
        JOIN books b ON b.id = r.book_id
-       WHERE r.member_id = $1 AND r.tenant_id = $2 AND r.status IN ('pending', 'available')
+       LEFT JOIN branches br ON br.id = r.pickup_branch_id
+       LEFT JOIN book_copies bc ON bc.id = r.copy_id
+       WHERE r.member_id = $1 AND r.tenant_id = $2 AND r.status IN ('pending', 'approved', 'ready', 'available')
        ORDER BY r.created_at DESC`,
       [memberId, tenantId]
     );
 
     const finesRes = await pool.query(
-      `SELECT COALESCE(SUM(fine_amount - fine_paid), 0) AS "unpaidFines"
+      `SELECT COALESCE(SUM(fine_amount - fine_paid - COALESCE(waived_amount, 0)), 0) AS "unpaidFines"
        FROM circulation_records
-       WHERE member_id = $1 AND tenant_id = $2 AND (fine_amount - fine_paid) > 0`,
+       WHERE member_id = $1 AND tenant_id = $2 AND (fine_amount - fine_paid - COALESCE(waived_amount, 0)) > 0`,
       [memberId, tenantId]
     );
     const unpaidFines = parseFloat(finesRes.rows[0].unpaidFines) || 0;
@@ -110,6 +115,11 @@ class MemberPortalRepository {
 
   async getPersonalizedRecommendations(memberId, tenantId) {
     try {
+      // 0. Get member's assigned branch
+      const uRes = await pool.query(`SELECT branch_id FROM users WHERE id = $1 AND tenant_id = $2`, [memberId, tenantId]);
+      const branchId = uRes.rows[0]?.branch_id || null;
+      const bcFilter = branchId ? `AND bc.branch_id = '${branchId}'` : '';
+
       // 1. Get member's top read/wishlist categories
       const catRes = await pool.query(
         `SELECT b.category, COUNT(*) AS count
@@ -140,10 +150,11 @@ class MemberPortalRepository {
           SELECT b.id, b.title, b.author, b.isbn, COALESCE(b.category, 'General') AS category, b.cover_image_url AS "coverUrl",
                  b.is_digital AS "isDigital", b.description, b.publisher, b.publish_year AS "publishYear",
                  COALESCE((SELECT AVG(brw.rating)::NUMERIC(10,1) FROM book_reviews brw WHERE brw.book_id = b.id), 4.5) AS "avgRating",
-                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1 AND bc.status = 'available') AS "availableCopies",
-                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1) AS "totalCopies"
+                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1 AND bc.status = 'available' ${bcFilter}) AS "availableCopies",
+                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1 ${bcFilter}) AS "totalCopies"
           FROM books b
           WHERE b.tenant_id = $1 AND b.is_active = true
+            ${branchId ? `AND (b.is_digital = true OR EXISTS (SELECT 1 FROM book_copies bc_rec WHERE bc_rec.book_id = b.id AND bc_rec.branch_id = '${branchId}'))` : ''}
             AND b.category = ANY($3)
             AND b.id NOT IN (
               SELECT bc.book_id FROM circulation_records cr
@@ -159,10 +170,11 @@ class MemberPortalRepository {
           SELECT b.id, b.title, b.author, b.isbn, COALESCE(b.category, 'General') AS category, b.cover_image_url AS "coverUrl",
                  b.is_digital AS "isDigital", b.description, b.publisher, b.publish_year AS "publishYear",
                  COALESCE((SELECT AVG(brw.rating)::NUMERIC(10,1) FROM book_reviews brw WHERE brw.book_id = b.id), 4.5) AS "avgRating",
-                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1 AND bc.status = 'available') AS "availableCopies",
-                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1) AS "totalCopies"
+                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1 AND bc.status = 'available' ${bcFilter}) AS "availableCopies",
+                 (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = b.id AND bc.tenant_id = $1 ${bcFilter}) AS "totalCopies"
           FROM books b
           WHERE b.tenant_id = $1 AND b.is_active = true
+            ${branchId ? `AND (b.is_digital = true OR EXISTS (SELECT 1 FROM book_copies bc_rec WHERE bc_rec.book_id = b.id AND bc_rec.branch_id = '${branchId}'))` : ''}
             AND b.id NOT IN (
               SELECT bc.book_id FROM circulation_records cr
               JOIN book_copies bc ON bc.id = cr.copy_id
@@ -327,14 +339,17 @@ class MemberPortalRepository {
   async getFines(memberId, tenantId) {
     const finesRes = await pool.query(
       `SELECT cr.id AS "circulationId", cr.fine_amount AS "fineAmount", cr.fine_paid AS "finePaid",
-              (cr.fine_amount - cr.fine_paid) AS "unpaidAmount", cr.due_date AS "dueDate",
-              cr.returned_at AS "returnedAt", cr.status,
+              COALESCE(cr.waived_amount, 0) AS "waivedAmount",
+              GREATEST(cr.fine_amount - cr.fine_paid - COALESCE(cr.waived_amount, 0), 0) AS "unpaidAmount",
+              cr.fine_type AS "fineType", cr.fine_status AS "fineStatus",
+              cr.damage_reason AS "damageReason", cr.remarks, cr.lost_at AS "lostAt",
+              cr.due_date AS "dueDate", cr.returned_at AS "returnedAt", cr.status,
               b.id AS "bookId", b.title, b.author, b.cover_image_url AS "coverUrl", bc.barcode
        FROM circulation_records cr
        JOIN book_copies bc ON bc.id = cr.copy_id
        JOIN books b ON b.id = bc.book_id
        WHERE cr.member_id = $1 AND cr.tenant_id = $2 AND cr.fine_amount > 0
-       ORDER BY (cr.fine_amount - cr.fine_paid) DESC, cr.due_date DESC`,
+       ORDER BY (cr.fine_amount - cr.fine_paid - COALESCE(cr.waived_amount, 0)) DESC, cr.due_date DESC`,
       [memberId, tenantId]
     );
 

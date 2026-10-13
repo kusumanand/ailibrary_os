@@ -10,7 +10,7 @@ const DEFAULT_TEMPLATES = {
       body: 'Your registration is in progress. Please choose a plan to activate your membership.'
     },
     email: {
-      subject: 'Welcome to {{library_name}} — Complete Your Registration',
+      subject: '[LIBRARICORE] Welcome to {{library_name}} — Complete Your Registration',
       body: 'Hello {{user_name}},\n\nThank you for signing up at {{library_name}}. Please complete your membership plan selection to start borrowing books.'
     },
     whatsapp: {
@@ -23,7 +23,7 @@ const DEFAULT_TEMPLATES = {
       body: 'Your payment of {{currency}} {{amount}} for {{plan_name}} was verified. Receipt #{{receipt_number}}.'
     },
     email: {
-      subject: 'Payment Confirmation — Receipt #{{receipt_number}}',
+      subject: '[LIBRARICORE] Payment Confirmation — Receipt #{{receipt_number}}',
       body: 'Dear {{user_name}},\n\nWe have received your payment of {{currency}} {{amount}} for the {{plan_name}} plan.\n\nTransaction ID: {{transaction_id}}\nReceipt: {{receipt_number}}\nValid Until: {{expiry_date}}\n\nThank you for your membership!'
     },
     whatsapp: {
@@ -36,7 +36,7 @@ const DEFAULT_TEMPLATES = {
       body: 'Your payment attempt of {{currency}} {{amount}} could not be completed. Please retry your payment.'
     },
     email: {
-      subject: 'Payment Attempt Failed — {{library_name}}',
+      subject: '[LIBRARICORE] Payment Attempt Failed — {{library_name}}',
       body: 'Dear {{user_name}},\n\nYour payment for {{plan_name}} could not be processed. Please log into your account to retry or select an alternate payment method.'
     },
     whatsapp: {
@@ -49,7 +49,7 @@ const DEFAULT_TEMPLATES = {
       body: 'Your {{plan_name}} membership is now active! You can now borrow books and access digital resources.'
     },
     email: {
-      subject: 'Your {{plan_name}} Membership is Now Active!',
+      subject: '[LIBRARICORE] Your {{plan_name}} Membership is Now Active!',
       body: 'Dear {{user_name}},\n\nYour library membership (Plan: {{plan_name}}) is now active. Card Number: {{card_number}}.\n\nEnjoy your reading journey at {{library_name}}!'
     },
     whatsapp: {
@@ -62,7 +62,7 @@ const DEFAULT_TEMPLATES = {
       body: 'You borrowed "{{book_title}}". Due date: {{due_date}}.'
     },
     email: {
-      subject: 'Book Loan Confirmation: {{book_title}}',
+      subject: '[LIBRARICORE] Book Loan Confirmation: {{book_title}}',
       body: 'Dear {{user_name}},\n\nYou have borrowed "{{book_title}}" (Copy Barcode: {{barcode}}).\nPlease return or renew this book on or before {{due_date}} to avoid late fines.'
     },
     whatsapp: {
@@ -75,7 +75,7 @@ const DEFAULT_TEMPLATES = {
       body: 'Successfully returned "{{book_title}}". Thank you!'
     },
     email: {
-      subject: 'Book Return Confirmation: {{book_title}}',
+      subject: '[LIBRARICORE] Book Return Confirmation: {{book_title}}',
       body: 'Dear {{user_name}},\n\nThis is a confirmation that "{{book_title}}" has been received and checked in at {{library_name}}.'
     },
     whatsapp: {
@@ -88,7 +88,7 @@ const DEFAULT_TEMPLATES = {
       body: '"{{book_title}}" is due for return on {{due_date}}.'
     },
     email: {
-      subject: 'Upcoming Due Date: {{book_title}}',
+      subject: '[LIBRARICORE] Upcoming Due Date: {{book_title}}',
       body: 'Dear {{user_name}},\n\nThis is a reminder that "{{book_title}}" is due for return on {{due_date}}.\nPlease visit the library or renew online to prevent overdue fines.'
     },
     whatsapp: {
@@ -101,7 +101,7 @@ const DEFAULT_TEMPLATES = {
       body: '"{{book_title}}" was due on {{due_date}}. Fine rate: {{currency}} {{fine_rate}}/day.'
     },
     email: {
-      subject: 'Overdue Notice: {{book_title}}',
+      subject: '[LIBRARICORE] Overdue Notice: {{book_title}}',
       body: 'Dear {{user_name}},\n\nYour borrowed book "{{book_title}}" was due on {{due_date}} and is now OVERDUE.\nPlease return it to the circulation desk immediately.'
     },
     whatsapp: {
@@ -114,7 +114,7 @@ const DEFAULT_TEMPLATES = {
       body: 'You reserved "{{book_title}}". You will be notified once a copy becomes available.'
     },
     email: {
-      subject: 'Book Reservation Confirmation: {{book_title}}',
+      subject: '[LIBRARICORE] Book Reservation Confirmation: {{book_title}}',
       body: 'Dear {{user_name}},\n\nYour reservation for "{{book_title}}" has been placed. We will notify you immediately once a copy is ready for pickup.'
     },
     whatsapp: {
@@ -127,7 +127,7 @@ const DEFAULT_TEMPLATES = {
       body: '"{{book_title}}" is now available at the circulation desk for pickup.'
     },
     email: {
-      subject: 'Your Reserved Book is Ready: {{book_title}}',
+      subject: '[LIBRARICORE] Your Reserved Book is Ready: {{book_title}}',
       body: 'Dear {{user_name}},\n\nGreat news! Your reserved book "{{book_title}}" is now available for pickup at {{library_name}}.\nPlease collect it within {{hold_days}} days.'
     },
     whatsapp: {
@@ -140,7 +140,7 @@ const DEFAULT_TEMPLATES = {
       body: 'A password reset link was requested for your account.'
     },
     email: {
-      subject: 'Password Reset Request — {{library_name}}',
+      subject: '[LIBRARICORE] Password Reset Request — {{library_name}}',
       body: 'Dear {{user_name}},\n\nA password reset request was received for your account. If you made this request, please use the following link to reset your password:\n\n{{reset_link}}\n\nThis link will expire in 1 hour. If you did not request this, please ignore this email.'
     },
     whatsapp: {
@@ -153,7 +153,7 @@ const DEFAULT_TEMPLATES = {
       body: '{{security_event_description}}'
     },
     email: {
-      subject: 'Security Alert: {{security_event_title}}',
+      subject: '[LIBRARICORE] Security Alert: {{security_event_title}}',
       body: 'Dear {{user_name}},\n\nSecurity event detected on your account: {{security_event_description}}.\nIP: {{ip_address}}\nTime: {{timestamp}}.\n\nIf this was not you, please secure your account immediately.'
     },
     whatsapp: {
@@ -168,8 +168,12 @@ const DEFAULT_TEMPLATES = {
 function substitute(templateStr, vars = {}) {
   if (typeof templateStr !== 'string') return '';
   return templateStr.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, key) => {
-    const val = vars[key];
-    return val !== undefined && val !== null ? String(val) : match;
+    if (vars[key] !== undefined && vars[key] !== null) return String(vars[key]);
+    const camelKey = key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+    if (vars[camelKey] !== undefined && vars[camelKey] !== null) return String(vars[camelKey]);
+    const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
+    if (vars[snakeKey] !== undefined && vars[snakeKey] !== null) return String(vars[snakeKey]);
+    return match;
   });
 }
 

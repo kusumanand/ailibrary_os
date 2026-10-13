@@ -48,7 +48,9 @@ class GuestRepository {
   async listVisitors({ tenantId, search, status, guestType, effectiveBranchId, limit = 50, offset = 0 }) {
     let query = `
       SELECT g.*, b.name AS branch_name,
-             (SELECT COUNT(*)::int FROM guest_visits v WHERE v.guest_id = g.id) AS visit_count
+             (SELECT COUNT(*)::int FROM guest_visits v WHERE v.guest_id = g.id) AS visit_count,
+             (SELECT v.check_in_time FROM guest_visits v WHERE v.guest_id = g.id ORDER BY v.check_in_time DESC LIMIT 1) AS latest_check_in,
+             (SELECT v.check_out_time FROM guest_visits v WHERE v.guest_id = g.id ORDER BY v.check_in_time DESC LIMIT 1) AS latest_check_out
       FROM guest_visitors g
       LEFT JOIN branches b ON g.branch_id = b.id
       WHERE g.tenant_id = $1
@@ -95,14 +97,21 @@ class GuestRepository {
     permittedAreas,
     identificationType,
     identificationNumber,
-    hours
+    hours,
+    status = 'scheduled',
+    validFrom = null,
+    validUntil = null
   }) {
+    const validFromVal = validFrom ? new Date(validFrom) : new Date();
+    const validUntilVal = validUntil ? new Date(validUntil) : new Date(validFromVal.getTime() + (parseInt(hours, 10) || 24) * 3600 * 1000);
+    const lastVisit = status === 'currently_inside' ? validFromVal : null;
+
     const res = await pool.query(
       `INSERT INTO guest_visitors (
         tenant_id, branch_id, guest_code, full_name, email, phone, guest_type,
         institution, purpose_of_visit, permitted_areas, identification_type,
-        identification_number, status, valid_from, valid_until, membership_status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'scheduled', NOW(), NOW() + ($13 || ' hours')::INTERVAL, 'non_member')
+        identification_number, status, valid_from, valid_until, membership_status, last_visit_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'non_member', $16)
       RETURNING *`,
       [
         tenantId,
@@ -117,7 +126,10 @@ class GuestRepository {
         permittedAreas && Array.isArray(permittedAreas) ? permittedAreas : ['reading_room'],
         identificationType || 'government_id',
         identificationNumber || null,
-        hours
+        status,
+        validFromVal,
+        validUntilVal,
+        lastVisit
       ]
     );
     return res.rows[0];
@@ -242,17 +254,24 @@ class GuestRepository {
     );
   }
 
-  async checkInVisitor(id, tenantId, purposeOfVisit, userId, notes) {
+  async checkInVisitor(id, tenantId, purposeOfVisit, userId, notes, checkInTime = null) {
+    const timeVal = checkInTime ? new Date(checkInTime) : new Date();
     await pool.query(
-      `UPDATE guest_visitors SET status = 'currently_inside', last_visit_at = NOW(), updated_at = NOW() WHERE id = $1 AND tenant_id = $2`,
-      [id, tenantId]
+      `UPDATE guest_visitors SET status = 'currently_inside', last_visit_at = $1, updated_at = NOW() WHERE id = $2 AND tenant_id = $3`,
+      [timeVal, id, tenantId]
     );
 
+    const guestRes = await pool.query(
+      `SELECT branch_id FROM guest_visitors WHERE id = $1 AND tenant_id = $2`,
+      [id, tenantId]
+    );
+    const branchId = guestRes.rows[0]?.branch_id || null;
+
     const visitRes = await pool.query(
-      `INSERT INTO guest_visits (tenant_id, guest_id, check_in_time, purpose, host_staff_id, notes, status)
-       VALUES ($1, $2, NOW(), $3, $4, $5, 'checked_in')
+      `INSERT INTO guest_visits (tenant_id, guest_id, branch_id, check_in_time, purpose, host_staff_id, notes, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'checked_in')
        RETURNING *`,
-      [tenantId, id, purposeOfVisit, userId, notes || null]
+      [tenantId, id, branchId, timeVal, purposeOfVisit, userId, notes || null]
     );
     return visitRes.rows[0];
   }
@@ -265,10 +284,11 @@ class GuestRepository {
     return res.rows[0] || null;
   }
 
-  async checkOutVisit(visitId, durationMinutes) {
+  async checkOutVisit(visitId, durationMinutes, checkOutTime = null) {
+    const timeVal = checkOutTime ? new Date(checkOutTime) : new Date();
     await pool.query(
-      `UPDATE guest_visits SET check_out_time = NOW(), duration_minutes = $1, status = 'checked_out', updated_at = NOW() WHERE id = $2`,
-      [durationMinutes, visitId]
+      `UPDATE guest_visits SET check_out_time = $1, duration_minutes = $2, status = 'checked_out', updated_at = NOW() WHERE id = $3`,
+      [timeVal, durationMinutes, visitId]
     );
   }
 
@@ -383,13 +403,14 @@ class GuestRepository {
     return res.rows;
   }
 
-  async createEnquiry({ tenantId, guestId, guestName, guestEmail, guestPhone, category, subject, message, priority }) {
+  async createEnquiry({ tenantId, guestId, branchId, guestName, guestEmail, guestPhone, category, subject, message, priority }) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
     const res = await pool.query(
       `INSERT INTO guest_enquiries (
-        tenant_id, guest_id, guest_name, guest_email, guest_phone, category, subject, message, priority, status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new')
+        tenant_id, guest_id, branch_id, guest_name, guest_email, guest_phone, category, subject, message, priority, status
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'new')
       RETURNING *`,
-      [tenantId, guestId || null, guestName || null, guestEmail || null, guestPhone || null, category || 'general', subject, message, priority || 'normal']
+      [tenantId, guestId || null, isUuid ? branchId : null, guestName || null, guestEmail || null, guestPhone || null, category || 'general', subject, message, priority || 'normal']
     );
     return res.rows[0];
   }
@@ -407,6 +428,247 @@ class GuestRepository {
       [response, status, assignedTo, id, tenantId]
     );
     return res.rows[0] || null;
+  }
+
+  // --- Sub-Domain: Events & Workshops ---
+  async listAllEvents(tenantId, branchId = null, status = null) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    let query = `
+      SELECT e.*, b.name AS branch_name, u.full_name AS creator_name
+      FROM guest_events e
+      LEFT JOIN branches b ON e.branch_id = b.id
+      LEFT JOIN users u ON e.created_by = u.id
+      WHERE e.tenant_id = $1
+    `;
+    const params = [tenantId];
+
+    if (isUuid) {
+      params.push(branchId);
+      query += ` AND e.branch_id = $${params.length}`;
+    }
+
+    if (status && status !== 'all') {
+      params.push(status);
+      query += ` AND e.status = $${params.length}`;
+    }
+
+    query += ` ORDER BY e.start_time ASC LIMIT 100`;
+    const res = await pool.query(query, params);
+    return res.rows;
+  }
+
+  async getEventById(id, tenantId) {
+    const res = await pool.query(
+      `SELECT e.*, b.name AS branch_name, u.full_name AS creator_name
+       FROM guest_events e
+       LEFT JOIN branches b ON e.branch_id = b.id
+       LEFT JOIN users u ON e.created_by = u.id
+       WHERE e.id = $1 AND e.tenant_id = $2`,
+      [id, tenantId]
+    );
+    return res.rows[0] || null;
+  }
+
+  async createEvent({
+    tenantId,
+    branchId,
+    title,
+    description,
+    eventType,
+    location,
+    startTime,
+    endTime,
+    capacity,
+    status,
+    isPublic,
+    createdBy
+  }) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const res = await pool.query(
+      `INSERT INTO guest_events (
+        tenant_id, branch_id, title, description, event_type, location,
+        start_time, end_time, capacity, status, is_public, created_by
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      RETURNING *`,
+      [
+        tenantId,
+        isUuid ? branchId : null,
+        title,
+        description || '',
+        eventType || 'workshop',
+        location || 'Main Library Hall',
+        new Date(startTime),
+        endTime ? new Date(endTime) : null,
+        parseInt(capacity, 10) || 50,
+        status || 'upcoming',
+        isPublic !== false,
+        createdBy || null
+      ]
+    );
+    return res.rows[0];
+  }
+
+  async updateEvent(id, tenantId, payload) {
+    const isUuid = payload.branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(payload.branchId);
+    const res = await pool.query(
+      `UPDATE guest_events
+       SET title = COALESCE($1, title),
+           description = COALESCE($2, description),
+           event_type = COALESCE($3, event_type),
+           location = COALESCE($4, location),
+           start_time = COALESCE($5, start_time),
+           end_time = COALESCE($6, end_time),
+           capacity = COALESCE($7, capacity),
+           status = COALESCE($8, status),
+           is_public = COALESCE($9, is_public),
+           branch_id = CASE WHEN $10::boolean THEN $11::uuid ELSE branch_id END,
+           updated_at = NOW()
+       WHERE id = $12 AND tenant_id = $13
+       RETURNING *`,
+      [
+        payload.title || null,
+        payload.description !== undefined ? payload.description : null,
+        payload.eventType || null,
+        payload.location !== undefined ? payload.location : null,
+        payload.startTime ? new Date(payload.startTime) : null,
+        payload.endTime ? new Date(payload.endTime) : null,
+        payload.capacity !== undefined ? parseInt(payload.capacity, 10) : null,
+        payload.status || null,
+        payload.isPublic !== undefined ? payload.isPublic : null,
+        payload.branchId !== undefined,
+        isUuid ? payload.branchId : null,
+        id,
+        tenantId
+      ]
+    );
+    return res.rows[0] || null;
+  }
+
+  async deleteEvent(id, tenantId) {
+    const res = await pool.query(
+      `DELETE FROM guest_events WHERE id = $1 AND tenant_id = $2 RETURNING id`,
+      [id, tenantId]
+    );
+    return res.rowCount > 0;
+  }
+
+  // --- Sub-Domain: Activity & Audit Trail ---
+  async listActivityLogs(tenantId, branchId = null, limit = 50) {
+    const isUuid = branchId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const bFilter = isUuid ? `AND (al.branch_id = $2 OR al.branch_id IS NULL)` : '';
+    const params = isUuid ? [tenantId, branchId, limit] : [tenantId, limit];
+    const limitIdx = isUuid ? 3 : 2;
+
+    const [auditRes, visitsRes, visitorsRes] = await Promise.all([
+      pool.query(
+        `SELECT al.id, al.action, al.details, al.ip_address, al.status, al.timestamp,
+                COALESCE(u.full_name, 'Staff Desk') AS actor_name,
+                COALESCE(b.name, 'Main Branch') AS branch_name
+         FROM audit_logs al
+         LEFT JOIN users u ON al.user_id = u.id
+         LEFT JOIN branches b ON al.branch_id = b.id
+         WHERE al.tenant_id = $1 ${bFilter}
+           AND (al.resource_type IN ('guest_visitors', 'guest_visits', 'guest_requests', 'guest_enquiries', 'guest_events')
+                OR al.action ILIKE 'GUEST_%'
+                OR al.module IN ('guests', 'guest_management'))
+         ORDER BY al.timestamp DESC
+         LIMIT $${limitIdx}`,
+        params
+      ).catch(() => ({ rows: [] })),
+      pool.query(
+        `SELECT v.id, v.check_in_time, v.check_out_time, v.purpose, v.status,
+                g.full_name AS guest_name, g.guest_code, g.guest_type,
+                u.full_name AS staff_name
+         FROM guest_visits v
+         JOIN guest_visitors g ON v.guest_id = g.id
+         LEFT JOIN users u ON v.host_staff_id = u.id
+         WHERE v.tenant_id = $1
+         ORDER BY v.check_in_time DESC
+         LIMIT 30`,
+        [tenantId]
+      ).catch(() => ({ rows: [] })),
+      pool.query(
+        `SELECT g.id, g.full_name, g.guest_code, g.guest_type, g.status, g.created_at, g.purpose_of_visit
+         FROM guest_visitors g
+         WHERE g.tenant_id = $1
+         ORDER BY g.created_at DESC
+         LIMIT 30`,
+        [tenantId]
+      ).catch(() => ({ rows: [] }))
+    ]);
+
+    const timeline = [];
+
+    for (const a of auditRes.rows) {
+      let parsedDetails = a.details;
+      if (typeof parsedDetails === 'string') {
+        try { parsedDetails = JSON.parse(parsedDetails); } catch {}
+      }
+      timeline.push({
+        id: a.id,
+        action: a.action,
+        title: parsedDetails?.fullName ? `${a.action.replace('GUEST_', '').replace('_', ' ')}: ${parsedDetails.fullName}` : (a.action.replace(/_/g, ' ')),
+        description: parsedDetails?.reason || parsedDetails?.guestCode || `Action performed on ${a.action.toLowerCase()}`,
+        actor: a.actor_name,
+        branch: a.branch_name,
+        timestamp: a.timestamp,
+        status: a.status || 'success',
+        details: parsedDetails
+      });
+    }
+
+    for (const v of visitsRes.rows) {
+      timeline.push({
+        id: `visit-in-${v.id}`,
+        action: 'GUEST_CHECK_IN',
+        title: `Visitor Check-In: ${v.guest_name} (${v.guest_code})`,
+        description: v.purpose ? `Purpose: ${v.purpose}` : 'Access to library facilities',
+        actor: v.staff_name || 'Front Desk',
+        timestamp: v.check_in_time,
+        status: 'success',
+        details: { guestName: v.guest_name, guestCode: v.guest_code, guestType: v.guest_type }
+      });
+      if (v.check_out_time) {
+        timeline.push({
+          id: `visit-out-${v.id}`,
+          action: 'GUEST_CHECK_OUT',
+          title: `Visitor Check-Out: ${v.guest_name} (${v.guest_code})`,
+          description: 'Visitor concluded library visit',
+          actor: v.staff_name || 'Front Desk',
+          timestamp: v.check_out_time,
+          status: 'success',
+          details: { guestName: v.guest_name, guestCode: v.guest_code }
+        });
+      }
+    }
+
+    for (const g of visitorsRes.rows) {
+      timeline.push({
+        id: `reg-${g.id}`,
+        action: 'GUEST_REGISTER',
+        title: `Walk-in Registration: ${g.full_name} (${g.guest_code})`,
+        description: `Guest Type: ${g.guest_type} • Purpose: ${g.purpose_of_visit || 'General Visit'}`,
+        actor: 'Front Desk Staff',
+        timestamp: g.created_at,
+        status: g.status,
+        details: { fullName: g.full_name, guestCode: g.guest_code, guestType: g.guest_type }
+      });
+    }
+
+    timeline.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+    const seen = new Set();
+    const uniqueTimeline = [];
+    for (const item of timeline) {
+      const timeKey = item.timestamp ? new Date(item.timestamp).toISOString().slice(0, 16) : '';
+      const key = `${item.action}-${item.title}-${timeKey}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueTimeline.push(item);
+      }
+    }
+
+    return uniqueTimeline.slice(0, limit);
   }
 }
 

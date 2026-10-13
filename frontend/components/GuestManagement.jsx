@@ -13,6 +13,9 @@ import GuestReportsView from './guests/GuestReportsView';
 import GuestAddModal from './guests/GuestAddModal';
 import GuestPassModal from './guests/GuestPassModal';
 import GuestConvertModal from './guests/GuestConvertModal';
+import GuestCheckInOutModal from './guests/GuestCheckInOutModal';
+import GuestAddEnquiryModal from './guests/GuestAddEnquiryModal';
+import GuestAddEditEventModal from './guests/GuestAddEditEventModal';
 import {
   Users,
   UserPlus,
@@ -86,6 +89,13 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
   const [showPassModal, setShowPassModal] = useState(false);
   const [showConvertModal, setShowConvertModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [showCheckInOutModal, setShowCheckInOutModal] = useState(false);
+  const [showAddEnquiryModal, setShowAddEnquiryModal] = useState(false);
+  const [showEventModal, setShowEventModal] = useState(false);
+  const [eventModalMode, setEventModalMode] = useState('add'); // 'add' | 'edit'
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [checkInOutMode, setCheckInOutMode] = useState('in'); // 'in' or 'out'
+  const [checkInOutVisitor, setCheckInOutVisitor] = useState(null);
   const [selectedVisitor, setSelectedVisitor] = useState(null);
   const [passData, setPassData] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -109,33 +119,42 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
     identificationType: 'government_id',
     identificationNumber: '',
     validHours: '24',
-    branchId: ''
+    branchId: '',
+    autoCheckIn: true,
+    checkInTime: '',
+    expectedCheckOutTime: ''
   });
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [mRes, vRes, rRes, viRes, eRes, actRes] = await Promise.all([
+      const [mRes, vRes, rRes, viRes, eRes, evRes, actRes] = await Promise.all([
         api.get('/guest-management/metrics').catch(() => null),
-        api.get(`/guest-management/visitors?search=${encodeURIComponent(search)}&status=${statusFilter}&guestType=${typeFilter}`).catch(() => ({ visitors: [] })),
-        api.get('/guest-management/requests/all').catch(() => ({ requests: [] })),
-        api.get('/guest-management/visits/all').catch(() => ({ visits: [] })),
-        api.get('/guest-management/enquiries/all').catch(() => ({ enquiries: [] })),
-        api.get('/audit-logs?limit=25').catch(() => ({ logs: [] }))
+        api.get(`/guest-management/visitors?search=${encodeURIComponent(search)}&status=${statusFilter}&guestType=${typeFilter}`).catch(() => null),
+        api.get('/guest-management/requests/all').catch(() => null),
+        api.get('/guest-management/visits/all').catch(() => null),
+        api.get('/guest-management/enquiries/all').catch(() => null),
+        api.get('/guest-events').catch(() => api.get('/guest-management/events').catch(() => null)),
+        api.get('/guest-management/activity').catch(() => api.get('/audit-logs?limit=50').catch(() => null))
       ]);
-      setMetrics(mRes);
-      setVisitors(vRes.visitors || []);
-      setRequests(rRes.requests || []);
-      setVisits(viRes.visits || []);
-      setEnquiries(eRes.enquiries || []);
-      setActivityLogs((actRes.logs || []).filter(l => l.resource_type === 'guest_visitors' || l.action?.startsWith('GUEST')));
+      if (mRes !== null) setMetrics(mRes);
+      if (vRes?.visitors !== undefined) setVisitors(vRes.visitors || []);
+      if (rRes?.requests !== undefined) setRequests(rRes.requests || []);
+      if (viRes?.visits !== undefined) setVisits(viRes.visits || []);
+      if (eRes?.enquiries !== undefined) setEnquiries(eRes.enquiries || []);
+      if (evRes?.events !== undefined) setEvents(evRes.events || []);
+      if (actRes?.logs !== undefined) {
+        setActivityLogs(actRes.logs || []);
+      } else if (Array.isArray(actRes)) {
+        setActivityLogs(actRes);
+      }
     } catch (err) {
       setError(err.message || 'Failed to load guest management data.');
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, typeFilter, activeBranchId]);
+  }, [search, statusFilter, typeFilter]);
 
   useEffect(() => {
     loadData();
@@ -191,6 +210,53 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
     }
   };
 
+  const handleAddEnquiry = async (enquiryData) => {
+    setSubmitting(true);
+    try {
+      await api.post('/guest-enquiries', enquiryData);
+      setActionSuccess('Enquiry logged successfully!');
+      setShowAddEnquiryModal(false);
+      setTimeout(() => setActionSuccess(''), 3500);
+      loadData();
+    } catch (err) {
+      alert(err.message || 'Failed to submit enquiry.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveEvent = async (eventData) => {
+    setSubmitting(true);
+    try {
+      if (eventModalMode === 'edit' && selectedEvent) {
+        await api.put(`/guest-events/${selectedEvent.id}`, eventData);
+        setActionSuccess('Event updated successfully!');
+      } else {
+        await api.post('/guest-events', eventData);
+        setActionSuccess('Event scheduled successfully!');
+      }
+      setShowEventModal(false);
+      setSelectedEvent(null);
+      setTimeout(() => setActionSuccess(''), 3500);
+      loadData();
+    } catch (err) {
+      alert(err.message || 'Failed to save event.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteEvent = async (eventId) => {
+    try {
+      await api.delete(`/guest-events/${eventId}`);
+      setActionSuccess('Event deleted successfully.');
+      setTimeout(() => setActionSuccess(''), 3500);
+      loadData();
+    } catch (err) {
+      alert(err.message || 'Failed to delete event.');
+    }
+  };
+
   const handleResolveEnquiry = async (enquiryId) => {
     try {
       await api.patch(`/guest-enquiries/${enquiryId}`, { response: enquiryReplyText || 'Addressed by library staff.', status: 'resolved' });
@@ -227,7 +293,10 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
       identificationType: 'government_id',
       identificationNumber: '',
       validHours: '24',
-      branchId: activeBranchId || ''
+      branchId: activeBranchId || '',
+      autoCheckIn: true,
+      checkInTime: '',
+      expectedCheckOutTime: ''
     });
   };
 
@@ -257,7 +326,10 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
         governmentId: idNumber,
         identificationType: form.identificationType || 'government_id',
         phone: cleanPhone || null,
-        branchId: form.branchId || activeBranchId || null
+        branchId: form.branchId || activeBranchId || null,
+        autoCheckIn: form.autoCheckIn !== false,
+        checkInTime: form.checkInTime ? new Date(form.checkInTime).toISOString() : null,
+        expectedCheckOutTime: form.expectedCheckOutTime ? new Date(form.expectedCheckOutTime).toISOString() : null
       };
       await api.post('/guests', payload);
       setShowAddModal(false);
@@ -272,25 +344,49 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
     }
   };
 
-  const handleCheckIn = async (visitorId) => {
+  const handleOpenCheckIn = (visitor) => {
+    setCheckInOutVisitor(visitor);
+    setCheckInOutMode('in');
+    setShowCheckInOutModal(true);
+  };
+
+  const handleOpenCheckOut = (visitor) => {
+    setCheckInOutVisitor(visitor);
+    setCheckInOutMode('out');
+    setShowCheckInOutModal(true);
+  };
+
+  const handleConfirmCheckInOut = async ({ visitorId, mode, timestamp, notes }) => {
+    setSubmitting(true);
     try {
-      await api.post(`/guests/${visitorId}/check-in`, { notes: 'Desk fast check-in' });
-      setActionSuccess('Guest checked in!');
+      if (mode === 'in') {
+        await api.post(`/guests/${visitorId}/check-in`, { checkInTime: timestamp, notes: notes || 'Desk fast check-in' });
+        setActionSuccess('Guest checked in successfully!');
+      } else {
+        await api.post(`/guests/${visitorId}/check-out`, { checkOutTime: timestamp, notes: notes || 'Desk check-out' });
+        setActionSuccess('Guest checked out successfully!');
+      }
+      setShowCheckInOutModal(false);
       setTimeout(() => setActionSuccess(''), 3000);
       await loadData();
     } catch (err) {
-      alert(err.message || 'Check-in failed.');
+      alert(err.message || `${mode === 'in' ? 'Check-in' : 'Check-out'} failed.`);
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleCheckOut = async (visitorId) => {
-    try {
-      await api.post(`/guests/${visitorId}/check-out`, {});
-      setActionSuccess('Guest checked out!');
-      setTimeout(() => setActionSuccess(''), 3000);
-      await loadData();
-    } catch (err) {
-      alert(err.message || 'Check-out failed.');
+  const handleCheckIn = async (visitorOrId) => {
+    const visitor = typeof visitorOrId === 'object' ? visitorOrId : visitors.find(v => v.id === visitorOrId);
+    if (visitor) {
+      handleOpenCheckIn(visitor);
+    }
+  };
+
+  const handleCheckOut = async (visitorOrId) => {
+    const visitor = typeof visitorOrId === 'object' ? visitorOrId : visitors.find(v => v.id === visitorOrId);
+    if (visitor) {
+      handleOpenCheckOut(visitor);
     }
   };
 
@@ -318,11 +414,22 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `guests-export-${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
     document.body.removeChild(link);
   };
+
+  if (loading && !metrics && visitors.length === 0) {
+    return (
+      <div className="space-y-6">
+        <div className="h-20 bg-white/70 dark:bg-[#111a30]/70 rounded-2xl skeleton-shimmer" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-28 rounded-2xl bg-white/70 dark:bg-[#111a30]/70 skeleton-shimmer" />
+          ))}
+        </div>
+        <div className="h-72 rounded-2xl bg-white/70 dark:bg-[#111a30]/70 skeleton-shimmer" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -469,10 +576,17 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
             className={`px-4 py-2.5 rounded-xl transition flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer ${
               activeTab === 'events'
                 ? 'bg-purple-600 text-white shadow-md'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
             <Sparkles size={14} /> Events
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+              activeTab === 'events'
+                ? 'bg-white/25 text-white'
+                : 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-300 dark:border-purple-800/40'
+            }`}>
+              {events.length}
+            </span>
           </button>
         )}
 
@@ -483,10 +597,17 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
               className={`px-4 py-2.5 rounded-xl transition flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer ${
                 activeTab === 'activity'
                   ? 'bg-purple-600 text-white shadow-md'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
               <Activity size={14} /> Activity
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                activeTab === 'activity'
+                  ? 'bg-white/25 text-white'
+                  : 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-300 dark:border-purple-800/40'
+              }`}>
+                {activityLogs.length}
+              </span>
             </button>
 
             <button
@@ -563,12 +684,29 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
           enquiryReplyText={enquiryReplyText}
           setEnquiryReplyText={setEnquiryReplyText}
           onResolveEnquiry={handleResolveEnquiry}
+          onOpenAddModal={() => setShowAddEnquiryModal(true)}
         />
       )}
 
       {/* 8. SUBTAB: EVENTS & REGISTRATIONS (Extracted for strict SRP) */}
       {activeTab === 'events' && !isAssistant && (
-        <GuestEventsTable />
+        <GuestEventsTable
+          events={events}
+          isAssistant={isAssistant}
+          isAdmin={isAdmin}
+          isLibrarian={isLibrarian}
+          onOpenAddModal={() => {
+            setEventModalMode('add');
+            setSelectedEvent(null);
+            setShowEventModal(true);
+          }}
+          onOpenEditModal={(ev) => {
+            setEventModalMode('edit');
+            setSelectedEvent(ev);
+            setShowEventModal(true);
+          }}
+          onDeleteEvent={handleDeleteEvent}
+        />
       )}
 
       {/* 9. SUBTAB: GUEST ACTIVITY (Extracted for strict SRP) */}
@@ -615,6 +753,44 @@ export default function GuestManagement({ user, activeTenant, branches = [], ini
         submitting={submitting}
         onClose={() => setShowConvertModal(false)}
         onConfirm={handleConvertMember}
+      />
+
+      {/* ── MODAL 4: CHECK-IN / CHECK-OUT TIME MODAL ── */}
+      <GuestCheckInOutModal
+        isOpen={showCheckInOutModal}
+        mode={checkInOutMode}
+        visitor={checkInOutVisitor}
+        submitting={submitting}
+        onClose={() => {
+          setShowCheckInOutModal(false);
+          setCheckInOutVisitor(null);
+        }}
+        onConfirm={handleConfirmCheckInOut}
+      />
+
+      {/* ── MODAL 5: LOG NEW GUEST ENQUIRY ── */}
+      <GuestAddEnquiryModal
+        isOpen={showAddEnquiryModal}
+        branches={branches}
+        activeBranchId={activeBranchId}
+        submitting={submitting}
+        onClose={() => setShowAddEnquiryModal(false)}
+        onSubmit={handleAddEnquiry}
+      />
+
+      {/* ── MODAL 6: SCHEDULE / EDIT GUEST EVENT ── */}
+      <GuestAddEditEventModal
+        isOpen={showEventModal}
+        mode={eventModalMode}
+        eventData={selectedEvent}
+        branches={branches}
+        activeBranchId={activeBranchId}
+        submitting={submitting}
+        onClose={() => {
+          setShowEventModal(false);
+          setSelectedEvent(null);
+        }}
+        onSubmit={handleSaveEvent}
       />
     </div>
   );

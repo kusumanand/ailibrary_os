@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api, downloadCsv } from '../lib/api';
 import BranchMetricsCards from './branches/BranchMetricsCards';
 import BranchDirectoryTab from './branches/BranchDirectoryTab';
@@ -69,7 +69,7 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
   const maxBranches = activeTenant?.tier === 'basic' ? 1 : activeTenant?.tier === 'standard' ? 5 : 'Unlimited';
 
   // Fetch Dashboard Stats & Master Staff
-  const loadOptionsAndStats = async () => {
+  const loadOptionsAndStats = useCallback(async () => {
     try {
       const [statsData, staffData] = await Promise.all([
         api.get('/branches/dashboard').catch(() => null),
@@ -81,10 +81,10 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
     } catch (err) {
       console.error('Failed loading branch options:', err);
     }
-  };
+  }, []);
 
   // Fetch Branch Directory
-  const loadBranches = async () => {
+  const loadBranches = useCallback(async () => {
     setIsLoading(true);
     setError('');
     try {
@@ -100,26 +100,26 @@ export default function BranchesModule({ branches = [], refetchBranches, activeT
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [searchQuery]);
 
   // Fetch Cross-Branch Transfers
-  const loadTransfers = async () => {
+  const loadTransfers = useCallback(async () => {
     try {
       const res = await api.get('/branches/transfers');
       if (Array.isArray(res)) setTransfers(res);
     } catch (err) {
       console.error('Failed loading book transfers:', err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadOptionsAndStats();
-  }, []);
+  }, [loadOptionsAndStats]);
 
   useEffect(() => {
     if (activeTab === 'directory' || activeTab === 'comparison') loadBranches();
     if (activeTab === 'transfers') loadTransfers();
-  }, [activeTab, searchQuery]);
+  }, [activeTab, loadBranches, loadTransfers]);
 
   // Open Single Branch Overview Drawer
   const handleOpenProfile = async (branchId) => {

@@ -15,7 +15,7 @@ class DashboardController {
       const range = req.query.range || '30d';
 
       if (role === 'super_admin') return res.json(await dashboardFor(req.user, range, 1, 10));
-      if (role === 'member') return res.json(await dashboardFor(req.user, range, 1, 10));
+      if (role === 'member') return res.json(await dashboardFor(req.user, range, 1, 10, req.branchId));
       if (!['tenant_admin', 'librarian', 'assistant_librarian'].includes(role)) {
         return res.status(403).json({ error: 'Dashboard access is not available for this role' });
       }
@@ -153,7 +153,8 @@ class DashboardController {
 
   async getAiInsights(req, res) {
     try {
-      const insights = await aiInsights(req.tenantId);
+      const branchId = (req.branchId && req.branchId !== 'all') ? req.branchId : (req.query.branchId && req.query.branchId !== 'all' ? req.query.branchId : null);
+      const insights = await aiInsights(req.tenantId, branchId);
       res.json(insights);
     } catch (err) {
       res.status(500).json({ error: 'Unable to load AI insights' });

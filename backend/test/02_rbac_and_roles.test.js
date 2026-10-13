@@ -71,6 +71,41 @@ suite.test('Member can access Member Portal endpoints', async () => {
   assert(res.status === 200, `Expected 200 from member dashboard, got ${res.status}`);
 });
 
+suite.test('Librarian has access to create and view shelves', async () => {
+  const libAuth = await loginUser('librarian@demo-library.com');
+  const listRes = await apiRequest('/api/shelves', { headers: libAuth.headers });
+  assertStatus(listRes, 200, 'Librarian should be able to view shelves');
+
+  const testShelfCode = `SH-LIB-${Date.now().toString().slice(-6)}`;
+  const createRes = await apiRequest('/api/shelves', {
+    method: 'POST',
+    headers: libAuth.headers,
+    body: {
+      name: 'Librarian Test Shelf',
+      code: testShelfCode,
+      floor: 'Floor 1',
+      section: 'Fiction',
+      rackNumber: 'R-09',
+      capacity: 50
+    }
+  });
+  assertStatus(createRes, 201, 'Librarian should be able to create a shelf');
+});
+
+suite.test('Member is forbidden from creating shelves (403)', async () => {
+  const memberAuth = await loginUser('member@demo-library.com');
+  const res = await apiRequest('/api/shelves', {
+    method: 'POST',
+    headers: memberAuth.headers,
+    body: {
+      name: 'Member Illegal Shelf',
+      code: `SH-MEM-${Date.now().toString().slice(-6)}`,
+      capacity: 50
+    }
+  });
+  assertStatus(res, 403, 'Member should be forbidden from creating shelves');
+});
+
 module.exports = suite;
 
 if (require.main === module) {

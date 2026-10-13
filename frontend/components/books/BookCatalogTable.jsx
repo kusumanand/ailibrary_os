@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Info, Plus, Printer, Pencil, Archive } from 'lucide-react';
+import { BookOpen, Info, Plus, Printer, Pencil, Archive, Clock } from 'lucide-react';
 
 /**
  * BookCatalogTable
@@ -7,6 +7,7 @@ import { BookOpen, Info, Plus, Printer, Pencil, Archive } from 'lucide-react';
  */
 export default function BookCatalogTable({
   books = [],
+  isLoading = false,
   searchQuery,
   selectedCategory,
   selectedBranch,
@@ -14,6 +15,7 @@ export default function BookCatalogTable({
   canUpdate,
   canScan,
   canDelete,
+  activeRole = '',
   onClearFilters,
   onOpenAddModal,
   onSelectBook,
@@ -22,6 +24,28 @@ export default function BookCatalogTable({
   onOpenEdit,
   onArchive
 }) {
+  if (isLoading) {
+    return (
+      <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-200 dark:border-[#1e293b] shadow-sm overflow-hidden p-6 space-y-4">
+        <div className="h-5 w-48 rounded-lg skeleton-shimmer" />
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-800/50 last:border-none">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-12 rounded-lg skeleton-shimmer shrink-0" />
+              <div className="space-y-2">
+                <div className="h-4 w-52 rounded-md skeleton-shimmer" />
+                <div className="h-3 w-32 rounded-md skeleton-shimmer" />
+              </div>
+            </div>
+            <div className="h-4 w-24 rounded-md skeleton-shimmer hidden sm:block" />
+            <div className="h-4 w-20 rounded-md skeleton-shimmer hidden md:block" />
+            <div className="h-7 w-24 rounded-xl skeleton-shimmer" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   if (books.length === 0) {
     return (
       <div className="bg-white dark:bg-[#111a30] rounded-2xl border border-slate-300 dark:border-[#2e3c59] shadow-sm overflow-hidden p-12 text-center space-y-3">
@@ -87,16 +111,17 @@ export default function BookCatalogTable({
               const avail = b.availableCopies ?? copies.filter(c => c.status === 'available').length;
               const issued = b.issuedCopies ?? copies.filter(c => c.status === 'issued').length;
               const firstBarcode = copies[0]?.barcode || 'No Barcode';
+              const isMember = (activeRole || '').toLowerCase() === 'member';
 
               return (
                 <tr key={b.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors align-middle">
-                  <td className="px-4 py-3.5 max-w-xs">
+                  <td className="px-4 py-3.5 max-w-xs cursor-pointer" onClick={() => onSelectBook(b)}>
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-11 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/40 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
                         <BookOpen size={18} className="text-purple-600 dark:text-purple-400" />
                       </div>
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-900 dark:text-white truncate max-w-[220px] sm:max-w-xs leading-snug">{b.title}</p>
+                        <p className="font-bold text-slate-900 dark:text-white hover:text-purple-600 dark:hover:text-purple-400 transition-colors truncate max-w-[220px] sm:max-w-xs leading-snug">{b.title}</p>
                         <p className="text-[11px] text-slate-500 truncate max-w-[220px] sm:max-w-xs">{b.author} {b.publisher ? `• ${b.publisher}` : ''}</p>
                       </div>
                     </div>
@@ -138,12 +163,23 @@ export default function BookCatalogTable({
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
+                  <td className="px-4 py-3.5 whitespace-nowrap text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {isMember && (
+                        <button
+                          onClick={() => onSelectBook(b)}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-600 text-purple-700 hover:text-white dark:text-purple-300 dark:hover:text-white border border-purple-500/25 hover:border-purple-600 transition-all duration-150 inline-flex items-center gap-1.5 shadow-2xs whitespace-nowrap cursor-pointer"
+                          title="Hold & Reserve Book"
+                        >
+                          <Clock size={13} className="shrink-0" />
+                          <span>Hold / Reserve</span>
+                        </button>
+                      )}
+
                       <button
                         onClick={() => onSelectBook(b)}
-                        className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        title="View Book Details"
+                        className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        title="View Full Book Details"
                       >
                         <Info size={15} />
                       </button>
@@ -151,7 +187,7 @@ export default function BookCatalogTable({
                       {canUpdate && (
                         <button
                           onClick={() => onOpenAddCopy(b)}
-                          className="p-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                          className="p-1.5 rounded-xl text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
                           title="Add Physical Copy"
                         >
                           <Plus size={15} />
@@ -161,7 +197,7 @@ export default function BookCatalogTable({
                       {canScan && (
                         <button
                           onClick={() => onOpenPrint(b)}
-                          className="p-1.5 rounded-lg text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                          className="p-1.5 rounded-xl text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors cursor-pointer"
                           title="Print Barcode Labels"
                         >
                           <Printer size={15} />
@@ -171,7 +207,7 @@ export default function BookCatalogTable({
                       {canUpdate && (
                         <button
                           onClick={() => onOpenEdit(b)}
-                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                           title="Edit Metadata"
                         >
                           <Pencil size={15} />
@@ -181,7 +217,7 @@ export default function BookCatalogTable({
                       {canDelete && (
                         <button
                           onClick={() => onArchive(b.id)}
-                          className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          className="p-1.5 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                           title="Archive Book"
                         >
                           <Archive size={15} />

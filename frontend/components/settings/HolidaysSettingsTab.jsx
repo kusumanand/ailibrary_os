@@ -15,6 +15,15 @@ export default function HolidaysSettingsTab({
   const [newName, setNewName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const uniqueHolidays = React.useMemo(() => {
+    const seen = new Set();
+    return (holidays || []).filter((h) => {
+      if (!h || !h.date || seen.has(h.date)) return false;
+      seen.add(h.date);
+      return true;
+    });
+  }, [holidays]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!newDate || !newName) return;
@@ -69,11 +78,11 @@ export default function HolidaysSettingsTab({
       {/* List of Holidays */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
-          <span>Scheduled Library Closures ({holidays.length})</span>
+          <span>Scheduled Library Closures ({uniqueHolidays.length})</span>
           <span className="text-[10px] text-slate-400">Zero Fine Accumulation Days</span>
         </div>
 
-        {holidays.length === 0 ? (
+        {uniqueHolidays.length === 0 ? (
           <div className="p-8 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl text-xs text-slate-400 space-y-1">
             <CalendarDays size={28} className="mx-auto text-slate-400 dark:text-slate-500 mb-1" />
             <p className="font-bold text-slate-600 dark:text-slate-300">No scheduled holidays added yet</p>
@@ -81,7 +90,7 @@ export default function HolidaysSettingsTab({
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-            {holidays.map((h) => (
+            {uniqueHolidays.map((h) => (
               <div key={h.date} className="p-3.5 flex items-center justify-between hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition">
                 <div className="flex items-center gap-3">
                   <span className="font-mono font-bold text-xs text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/40 px-2.5 py-1 rounded-lg border border-violet-200 dark:border-violet-900/50">

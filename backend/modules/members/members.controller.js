@@ -50,8 +50,10 @@ class MembersController {
   }
 
   async exportCsv(req, res) {
+    const rawBranch = req.query.branchId || req.branchId || null;
+    const branchId = (rawBranch && rawBranch !== 'all' && rawBranch !== 'undefined') ? rawBranch : null;
     try {
-      const csvContent = await membersService.exportMembersCsv(req.tenantId);
+      const csvContent = await membersService.exportMembersCsv(req.tenantId, branchId);
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="members_directory.csv"');
       res.send(csvContent);

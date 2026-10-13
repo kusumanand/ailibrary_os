@@ -81,8 +81,8 @@ class BooksService {
     return booksRepository.getBarcodePrintData(tenantId, copyIds);
   }
 
-  async exportCatalogCsv(tenantId) {
-    const rows = await booksRepository.getExportCatalogRows(tenantId);
+  async exportCatalogCsv(tenantId, branchId = null) {
+    const rows = await booksRepository.getExportCatalogRows(tenantId, branchId);
     const headers = ['ISBN', 'Title', 'Author', 'Publisher', 'Publish Year', 'Category', 'Barcode', 'Condition', 'Status', 'Branch'];
     const formattedRows = rows.map(r => [
       `"${r.isbn}"`, `"${(r.title || '').replace(/"/g, '""')}"`, `"${(r.author || '').replace(/"/g, '""')}"`,
@@ -97,8 +97,8 @@ class BooksService {
     return booksRepository.getBooksCatalog(tenantId, options);
   }
 
-  async getBookDetail(tenantId, bookId) {
-    return booksRepository.findBookDetail(tenantId, bookId);
+  async getBookDetail(tenantId, bookId, branchId = null) {
+    return booksRepository.findBookDetail(tenantId, bookId, branchId);
   }
 
   async createBook({ tenantId, userId, data, ipAddress }) {

@@ -1,232 +1,205 @@
-const erpService = require('./erp.service');
+const service = require('./erp.service');
 
 /**
  * ErpController
- * Single Responsibility: HTTP request extraction, validation handling, and response delivery for ERP module.
+ * Single Responsibility: HTTP interface for Vendors, Purchase Orders, Budget, and Receiving.
  */
 class ErpController {
   async getDashboard(req, res) {
     try {
-      const branchId = req.query.branchId || req.branchId || null;
-      const data = await erpService.getDashboard(req.tenantId, branchId);
+      const branchId = req.branchId || req.query.branchId || null;
+      const data = await service.getDashboard(req.tenantId, branchId);
       res.json(data);
     } catch (err) {
-      console.error('ERP dashboard error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error calculating ERP metrics' });
+      console.error('ERP Dashboard Error:', err);
+      res.status(err.status || 500).json({ error: err.message || 'Failed to load procurement dashboard' });
     }
   }
 
-  async listPublishers(req, res) {
+  // ==========================================
+  // VENDORS
+  // ==========================================
+
+  async listVendors(req, res) {
     try {
-      const search = (req.query.search || req.query.q || '').trim();
-      const page = req.query.page ? parseInt(req.query.page, 10) : undefined;
-      const limit = req.query.limit ? parseInt(req.query.limit, 10) : undefined;
-      const paginate = req.query.paginate === 'true' || Boolean(page || limit);
-      const publishers = await erpService.listPublishers(req.tenantId, {
-        search,
-        page,
-        limit,
-        paginate
-      });
-      res.json(publishers);
+      const { search, status, page, limit } = req.query;
+      const data = await service.listVendors(req.tenantId, { search, status, page, limit });
+      res.json(data);
     } catch (err) {
-      console.error('List publishers error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error listing publishers' });
+      console.error('List Vendors Error:', err);
+      res.status(err.status || 500).json({ error: err.message || 'Failed to list vendors' });
     }
   }
 
-  async createPublisher(req, res) {
+  async getVendorById(req, res) {
     try {
-      const { name, code, contactPerson, email, phone, website, address, city, country, paymentTerms } = req.body;
-      const publisher = await erpService.createPublisher({
+      const vendor = await service.getVendorById(req.tenantId, req.params.id);
+      res.json(vendor);
+    } catch (err) {
+      res.status(err.status || 500).json({ error: err.message || 'Failed to get vendor details' });
+    }
+  }
+
+  async createVendor(req, res) {
+    try {
+      const vendor = await service.createVendor({
         tenantId: req.tenantId,
-        userId: req.user.userId,
+        userId: req.user?.userId,
         ipAddress: req.ip,
-        name,
-        code,
-        contactPerson,
-        email,
-        phone,
-        website,
-        address,
-        city,
-        country,
-        paymentTerms
+        ...req.body
       });
-      res.status(201).json(publisher);
+      res.status(201).json(vendor);
     } catch (err) {
-      console.error('Create publisher error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error creating publisher' });
+      res.status(err.status || 500).json({ error: err.message || 'Failed to create vendor' });
     }
   }
 
-  async listAcquisitions(req, res) {
+  async updateVendor(req, res) {
     try {
-      const branchId = req.query.branchId || req.branchId || null;
-      const acquisitions = await erpService.listAcquisitions(req.tenantId, branchId);
-      res.json(acquisitions);
-    } catch (err) {
-      console.error('List acquisition requests error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error listing acquisition requests' });
-    }
-  }
-
-  async createAcquisition(req, res) {
-    try {
-      const { title, author, isbn, publisher, quantity, estimatedUnitCost, priority, reason, branchId } = req.body;
-      const acquisition = await erpService.createAcquisition({
+      const vendor = await service.updateVendor({
         tenantId: req.tenantId,
-        userId: req.user.userId,
-        title,
-        author,
-        isbn,
-        publisher,
-        quantity,
-        estimatedUnitCost,
-        priority,
-        reason,
-        branchId: branchId || req.branchId
+        userId: req.user?.userId,
+        ipAddress: req.ip,
+        id: req.params.id,
+        ...req.body
       });
-      res.status(201).json(acquisition);
+      res.json(vendor);
     } catch (err) {
-      console.error('Create acquisition request error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error submitting acquisition request' });
+      res.status(err.status || 500).json({ error: err.message || 'Failed to update vendor' });
     }
   }
 
-  async approveAcquisition(req, res) {
+  async deleteVendor(req, res) {
     try {
-      const result = await erpService.approveAcquisition({
+      const result = await service.deleteVendor({
         tenantId: req.tenantId,
-        userId: req.user.userId,
+        userId: req.user?.userId,
         ipAddress: req.ip,
         id: req.params.id
       });
       res.json(result);
     } catch (err) {
-      console.error('Approve acquisition request error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error approving acquisition request' });
+      res.status(err.status || 500).json({ error: err.message || 'Failed to delete vendor' });
     }
   }
 
+  // Backward compatibility alias for publisher directory tests
+  async listPublishers(req, res) {
+    return this.listVendors(req, res);
+  }
+
+  async createPublisher(req, res) {
+    return this.createVendor(req, res);
+  }
+
+  // ==========================================
+  // PURCHASE ORDERS
+  // ==========================================
+
   async listPurchaseOrders(req, res) {
     try {
-      const branchId = req.query.branchId || req.branchId || null;
-      const search = (req.query.search || req.query.q || '').trim();
-      const status = (req.query.status || '').trim();
-      const page = req.query.page ? parseInt(req.query.page, 10) : undefined;
-      const limit = req.query.limit ? parseInt(req.query.limit, 10) : undefined;
-      const paginate = req.query.paginate === 'true' || Boolean(page || limit);
-
-      const orders = await erpService.listPurchaseOrders(req.tenantId, {
-        branchId,
+      const { branchId, search, status, page, limit } = req.query;
+      const effectiveBranchId = branchId || req.branchId || null;
+      const data = await service.listPurchaseOrders(req.tenantId, {
+        branchId: effectiveBranchId,
         search,
         status,
         page,
-        limit,
-        paginate
+        limit
       });
-      res.json(orders);
+      res.json(data);
     } catch (err) {
-      console.error('List purchase orders error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error listing purchase orders' });
+      console.error('List POs Error:', err);
+      res.status(err.status || 500).json({ error: err.message || 'Failed to list purchase orders' });
+    }
+  }
+
+  async getPurchaseOrderById(req, res) {
+    try {
+      const po = await service.getPurchaseOrderById(req.tenantId, req.params.id);
+      res.json(po);
+    } catch (err) {
+      res.status(err.status || 500).json({ error: err.message || 'Failed to get purchase order' });
     }
   }
 
   async createPurchaseOrder(req, res) {
     try {
-      const { vendorId, items, description, amount, totalAmount, branchId, expectedDeliveryDate, budgetId, budgetCategory } = req.body;
-      const order = await erpService.createPurchaseOrder({
+      const po = await service.createPurchaseOrder({
         tenantId: req.tenantId,
-        userId: req.user.userId,
+        userId: req.user?.userId,
         ipAddress: req.ip,
-        vendorId,
-        items,
-        description,
-        amount,
-        totalAmount,
-        branchId: branchId || req.branchId || null,
-        expectedDeliveryDate,
-        budgetId,
-        budgetCategory
+        branchId: req.body.branchId || req.branchId || null,
+        ...req.body
       });
-      res.status(201).json(order);
+      res.status(201).json(po);
     } catch (err) {
-      console.error('Create purchase order error:', err);
-      const status = err.status || 500;
-      res.status(status).json({
-        error: err.message || 'Internal server error creating purchase order',
-        availableBudget: err.availableBudget
-      });
+      res.status(err.status || 500).json({ error: err.message || 'Failed to create purchase order' });
     }
   }
+
+  async updatePoStatus(req, res) {
+    try {
+      const { status } = req.body;
+      const po = await service.updatePoStatus({
+        tenantId: req.tenantId,
+        userId: req.user?.userId,
+        ipAddress: req.ip,
+        id: req.params.id,
+        status
+      });
+      res.json(po);
+    } catch (err) {
+      res.status(err.status || 500).json({ error: err.message || 'Failed to update order status' });
+    }
+  }
+
+  // ==========================================
+  // RECEIVING
+  // ==========================================
 
   async receiveShipment(req, res) {
     try {
-      const { poId, bookId, barcode, shelfId, branchId, receivedQuantity } = req.body;
-      const result = await erpService.receiveShipment({
+      const result = await service.receiveShipment({
         tenantId: req.tenantId,
-        userId: req.user.userId,
-        poId,
-        bookId,
-        barcode,
-        shelfId,
-        branchId,
-        receivedQuantity
+        userId: req.user?.userId,
+        ipAddress: req.ip,
+        poId: req.body.poId || req.params.id,
+        ...req.body
       });
       res.status(201).json(result);
     } catch (err) {
-      console.error('Goods receiving error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error processing goods receiving' });
+      res.status(err.status || 500).json({ error: err.message || 'Failed to process receiving' });
     }
   }
 
-  async listInvoices(req, res) {
+  // ==========================================
+  // BUDGETS
+  // ==========================================
+
+  async getBudgetSummary(req, res) {
     try {
-      const invoices = await erpService.listInvoices(req.tenantId);
-      res.json(invoices);
+      const branchId = req.branchId || req.query.branchId || null;
+      const data = await service.getBudgetSummary(req.tenantId, branchId);
+      res.json(data);
     } catch (err) {
-      console.error('List invoices error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error listing invoices' });
+      res.status(err.status || 500).json({ error: err.message || 'Failed to load budget summary' });
     }
   }
 
-  async createInvoice(req, res) {
-    try {
-      const { poId, vendorId, invoiceNumber, totalAmount } = req.body;
-      const invoice = await erpService.createInvoice({
-        tenantId: req.tenantId,
-        poId,
-        vendorId,
-        invoiceNumber,
-        totalAmount
-      });
-      res.status(201).json(invoice);
-    } catch (err) {
-      console.error('Create invoice error:', err);
-      const status = err.status || 500;
-      res.status(status).json({ error: err.message || 'Internal server error creating invoice' });
-    }
-  }
+  // ==========================================
+  // CSV EXPORT
+  // ==========================================
 
   async exportCsv(req, res) {
+    const branchId = req.branchId || req.query.branchId || null;
     try {
-      const csvContent = await erpService.exportCsv(req.tenantId);
-      res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', 'attachment; filename="procurement_report.csv"');
-      res.send(csvContent);
+      const csv = await service.exportCsv(req.tenantId, branchId);
+      res.header('Content-Type', 'text/csv');
+      res.attachment(`procurement_orders_${Date.now()}.csv`);
+      res.send(csv);
     } catch (err) {
-      console.error('Export CSV error:', err);
-      res.status(500).json({ error: 'Failed exporting procurement CSV' });
+      res.status(500).json({ error: 'Failed to export CSV' });
     }
   }
 }

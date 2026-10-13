@@ -37,7 +37,11 @@ class GuestService {
       institution,
       permittedAreas,
       branchId,
-      validHours
+      validHours,
+      autoCheckIn,
+      checkInTime,
+      checkOutTime,
+      expectedCheckOutTime
     } = payload;
 
     const purposeOfVisit = payload.purposeOfVisit || payload.purpose;
@@ -56,15 +60,30 @@ class GuestService {
       throw { statusCode: 400, message: 'Government ID is required for walk-in visitor registration.' };
     }
 
+    let sanitizedPhone = null;
     if (phone !== undefined && phone !== null && String(phone).trim() !== '') {
-      const cleanPhone = String(phone).trim();
-      if (!/^\d{10}$/.test(cleanPhone)) {
-        throw { statusCode: 400, message: 'Invalid phone number: Must be exactly 10 digits (0–9) with no alphabets or special characters.' };
+      const raw = String(phone).trim();
+      const digits = raw.replace(/\D/g, '');
+      if (digits.length === 10) {
+        sanitizedPhone = digits;
+      } else if (digits.length === 11 && digits.startsWith('1')) {
+        sanitizedPhone = digits.slice(1);
+      } else if (digits.length >= 7 && digits.length <= 15) {
+        sanitizedPhone = digits;
+      } else {
+        throw { statusCode: 400, message: 'Invalid phone number: Must be a valid 10-digit number.' };
       }
     }
 
     const guestCode = `GST-${Math.floor(1000 + Math.random() * 9000)}`;
     const hours = parseInt(validHours || 24, 10);
+
+    const shouldCheckIn = autoCheckIn || Boolean(checkInTime);
+    const checkInDate = checkInTime ? new Date(checkInTime) : (shouldCheckIn ? new Date() : null);
+    const checkOutDate = checkOutTime ? new Date(checkOutTime) : (expectedCheckOutTime ? new Date(expectedCheckOutTime) : null);
+
+    const isAlreadyCheckedOut = Boolean(checkOutTime && checkInDate);
+    const initialStatus = isAlreadyCheckedOut ? 'checked_out' : (shouldCheckIn ? 'currently_inside' : 'scheduled');
 
     const guest = await guestRepo.createVisitor({
       tenantId,
@@ -72,15 +91,35 @@ class GuestService {
       guestCode,
       fullName,
       email,
-      phone,
+      phone: sanitizedPhone || phone || null,
       guestType,
       institution,
       purposeOfVisit,
       permittedAreas,
       identificationType,
       identificationNumber,
-      hours
+      hours,
+      status: initialStatus,
+      validFrom: checkInDate || new Date(),
+      validUntil: checkOutDate
     });
+
+    if (shouldCheckIn) {
+      const visitRes = await guestRepo.checkInVisitor(
+        guest.id,
+        tenantId,
+        purposeOfVisit,
+        userId,
+        payload.notes || 'Walk-in desk registration',
+        checkInDate
+      );
+      if (checkOutTime) {
+        const outDate = new Date(checkOutTime);
+        const durationMinutes = Math.max(1, Math.round((outDate - checkInDate) / (1000 * 60)));
+        await guestRepo.checkOutVisit(visitRes.id, durationMinutes, outDate);
+        await guestRepo.checkOutVisitorRecord(guest.id, tenantId);
+      }
+    }
 
     await logAction({
       tenantId,
@@ -88,7 +127,7 @@ class GuestService {
       action: 'GUEST_REGISTER',
       resourceType: 'guest_visitors',
       resourceId: guest.id,
-      details: { guestCode, fullName, guestType: guest.guest_type }
+      details: { guestCode, fullName, guestType: guest.guest_type, status: initialStatus }
     });
 
     return guest;
@@ -111,9 +150,9 @@ class GuestService {
 
   async updateProfile(id, tenantId, userId, payload) {
     if (payload.phone !== undefined && payload.phone !== null && String(payload.phone).trim() !== '') {
-      const cleanPhone = String(payload.phone).trim();
-      if (!/^\d{10}$/.test(cleanPhone)) {
-        throw { statusCode: 400, message: 'Invalid phone number: Must be exactly 10 digits (0–9) with no alphabets or special characters.' };
+      const digits = String(payload.phone).trim().replace(/\D/g, '');
+      if (digits.length < 7 || digits.length > 15) {
+        throw { statusCode: 400, message: 'Invalid phone number: Must be a valid phone number.' };
       }
     }
 
@@ -216,7 +255,7 @@ class GuestService {
     };
   }
 
-  async checkInGuest(id, tenantId, userId, notes) {
+  async checkInGuest(id, tenantId, userId, notes, checkInTime = null) {
     const guest = await guestRepo.getVisitorById(id, tenantId);
     if (!guest) {
       throw { statusCode: 404, message: 'Guest not found.' };
@@ -226,7 +265,7 @@ class GuestService {
       throw { statusCode: 400, message: 'Guest is already checked inside.' };
     }
 
-    const visit = await guestRepo.checkInVisitor(id, tenantId, guest.purpose_of_visit, userId, notes);
+    const visit = await guestRepo.checkInVisitor(id, tenantId, guest.purpose_of_visit, userId, notes, checkInTime);
 
     await logAction({
       tenantId,
@@ -234,7 +273,7 @@ class GuestService {
       action: 'GUEST_CHECKIN',
       resourceType: 'guest_visitors',
       resourceId: id,
-      details: { guestCode: guest.guest_code, fullName: guest.full_name }
+      details: { guestCode: guest.guest_code, fullName: guest.full_name, checkInTime: visit?.check_in_time }
     });
 
     return {
@@ -243,18 +282,18 @@ class GuestService {
     };
   }
 
-  async checkOutGuest(id, tenantId, userId) {
+  async checkOutGuest(id, tenantId, userId, checkOutTime = null) {
     const guest = await guestRepo.getVisitorById(id, tenantId);
     if (!guest) {
       throw { statusCode: 404, message: 'Guest not found.' };
     }
 
     const activeVisit = await guestRepo.getActiveVisit(id, tenantId);
+    const outTime = checkOutTime ? new Date(checkOutTime) : new Date();
     if (activeVisit) {
       const checkInTime = new Date(activeVisit.check_in_time);
-      const now = new Date();
-      const durationMinutes = Math.max(1, Math.round((now - checkInTime) / (1000 * 60)));
-      await guestRepo.checkOutVisit(activeVisit.id, durationMinutes);
+      const durationMinutes = Math.max(1, Math.round((outTime - checkInTime) / (1000 * 60)));
+      await guestRepo.checkOutVisit(activeVisit.id, durationMinutes, outTime);
     }
 
     await guestRepo.checkOutVisitorRecord(id, tenantId);
@@ -265,7 +304,7 @@ class GuestService {
       action: 'GUEST_CHECKOUT',
       resourceType: 'guest_visitors',
       resourceId: id,
-      details: { guestCode: guest.guest_code, fullName: guest.full_name }
+      details: { guestCode: guest.guest_code, fullName: guest.full_name, checkOutTime: outTime }
     });
 
     return { message: `${guest.full_name} checked out successfully.` };
@@ -370,6 +409,7 @@ class GuestService {
     return guestRepo.createEnquiry({
       tenantId,
       guestId: payload.guestId,
+      branchId: payload.branchId,
       guestName: payload.guestName,
       guestEmail: payload.guestEmail,
       guestPhone: payload.guestPhone,
@@ -386,6 +426,92 @@ class GuestService {
       throw { statusCode: 404, message: 'Enquiry not found.' };
     }
     return enquiry;
+  }
+
+  // --- Sub-Domain Services: Events & Workshops ---
+  async listEvents(tenantId, branchId = null, status = null) {
+    return guestRepo.listAllEvents(tenantId, branchId, status);
+  }
+
+  async getEventById(id, tenantId) {
+    const event = await guestRepo.getEventById(id, tenantId);
+    if (!event) {
+      throw { statusCode: 404, message: 'Event not found.' };
+    }
+    return event;
+  }
+
+  async createEvent(tenantId, userId, payload) {
+    if (!payload.title || !payload.startTime) {
+      throw { statusCode: 400, message: 'Event title and start time are required.' };
+    }
+
+    const event = await guestRepo.createEvent({
+      tenantId,
+      branchId: payload.branchId,
+      title: payload.title,
+      description: payload.description,
+      eventType: payload.eventType,
+      location: payload.location,
+      startTime: payload.startTime,
+      endTime: payload.endTime,
+      capacity: payload.capacity,
+      status: payload.status,
+      isPublic: payload.isPublic,
+      createdBy: userId
+    });
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'GUEST_EVENT_CREATE',
+      resourceType: 'guest_events',
+      resourceId: event.id,
+      details: { title: event.title, startTime: event.start_time }
+    }).catch(() => {});
+
+    return event;
+  }
+
+  async updateEvent(id, tenantId, userId, payload) {
+    const event = await guestRepo.updateEvent(id, tenantId, payload);
+    if (!event) {
+      throw { statusCode: 404, message: 'Event not found.' };
+    }
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'GUEST_EVENT_UPDATE',
+      resourceType: 'guest_events',
+      resourceId: id,
+      details: { title: payload.title, status: payload.status }
+    }).catch(() => {});
+
+    return event;
+  }
+
+  async deleteEvent(id, tenantId, userId) {
+    const deleted = await guestRepo.deleteEvent(id, tenantId);
+    if (!deleted) {
+      throw { statusCode: 404, message: 'Event not found or could not be deleted.' };
+    }
+
+    await logAction({
+      tenantId,
+      userId,
+      action: 'GUEST_EVENT_DELETE',
+      resourceType: 'guest_events',
+      resourceId: id,
+      details: {}
+    }).catch(() => {});
+
+    return { success: true, message: 'Event deleted successfully.' };
+  }
+
+  // --- Sub-Domain Services: Activity Logs ---
+  async listActivityLogs(tenantId, branchId = null) {
+    return guestRepo.listActivityLogs(tenantId, branchId);
   }
 }
 

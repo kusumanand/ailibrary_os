@@ -152,6 +152,16 @@ class NotificationsController {
     res.json(providers);
   }
 
+  async verifyProvider(req, res) {
+    const channel = req.query.channel || req.body?.channel || 'email';
+    try {
+      const result = await notificationsService.verifyProvider(channel);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message || 'Provider verification error' });
+    }
+  }
+
   async testProvider(req, res) {
     const { channel, recipient, content } = req.body || {};
     if (!channel || !recipient) {

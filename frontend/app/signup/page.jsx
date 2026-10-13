@@ -174,7 +174,8 @@ export default function SignupPage() {
           title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
           className="p-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white/90 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 backdrop-blur-md transition-all cursor-pointer flex items-center justify-center shadow-lg"
         >
-          {darkMode ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} className="text-indigo-600" />}
+          <Sun size={20} className="hidden dark:block text-amber-400" />
+          <Moon size={20} className="block dark:hidden text-indigo-600" />
         </button>
       </div>
 

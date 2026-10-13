@@ -48,8 +48,8 @@ class AuditService {
     return { id: sessionId, revoked: true };
   }
 
-  async exportCsv(tenantId, userId, ip) {
-    const rows = await auditRepository.getExportLogs(tenantId);
+  async exportCsv(tenantId, userId, ip, branchId = null) {
+    const rows = await auditRepository.getExportLogs(tenantId, branchId);
     let csv = 'Timestamp,User,Action,Module,Severity,Status,IP Address\n';
     rows.forEach(r => {
       csv += `"${r.timestamp}","${r.user_name || 'System'}","${r.action}","${r.module || 'system'}","${r.severity || 'INFO'}","${r.status || 'success'}","${r.ip_address || '127.0.0.1'}"\n`;
@@ -57,6 +57,7 @@ class AuditService {
 
     await logAction({
       tenantId,
+      branchId,
       userId,
       action: 'AUDIT_LOG_EXPORTED',
       module: 'security',

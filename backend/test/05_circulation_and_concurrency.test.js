@@ -3,7 +3,7 @@ const { TestSuite, apiRequest, loginUser, assert, assertEqual, assertStatus, que
 const suite = new TestSuite('05. Circulation Lifecycle, Inventory State & Concurrency');
 
 let librarian, tenantId;
-let testBookId, testCopyId, testBarcode, testMemberId;
+let testBookId, testCopyId, testBarcode, testRfidTag, testMemberId;
 let circulationId;
 
 suite.test('Setup: Login as Librarian and create Test Book, Copy, and Member', async () => {
@@ -29,17 +29,18 @@ suite.test('Setup: Login as Librarian and create Test Book, Copy, and Member', a
   testBookId = bookRes.body.data?.id || bookRes.body.id || bookRes.body.book?.id;
   assert(testBookId, 'Missing book ID');
 
-  // Create or verify Book Copy with barcode
+  // Create or verify Book Copy with barcode and rfid_tag_id
   testBarcode = `BC-QA-${Date.now().toString().slice(-6)}`;
+  testRfidTag = `RFID-QA-${Date.now().toString().slice(-6)}`;
   
   // Look up assigned branch for librarian
   const branchId = librarian.user?.branchId || librarian.user?.branch_id || (await queryDB('SELECT id FROM branches WHERE tenant_id = $1 LIMIT 1', [tenantId])).rows[0]?.id;
 
   const copyDb = await queryDB(
-    `INSERT INTO book_copies (tenant_id, book_id, branch_id, barcode, copy_number, status)
-     VALUES ($1, $2, $3, $4, 1, 'available')
+    `INSERT INTO book_copies (tenant_id, book_id, branch_id, barcode, rfid_tag_id, copy_number, status)
+     VALUES ($1, $2, $3, $4, $5, 1, 'available')
      RETURNING id`,
-    [tenantId, testBookId, branchId, testBarcode]
+    [tenantId, testBookId, branchId, testBarcode, testRfidTag]
   );
   testCopyId = copyDb.rows[0].id;
   assert(testCopyId, 'Failed to create copy');
@@ -56,6 +57,7 @@ suite.test('Issue Book: POST /api/circulation/issue creates loan and sets copy t
     headers: librarian.headers,
     body: {
       barcode: testBarcode,
+      rfidTag: testRfidTag,
       memberId: testMemberId,
       borrowDays: 14
     }
@@ -82,6 +84,7 @@ suite.test('Double Issue Prevention: Issuing already borrowed copy must return 4
     headers: librarian.headers,
     body: {
       barcode: testBarcode,
+      rfidTag: testRfidTag,
       memberId: testMemberId,
       borrowDays: 7
     }
